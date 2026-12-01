@@ -1526,8 +1526,13 @@ one district's) over about four years.
 
 **Writing and judging them:**
 1. Claude drafts the questions topic by topic in batches of about 25, as
-   plausible measures for the invented city of Port Alder. Ben reviews each
-   batch for realism, neutrality and the direction of its support numbers.
+   plausible measures for the invented city of Port Alder.
+   - Ben reviews each batch's text only, for realism and neutrality
+     (decided 2026-12-01).
+   - Claude owns the support numbers, which decide how the simulated
+     residents split. Each question that raises taxes or spending carries
+     `"fiscal": "raises"`, and each that cuts them `"cuts"`. A test checks
+     that the first lean toward public spending and the second against it.
 2. `python scripts/build_delegation_scenario.py plan` lists the judgments
    needed: one request per question against the pool, and one against the
    other wordings, so about 400 requests. The first collection, 690
@@ -2003,6 +2008,8 @@ Settled 2026-12-01 (Ben), for slice H2 (see "H2 in detail"):
   delegation.
 - ~~How much each past question carries~~: title, kind, summary, options
   and support numbers, with no full ballot packet.
+- ~~What Ben reviews~~: the text of each batch only; Claude owns the
+  support numbers, checked for direction by a test.
 
 Settled 2026-11-23 (Ben), for slice H:
 - ~~The remedies in the app~~: none. No representative as default, backup
