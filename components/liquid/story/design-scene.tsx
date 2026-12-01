@@ -14,10 +14,12 @@ import { useStoryData } from "./story-data";
 
 /*
  * Part 3 of the story, "what we'd build" (prompts/demo-5-walkthrough.md,
- * items 24 and 25, "as proposed"): the fixes from parts 1 and 2 stacked on
- * the basic version, shown as one vote's path through the assembled
- * system. Each stage carries its label, its evidence and the break it
- * answers. Every number comes from the generated data.
+ * items 24 and 25, revised in slice H1): the system the app runs, as one
+ * vote's path through it. The basic version, the router, chains with the
+ * loop rule, and abstention: a vote nobody casts is not counted. The
+ * remedies and the ceiling are named as options, not built. Each stage
+ * carries its label, its evidence and the break it answers. Every number
+ * comes from the generated data.
  */
 
 interface Stage {
@@ -32,17 +34,10 @@ interface Stage {
 const STEP = { move: 420, pause: 380 } as const;
 
 export function DesignScene() {
-  const { measures, results, exploratory } = useStoryData();
+  const { measures, results } = useStoryData();
   const swiss = measures.protocol.swiss_marker;
-  const grid = measures.protocol.turnout_grid;
-  const highest = grid[grid.length - 1];
+  const atSwiss = measures.levels[levelKey(swiss)].liquid;
   const operating = results.router.operating;
-  const fallback = exploratory.fallback;
-  const bars = exploratory.agent_bars.levels[levelKey(swiss)];
-  const handover = (l: number) => exploratory.handover.levels[levelKey(l)];
-  const rises = (l: number) => handover(l).every((p, i, all) => i === 0 || p.fidelity > all[i - 1].fidelity);
-  const lastRise = grid.filter(rises).slice(-1)[0];
-  const leads = fallback.hypothesis_levels.map((l) => (100 * fallback.levels[levelKey(l)].h1.estimate).toFixed(1));
 
   const stages: Stage[] = [
     {
@@ -61,14 +56,6 @@ export function DesignScene() {
       answers: { label: "Strict categories", href: "#struggles" },
     },
     {
-      key: "ceiling",
-      title: "Your ceiling",
-      does: "You keep a topic when voting on it yourself would match you more often than your delegate does.",
-      claim: "proposal",
-      evidence: `Exploratory: up to turnout ${lastRise} every topic handed over raises fidelity; at ${highest} every one lowers it.`,
-      answers: { label: "Over-delegation at high turnout", href: "#struggles" },
-    },
-    {
       key: "chain",
       title: "Your delegate, and theirs",
       does: "The vote travels on until someone decides it. On a loop, everyone decides for themself.",
@@ -77,20 +64,12 @@ export function DesignScene() {
       answers: { label: "Loops", href: "#breaks" },
     },
     {
-      key: "fallback",
-      title: "If no ballot comes back",
-      does: "Your backup delegate casts it; failing that, your district representative.",
-      claim: "proposal",
-      evidence: `The representative as default was tested and ${fallback.outcome}: at ${fallback.hypothesis_levels.join(", ")} liquid with the default leads the representative by ${leads.join(", ")} points, with every city under the cap. The backup delegate is untested.`,
+      key: "uncast",
+      title: "If nobody casts it",
+      does: "A vote still uncast when the ballot closes is not counted, like any abstention. No remedy stands in.",
+      claim: "design",
+      evidence: `As in the frozen study, where ${pct(atSwiss.lost_share ?? 0)} of delegated votes at Swiss turnout end this way.`,
       answers: { label: "A delegate who does not vote", href: "#breaks" },
-    },
-    {
-      key: "norecord",
-      title: "If you have no record yet",
-      does: "Your representative stands in, or a personal agent built from one interview casts your ballot.",
-      claim: "proposal",
-      evidence: `The agent must match you more than ${pct(bars.representative)} of the time to beat the representative at Swiss turnout. No accuracy is claimed.`,
-      answers: { label: "Nobody to delegate to, and the initial history", href: "#breaks" },
     },
     {
       key: "tally",
@@ -133,9 +112,9 @@ export function DesignScene() {
 
   return (
     <StoryFigure
-      title="The system we would build, one vote at a time"
-      subtitle="The basic version with every fix from parts 1 and 2 in place. A vote passes down through each stage; every stage says what it is and what we know about it."
-      source="eval/benchmarks/delegation_router_v1, delegation_handover_v1 and delegation_fallback_v1; eval/benchmarks/delegation_frontier_v1 (the agent's bars)"
+      title="The system in the app, one vote at a time"
+      subtitle="The basic version with the router and the loop rule; a vote nobody casts is not counted. A vote passes down through each stage, and every stage says what it is and what we know about it."
+      source="eval/benchmarks/delegation_router_v1 (the router); eval/benchmarks/delegation_frontier_v1 (the votes left uncast)"
       table={{
         caption: "The assembled system, stage by stage",
         columns: [
@@ -187,6 +166,17 @@ export function DesignScene() {
             </li>
           ))}
         </ol>
+        <p className="mt-4 rounded-lg p-3 text-xs text-story-ink-2 ring-1 ring-story-rule">
+          <span className="font-semibold text-story-ink">Options, not built:</span>{" "}
+          <a href="#remedies" className="underline underline-offset-4" style={{ color: INK.primary }}>
+            remedies for a missing vote
+          </a>{" "}
+          (you, a backup delegate, the representative as default, a personal agent) and{" "}
+          <a href="#struggles" className="underline underline-offset-4" style={{ color: INK.primary }}>
+            a per-voter ceiling
+          </a>
+          . Each would add a stage once tested.
+        </p>
         <ReplayButton player={player} className="mt-3" />
       </div>
     </StoryFigure>

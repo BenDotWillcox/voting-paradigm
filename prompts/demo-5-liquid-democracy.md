@@ -2459,6 +2459,13 @@ Revised 2026-11-20 (draft, see the walkthrough plan's "The story"):
   loops and a per-voter ceiling) and preset scenarios. These go in the app's
   code, never in `delegation/comparison/`.
 
+Revised 2026-11-23 (Ben): the proposals stay out of the app, where a vote
+nobody casts is simply not counted; the story page shows them as options.
+The app gains the city chosen from vote history (with newly written past
+questions as the record), delegate recommendations, the scorecard, and
+preset scenarios that show a break without fixing it. See the walkthrough
+plan's "Slice H".
+
 ## Account app UI
 
 The demo is an account app in the simulated city. The first version was a

@@ -581,15 +581,10 @@ is to try.
     keeps the rest: Incoming Votes, Profile, Activity, City Results and
     About.
   - The hub's anchor stays `#app`.
-- **Preset scenarios,** each a seeded starting state that shows one problem
-  and its fix:
-  - "you've never voted": the representative steps in;
-  - "your delegate stops voting": the backup delegate, then the
-    representative;
-  - "your chain loops back to you": the loop rule, and the backup delegate;
-  - "you'd rather keep more": the ceiling.
-
-  Free play and reset stay.
+- **Preset scenarios** (revised 2026-11-23), each a seeded starting state
+  that shows one break without fixing it, since the app has no remedies:
+  "your delegate stops voting", "you've never voted" and "your chain loops
+  back to you". See "Slice H". Free play and reset stay.
 
 ### The close
 
@@ -1341,7 +1336,7 @@ Slices after the 2026-11-20 draft (see "The story"):
 | G | The animations and diagrams in "Animations and diagrams", once Ben has described them, drawn with the app's elements and driven by `city.json` and R1. | + the mechanisms in motion |
 | R2 | The fallback study: declared with Ben, then run. The fallback rules go into the app's package, off by default. | part 3's fixes gain their evidence |
 | V (built) | The video opening and the trim (see "The video opening and the trim"). Parts 1 and 2 move into a readable version, closed by default, under a video slot. The main path keeps parts 3 to 5, trimmed from 19 figures to 11, and the parts are renumbered. The dial gains an "everyone votes" stop. The recording is Ben's; the slot stays empty until it exists. | the shorter story, with the video once recorded |
-| H | The app: build step 8, re-scoped around the proposals, with the preset scenarios. Possibly two PRs. | + the proposed system to try |
+| H (revised 2026-11-23; H1 built) | The app kept simple (see "Slice H"): no remedies, an uncast vote is not counted. Three PRs: H1 the story page's remedies section and part 3's rail; H2 newly written past questions, their judgments and the city chosen from that history; H3 recommendations, the scorecard and preset scenarios. | + the app as the basic system, with its breaks to try |
 | — | The styling pass: colour, type and any motion beyond the mechanisms, after F to H | the designed page |
 
 *Revised 2026-11-20.* The order:
@@ -1353,33 +1348,130 @@ Slices after the 2026-11-20 draft (see "The story"):
 - *Added 2026-11-23:* V comes before H, so the app lands in the page's
   final shape.
 
-### Slice H: the app's changes
+### Slice H: the app, kept simple (revised 2026-11-23)
 
-**Kept from build step 8:**
-- the scenario regenerated with delegation chosen from vote history, so the
-  app and the study describe the same world;
-- delegate recommendations ranked by vote history, with their interval;
-- the representation scorecard: the account's fidelity and overhead under
-  its district representative, under a personal proxy and under its own
-  delegations, on the closed questions.
+**Decided by Ben, 2026-11-23:**
+- **A missing vote is an abstention, and nothing more.** A vote nobody has
+  cast when the ballot closes is not counted. The app already works this
+  way, so its resolution path does not change.
+- **No remedies in the app:** no representative as default, no backup
+  delegate, no per-voter ceiling and no personal agent. They stay on the
+  story page as options (see "The story page's changes" below).
+- **The loop rule stays:** everyone on a loop decides for themself. It is
+  part of the basic machinery, already in the app, and ran in the frozen
+  study.
+- **All four planned additions are kept:**
+  1. the city regenerated so residents choose delegates from vote history,
+     as in the study;
+  2. delegate recommendations ranked by vote history;
+  3. the representation scorecard;
+  4. preset scenarios that show a break without fixing it.
+- **The record comes from newly written past questions,** not from a
+  synthetic history or from the closed papers alone.
 
-**New:**
-- **The proposals in the app's resolution path:**
-  - the representative as default delegate;
-  - a backup delegate, for a delegate who does not vote and possibly for
-    loops;
-  - a per-voter ceiling.
+**Why new questions.** A resident chooses a delegate by agreement on past
+votes in a category.
+- The app's eight closed papers give a category a median of 3 past
+  questions at the router's threshold (0 to 10), against the study's 20 per
+  topic. That is too few for the lower bound to pick anyone.
+- Choosing from the closed papers would also score the scorecard on the
+  questions used to choose.
 
-  Their exact rules are settled with Ben before the slice starts (see
-  "Still open"). They go into the app's code (`delegation/election.py`,
-  `routing.py`, `graph.py`), never into the frozen comparison code
-  (`delegation/comparison/`). R2 uses the same rules, so the app and the
-  study test one implementation.
-- **The preset scenarios** from part 5, each a seeded starting state.
-- **The version shown on the page:** the hub, one vote and your delegates.
+**The pieces:**
+1. **A history of past papers** (H2).
+   - New measures in `measures_v3.json`'s format: title, kind, summary,
+     wording, fiscal note, who placed it, for and against, and the support
+     numbers (appeal, and lean on the three issue dimensions) that give
+     everyone's sincere ballot.
+   - Dated before the closed papers. They are the record only: delegations
+     are chosen from them, and the scorecard measures on the closed papers,
+     as the study splits history from evaluation.
+   - Written for the categories that are thin, until every category
+     reaches a target count of past questions at the router's threshold
+     (see "Still open" for the target).
+   - Claude drafts them in batches and Ben reviews them.
+   - The router's judgments for them are a paid run with Ben's TypeSafe key.
+     It costs a few cents (the first collection, 690 requests, cost about
+     $0.015). Paid commands refuse to run without `--live`, and this one
+     waits for Ben's explicit approval. The recorded judgments are
+     committed, so the demo replays without a key.
+2. **The city, chosen from that history** (H2).
+   - For each category a resident hands over, they rank candidates by
+     agreement on the history's questions in that category, with the
+     study's Beta-binomial lower bound. They hand it over when the best
+     candidate clears an acceptance level calibrated as in the study: the
+     strictest level that keeps overhead on the history within a cap.
+   - Everyone chooses at once, and loops are left to the loop rule.
+   - This replaces the three random behaviours in `delegation/simulate.py`.
+     Which categories a resident considers, and the share who delegate at
+     all, stay as they are; only who they choose changes.
+   - Residents' own chance of voting stays. A resolver who does not vote
+     leaves the votes they hold uncast.
+   - The lower bound is reused from `delegation/comparison/` without
+     changing it. The scenario becomes `scenario_v4.json`, and the shares
+     the About page quotes are measured again.
+   - The viewer's own starting delegations stay authored.
+3. **Recommendations** (H3). When the viewer adds or changes a delegate for
+   a category, the sheet lists the people whose history votes in that
+   category agree with the viewer's most, each with agreements out of shared
+   votes and the lower bound. The viewer's history votes are authored
+   sincere choices, like their closed ones.
+4. **The scorecard** (H3). On the closed questions, the viewer's fidelity
+   and overhead:
+   - under their own delegations;
+   - under their district's representative, elected among a few candidates
+     by the study's rule;
+   - under one personal proxy, the person who agrees with them most across
+     the whole history.
 
-**Labels:** every proposal in the app carries the proposal label. The app as
-a whole stays an illustration.
+   It sits in the viewer's profile, linked from the hub.
+5. **Preset scenarios** (H3). Seeded starting states, picked from the menu
+   beside Reset demo. Each shows one break from part 1 without fixing it,
+   says what happens, and links to that part of the story:
+   - "Your delegate stops voting": one delegate skips the open questions, so
+     the votes they hold go uncast and are not counted.
+   - "You've never voted": with no history of your own there is nobody to
+     recommend, and you keep every category.
+   - "Your chain loops back to you": a delegate hands your category on to
+     someone who hands it back, and the loop rule returns the decision to
+     you.
+6. **On the story page:** the hub, one vote and your delegates, as decided
+   before.
+
+**Labels:** the app stays an illustration. The recommendations and the
+scorecard apply the study's method to the app's city; they are not evidence.
+
+**The story page's changes** (H1, which can go first):
+- **Part 1.** The lost vote and the empty record become problems only: the
+  swipe-through fix pickers leave their figures. One section after them,
+  on remedies for a missing vote, covers both:
+  - you vote yourself;
+  - a backup delegate;
+  - the representative as default, with the fallback study's evidence;
+  - a personal agent, with its bars.
+
+  The swipe-through moves into this section, and it says the app uses none
+  of them: an uncast vote is not counted. The loops keep their rule and
+  their untested backup idea.
+- **Part 2.** The initial history's answers (the representative while
+  records build, and the agent) point to the remedies section instead of
+  repeating it. The ceiling stays as part 2's untested answer for the high
+  end, with its evidence and animation.
+- **Part 3.** The rail shows what the app does:
+  1. a question arrives;
+  2. the router files it;
+  3. your delegate and theirs, with the loop rule;
+  4. an uncast vote is not counted;
+  5. the tally.
+
+  The remedies and the ceiling are named as options not built, with links.
+- **The app's introduction** says that none of the remedies is built into
+  it.
+
+**Three PRs:** H1, the story page; H2, the history, its judgments and the
+regenerated city; H3, the recommendations, the scorecard and the preset
+scenarios. H2's paid run waits for Ben's approval. H1 is built (see "Built
+in slice H1").
 
 ## Built in slice B (2026-11-19)
 
@@ -1471,6 +1563,46 @@ Plain and static, like slices B to D. The walkthrough's content is complete.
   decided; a slider stays possible.
 - **Methods and sources** carry no claim label; the heading's label is
   optional.
+
+## Built in slice H1 (2026-12-01)
+
+- **The two no-vote breaks are problems only.** `LostVoteFigure` and
+  `EmptyRecordFigure` no longer carry a fix picker. The lost vote cracks and
+  its note says the vote is not counted, as in the app. The empty record
+  keeps its dial and its "All" stop. Each scene's drawing now lives in a
+  stage component (`LostVoteStage`, `EmptyRecordStage`) that both the
+  problem figures and the remedies figure use.
+- **"Remedies for a missing vote"** (`#remedies`) follows them in part 1.
+  - One figure, `RemediesFigure`, swipes through the remedies with the
+    first tab, "No remedy", as the app's rule. Each choice plays on both
+    breaks at once: the lost vote at Swiss turnout, and the residents with
+    no record at turnout 0.1, where that break is largest.
+  - The figure's table gives what each remedy does for both breaks.
+  - Four `Fix` blocks follow, each with its label and evidence: you vote
+    yourself (unlabelled; the overhead rise is arithmetic on the frozen
+    measures), a backup delegate (untested), the representative as default
+    (R2's evidence, merged from the two blocks it replaces), and a personal
+    agent (its bars, untested).
+  - The section says the app uses none of them.
+- **The agent scene moved into the remedies,** held at Swiss turnout with no
+  dial (`AgentScene`'s new `level` prop). Part 1's dials can stand at "All",
+  where an agent has nothing to cast.
+- **Part 2's "Our answers"** for the initial history now points to the
+  remedies instead of repeating the agent's bars.
+- **Part 3's rail shows what the app does:** a question arrives, the router
+  files it, your delegate and theirs (with the loop rule), "If nobody casts
+  it" (not counted; 1.4% of delegated votes at Swiss turnout in the frozen
+  study), and the tally.
+  - A box under the rail names the remedies and the ceiling as options, not
+    built, with links.
+  - The part's heading is now "The basic system, with a router".
+- **The app's introduction** says none of the remedies is built into it.
+- **Figures on the main path:** 12 (11 after slice V, plus the remedies
+  figure; the agent scene moved, not added).
+- **Checks:** types and lint are clean. In the browser, the remedies picker
+  switches both breaks together, the rail shows its five stages, and at
+  375px there is no sideways scroll. No data changed, so the story's Python
+  tests were not rerun.
 
 ## Built in slice V (2026-11-23)
 
@@ -1758,31 +1890,37 @@ draft outline without changes.
 
 ## Still open
 
+- **The history's size** (slice H2): how many past questions every
+  category should reach. Each measure matches about 3.5 categories at the
+  router's threshold, so 10 per category takes roughly 150 new measures,
+  and the study's 20 roughly 290. About 100 gives a median near 7.
 - **The video's hosting:** R2 with the browser's player is tried first;
   Ben decides once the video is recorded.
 - **Ben's descriptions** of the animations and diagrams still without one
   (the table in "Animations and diagrams").
-- **R2's hypothesis and rules,** before it runs:
-  - the hypothesis (a candidate is drafted);
-  - when the representative default applies: to a vote still uncast at
-    close, to a resident with no record, or both;
-  - whether the backup delegate comes before the representative, and whether
-    it covers loops at all.
-- **The per-voter ceiling's rule.** One candidate: hand over a topic only
-  when the delegate's expected match beats the voter's own chance of voting.
-  That is the turn the handover curve shows.
 - **A turnout answer for delegates** (suggested, not yet agreed): delegates
   who hold votes commit to attending like office holders. The frozen
   attendance frontier (Figure 2) shows what that would be worth, so part 4c
   could offer it as an answer.
 - **The known-or-new tag:** whether to adopt it, and how the literature check
   behind each *new here* is done.
-- **The personal agent in the app:** text only, as drafted, or a labelled
-  stand-in at an accuracy the reader sets.
 - **The wrong-ballot table:** whether it becomes a slider. It is on the study
   page only.
 
-Settled 2026-11-23 (Ben):
+Settled 2026-11-23 (Ben), for slice H:
+- ~~The remedies in the app~~: none. No representative as default, backup
+  delegate, per-voter ceiling or personal agent; an uncast vote is not
+  counted. The ceiling therefore needs no rule yet.
+- ~~The app's other additions~~: all four (the history-based city,
+  recommendations, the scorecard, preset scenarios).
+- ~~Where the remedies go on the story page~~: one section in part 1,
+  after the two no-vote breaks.
+- ~~Part 3's rail~~: what the app does.
+- ~~The ceiling on the story page~~: kept in part 2.
+- ~~Where the record comes from~~: newly written past questions.
+- ~~R2's hypothesis and rules~~: declared with Ben and run (supported).
+
+Settled 2026-11-23 (Ben), for the video opening:
 - ~~The video opening~~: the plan in "The video opening and the trim" is
   agreed, as slice V before H.
 - ~~The readable version as an exception to "no expandable drawers"~~:

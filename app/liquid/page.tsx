@@ -11,7 +11,12 @@ import {
   WhoDecidesFigure,
 } from "@/components/liquid/story/delegation-scene";
 import { RouterFigure } from "@/components/liquid/story/costs-figure";
-import { EmptyRecordFigure, LoopFigure, LostVoteFigure } from "@/components/liquid/story/breaks-scene";
+import {
+  EmptyRecordFigure,
+  LoopFigure,
+  LostVoteFigure,
+  RemediesFigure,
+} from "@/components/liquid/story/breaks-scene";
 import { ExplainerVideo } from "@/components/liquid/story/explainer-video";
 import { AgentScene, CeilingScene, ColdStartScene, RoutingScene } from "@/components/liquid/story/limits-scene";
 import { OneResident } from "@/components/liquid/story/one-resident";
@@ -51,8 +56,12 @@ const PARTS = [
 ] as const;
 
 /** A small heading inside a part. */
-function Beat({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <h3 className={`pt-4 text-lg font-semibold text-story-ink ${className ?? ""}`}>{children}</h3>;
+function Beat({ children, className, id }: { children: React.ReactNode; className?: string; id?: string }) {
+  return (
+    <h3 id={id} className={`scroll-mt-16 pt-4 text-lg font-semibold text-story-ink ${className ?? ""}`}>
+      {children}
+    </h3>
+  );
 }
 
 /** The fix or answer that follows a problem, with its label and the evidence for it. */
@@ -63,7 +72,8 @@ function Fix({
   evidence,
 }: {
   title?: string;
-  claim?: Claim;
+  /** What it may claim; null where it claims nothing. */
+  claim?: Claim | null;
   children: React.ReactNode;
   evidence: React.ReactNode;
 }) {
@@ -71,9 +81,11 @@ function Fix({
     <div className="space-y-2 border-l-2 border-story-rule pl-4 text-story-ink-2">
       <p>
         <span className="mr-1.5 font-medium text-story-ink">{title}</span>
-        <span className="mr-1.5 inline-block align-middle">
-          <ClaimLabel claim={claim} />
-        </span>
+        {claim ? (
+          <span className="mr-1.5 inline-block align-middle">
+            <ClaimLabel claim={claim} />
+          </span>
+        ) : null}
         {children}
       </p>
       <p className="text-sm">
@@ -147,6 +159,8 @@ export default async function LiquidStoryPage() {
   const firstFall = grid[grid.indexOf(lastRise) + 1];
   const highCurve = handoverAt(highest);
   const agentBars = exploratory.agent_bars.levels[levelKey(swiss)];
+  // Overhead if everyone caught their own dropped votes at Swiss turnout
+  const overheadCaught = at.liquid.overhead + (at.liquid.lost_share ?? 0) * (at.liquid.delegated_share ?? 0);
   const video = EXPLAINER_VIDEO;
 
   return (
@@ -421,7 +435,8 @@ export default async function LiquidStoryPage() {
               <p>
                 So far everyone voted. Real people miss votes. In the study each resident votes at their own rate,
                 some almost never and some almost always, around a city-wide average. That one change opens gaps in
-                the rules. Each break below says what goes wrong, how often, and the fix we would build.
+                the rules. Each break below says what goes wrong and how often. The two that leave a vote with no
+                ballot share one set of remedies, after them; loops have a rule of their own.
               </p>
               <p>
                 From here you set the turnout with the dial under each figure. It starts with everyone voting, marked
@@ -447,23 +462,6 @@ export default async function LiquidStoryPage() {
               <LostVoteFigure />
             </LiquidFigure>
             <LiquidText>
-              <Fix
-                title="The fixes"
-                evidence={
-                  <>
-                    <span className="mr-1 inline-block align-middle">
-                      <ClaimLabel claim="exploratory" />
-                    </span>
-                    The fallback study tested the representative as default: at {lowest}, votes with no ballot fall
-                    from {pct(measured(lowest).liquid.none_share)} to {pct(defaulted(lowest).liquid_default.none_share ?? 0)}.
-                    The backup delegate and the personal agent are untested.
-                  </>
-                }
-              >
-                Catch the vote: you vote yourself, a backup delegate takes it (an existing idea known as ranked
-                delegation), the district representative takes it as the last default, or a personal agent casts it.
-              </Fix>
-
               <Beat>Nobody to delegate to</Beat>
               <p>
                 A resident who never votes has no record, so there is nobody to choose by. They keep every topic and
@@ -478,7 +476,40 @@ export default async function LiquidStoryPage() {
                 chosen proxy for everything has the same floor, so the cause is choosing by record, not delegating by
                 topic.
               </p>
+            </LiquidText>
+            <LiquidFigure>
+              <EmptyRecordFigure />
+            </LiquidFigure>
+
+            <LiquidText>
+              <Beat id="remedies">Remedies for a missing vote</Beat>
+              <p>
+                Both breaks leave a question with no ballot for someone: a delegate who skips it, or a resident with
+                no record to choose by. Several remedies could catch that vote. None of them is in the app, where a
+                vote nobody casts is simply not counted, like any abstention.
+              </p>
+            </LiquidText>
+            <LiquidFigure>
+              <RemediesFigure />
+            </LiquidFigure>
+            <LiquidText>
               <Fix
+                title="You vote yourself"
+                claim={null}
+                evidence="Arithmetic on the frozen measures at Swiss turnout."
+              >
+                The vote comes back to you while the ballot is still open. Your own ballot always counts, but it is
+                work: if everyone caught their own dropped votes, overhead at Swiss turnout would rise from{" "}
+                {pct(at.liquid.overhead)} to {pct(overheadCaught)}. It rarely helps a resident with no record, who
+                almost never votes.
+              </Fix>
+              <Fix title="A backup delegate" evidence={NOT_YET}>
+                Your second choice for the topic takes the vote when your first does not vote: an existing idea known
+                as ranked delegation. It cannot help a resident with no record, since it is chosen from the same
+                record.
+              </Fix>
+              <Fix
+                title="The representative as default"
                 evidence={
                   <>
                     <span className="mr-1 inline-block align-middle">
@@ -488,19 +519,29 @@ export default async function LiquidStoryPage() {
                     {fallback.hypothesis_levels.join(", ")}, liquid with the default leads the representative by{" "}
                     {fallback.hypothesis_levels.map((l) => pts(defaulted(l).h1.estimate)).join(", ")} points, and{" "}
                     {pct(Math.min(...fallback.hypothesis_levels.map((l) => defaulted(l).cap_share)), 0)} of cities stay
-                    under the cap. At {lowest}, residents with no record go from{" "}
+                    under the cap. At {lowest}, votes with no ballot fall from {pct(measured(lowest).liquid.none_share)}{" "}
+                    to {pct(defaulted(lowest).liquid_default.none_share ?? 0)}, and residents with no record go from{" "}
                     {pct(measured(lowest).liquid.empty_record_fidelity ?? 0)} fidelity to{" "}
                     {pct(defaulted(lowest).liquid_default.empty_record_fidelity ?? 0)}.
                   </>
                 }
               >
-                The representative as default delegate: anyone with no delegate for a topic is represented by their
-                district&apos;s representative rather than not at all. A backup delegate cannot help here: it is
-                chosen from the same record.
+                A vote that finds no ballot goes to your district&apos;s representative, rather than to nobody: a
+                vote still uncast when the ballot closes, and a topic with no delegate.
+              </Fix>
+              <Fix
+                title="A personal agent"
+                evidence="Untested, and no accuracy is claimed; its bars are arithmetic on the frozen measures."
+              >
+                A model of the voter, built from one interview (the preference elicitation of demo 2), casts the
+                ballots they would leave empty. It needs no record. Its ballots must match the voter more than{" "}
+                {pct(agentBars.representative)} of the time at Swiss turnout to beat a representative default, and
+                more than {pct(agentBars.delegate)} to beat a chosen delegate. One model serving everyone would share
+                its errors across every ballot it casts.
               </Fix>
             </LiquidText>
             <LiquidFigure>
-              <EmptyRecordFigure />
+              <AgentScene level={swiss} />
             </LiquidFigure>
 
             <LiquidText>
@@ -599,18 +640,12 @@ export default async function LiquidStoryPage() {
                 title="Our answers"
                 evidence="The fallback study tested the default against a mature record, not a launch; the agent is untested."
               >
-                The representative as default lets a city start as representative democracy while records build,
-                though a resident who never votes still never builds one. And a personal agent, a model of the voter
-                built from one interview (the preference elicitation of demo 2), could cast the ballots they would
-                leave empty. Its bars at Swiss turnout: its ballots must match the voter more than{" "}
-                {pct(agentBars.representative)} of the time to beat a representative default, and more than{" "}
-                {pct(agentBars.delegate)} to beat a chosen delegate. No accuracy is claimed, and one model serving
-                everyone would share its errors across every ballot it casts.
+                Two of the <a href="#remedies">remedies for a missing vote</a> would also carry a city through its
+                start. The representative as default lets it begin as representative democracy while records build,
+                though a resident who never votes still never builds one; and a personal agent needs no record at
+                all.
               </Fix>
             </LiquidText>
-            <LiquidFigure>
-              <AgentScene />
-            </LiquidFigure>
             <LiquidText>
               <Beat className="pt-0">Turnout: how much is enough</Beat>
               <p>
@@ -743,12 +778,14 @@ export default async function LiquidStoryPage() {
 
             {/* Part 3. What we'd build */}
             <LiquidHeading id="build" kicker="Part 3 · What we'd build" claim="proposal">
-              The fixes, together
+              The basic system, with a router
             </LiquidHeading>
             <LiquidText>
               <p>
-                Put together, the fixes make a system someone could build: the basic version, with every fix from
-                parts 1 and 2 in place. Follow one vote through it.
+                What we would build first is deliberately plain: the basic version, with a decision model filing
+                each question under the categories people write and the loop rule settling chains. A vote nobody
+                casts is not counted. The remedies in part 1 and the ceiling in part 2 are options it could take on
+                once tested. Follow one vote through it.
               </p>
             </LiquidText>
             <LiquidFigure>
@@ -756,7 +793,7 @@ export default async function LiquidStoryPage() {
             </LiquidFigure>
             <LiquidText>
               <p>
-                <strong>What none of them fixes:</strong> liquid delegation still borrows engagement rather than
+                <strong>What no rule here changes:</strong> liquid delegation still borrows engagement rather than
                 creating it, and its outcomes still drift further from full turnout than direct voting&apos;s.
               </p>
             </LiquidText>
@@ -780,8 +817,8 @@ export default async function LiquidStoryPage() {
           <p className="leading-relaxed text-muted-foreground">
             A design idea, not part of the study&apos;s claim. This is a separate, smaller city of 240 residents, where
             you write your own categories in plain words and a decision model files each question under them. The
-            people, their delegations and the votes are made up; the routing is real. The fixes above are not built
-            into it yet.
+            people, their delegations and the votes are made up; the routing is real. None of the remedies above is
+            built into it: a vote nobody casts by the time its ballot closes is not counted.
           </p>
         </div>
         <AppSection />
