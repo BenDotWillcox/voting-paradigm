@@ -5,7 +5,7 @@ import * as React from "react";
 import { AxisX, AxisY, useElementWidth } from "@/components/story/chart";
 import { StoryFigure } from "@/components/story/story-figure";
 import { dec, pct } from "@/lib/liquid/format";
-import type { RouterExample } from "@/lib/liquid/story-types";
+import { levelKey, type RouterExample } from "@/lib/liquid/story-types";
 import { INK, seriesColor } from "@/lib/story/palette";
 import { cn } from "@/lib/utils";
 
@@ -17,8 +17,8 @@ import { TurnoutDial, useTurnout } from "./turnout";
  * Part 2 of the story, "where it's still hard", on the shared stage
  * (prompts/demo-5-walkthrough.md, items 21, 20, 27 and 26, "as proposed"):
  * a question routed against a voter's written categories; the cold start as
- * a timeline; the personal agent against its bars; and the per-voter ceiling
- * walking the handover curve. Item 22 (engagement, borrowed) was dropped in
+ * a timeline; the personal agent against its bars (shown since slice H1 among
+ * part 1's remedies); and the per-voter ceiling walking the handover curve. Item 22 (engagement, borrowed) was dropped in
  * slice V; its sentence stays and the full study's sweeps carry the
  * evidence. Every number comes from the generated data.
  */
@@ -244,10 +244,16 @@ export function ColdStartScene() {
 
 const INTERVIEW = ["Should the city borrow to fix roads?", "How much would you pay for faster buses?", "Which matters more: rents or green space?"];
 
-export function AgentScene() {
+/**
+ * The personal agent against its bars. With `level` it is held at that
+ * turnout and shows no dial: among the remedies in part 1, whose dials can
+ * stand at everyone votes, where an agent has nothing to cast.
+ */
+export function AgentScene({ level: heldAt }: { level?: number } = {}) {
   const { exploratory } = useStoryData();
-  const { key, level } = useTurnout();
-  const bars = exploratory.agent_bars.levels[key];
+  const turnout = useTurnout();
+  const level = heldAt ?? turnout.level;
+  const bars = exploratory.agent_bars.levels[levelKey(level)];
   const duration = 3400;
   const player = useScenePlayer(duration);
   const t = player.t;
@@ -258,7 +264,7 @@ export function AgentScene() {
     <StoryFigure
       title="A personal agent, against its bars"
       subtitle="One interview builds a model of the voter; the model casts the ballots they would leave empty. How often those ballots would match them is unknown."
-      source="Demo 2's preference interview (the model); the bars from eval/benchmarks/delegation_frontier_v1, at the dial's turnout (proposal arithmetic)"
+      source={`Demo 2's preference interview (the model); the bars from eval/benchmarks/delegation_frontier_v1, ${heldAt === undefined ? "at the dial's turnout" : `at turnout ${level}`} (proposal arithmetic)`}
       note="The interview questions are illustrations, not demo 2's bank. No accuracy is claimed."
       table={{
         caption: `What a personal agent's ballots must match at turnout ${level}`,
@@ -338,7 +344,7 @@ export function AgentScene() {
             <span>100%</span>
           </div>
         </div>
-        <TurnoutDial className="mt-4 max-w-xl" />
+        {heldAt === undefined ? <TurnoutDial className="mt-4 max-w-xl" /> : null}
         <ReplayButton player={player} className="mt-3" />
       </div>
     </StoryFigure>

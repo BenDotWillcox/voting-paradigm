@@ -1336,7 +1336,7 @@ Slices after the 2026-11-20 draft (see "The story"):
 | G | The animations and diagrams in "Animations and diagrams", once Ben has described them, drawn with the app's elements and driven by `city.json` and R1. | + the mechanisms in motion |
 | R2 | The fallback study: declared with Ben, then run. The fallback rules go into the app's package, off by default. | part 3's fixes gain their evidence |
 | V (built) | The video opening and the trim (see "The video opening and the trim"). Parts 1 and 2 move into a readable version, closed by default, under a video slot. The main path keeps parts 3 to 5, trimmed from 19 figures to 11, and the parts are renumbered. The dial gains an "everyone votes" stop. The recording is Ben's; the slot stays empty until it exists. | the shorter story, with the video once recorded |
-| H (revised 2026-11-23) | The app kept simple (see "Slice H"): no remedies, an uncast vote is not counted. Three PRs: H1 the story page's remedies section and part 3's rail; H2 newly written past questions, their judgments and the city chosen from that history; H3 recommendations, the scorecard and preset scenarios. | + the app as the basic system, with its breaks to try |
+| H (revised 2026-11-23; H1 built) | The app kept simple (see "Slice H"): no remedies, an uncast vote is not counted. Three PRs: H1 the story page's remedies section and part 3's rail; H2 newly written past questions, their judgments and the city chosen from that history; H3 recommendations, the scorecard and preset scenarios. | + the app as the basic system, with its breaks to try |
 | — | The styling pass: colour, type and any motion beyond the mechanisms, after F to H | the designed page |
 
 *Revised 2026-11-20.* The order:
@@ -1470,7 +1470,8 @@ scorecard apply the study's method to the app's city; they are not evidence.
 
 **Three PRs:** H1, the story page; H2, the history, its judgments and the
 regenerated city; H3, the recommendations, the scorecard and the preset
-scenarios. H2's paid run waits for Ben's approval.
+scenarios. H2's paid run waits for Ben's approval. H1 is built (see "Built
+in slice H1").
 
 ## Built in slice B (2026-11-19)
 
@@ -1562,6 +1563,46 @@ Plain and static, like slices B to D. The walkthrough's content is complete.
   decided; a slider stays possible.
 - **Methods and sources** carry no claim label; the heading's label is
   optional.
+
+## Built in slice H1 (2026-12-01)
+
+- **The two no-vote breaks are problems only.** `LostVoteFigure` and
+  `EmptyRecordFigure` no longer carry a fix picker. The lost vote cracks and
+  its note says the vote is not counted, as in the app. The empty record
+  keeps its dial and its "All" stop. Each scene's drawing now lives in a
+  stage component (`LostVoteStage`, `EmptyRecordStage`) that both the
+  problem figures and the remedies figure use.
+- **"Remedies for a missing vote"** (`#remedies`) follows them in part 1.
+  - One figure, `RemediesFigure`, swipes through the remedies with the
+    first tab, "No remedy", as the app's rule. Each choice plays on both
+    breaks at once: the lost vote at Swiss turnout, and the residents with
+    no record at turnout 0.1, where that break is largest.
+  - The figure's table gives what each remedy does for both breaks.
+  - Four `Fix` blocks follow, each with its label and evidence: you vote
+    yourself (unlabelled; the overhead rise is arithmetic on the frozen
+    measures), a backup delegate (untested), the representative as default
+    (R2's evidence, merged from the two blocks it replaces), and a personal
+    agent (its bars, untested).
+  - The section says the app uses none of them.
+- **The agent scene moved into the remedies,** held at Swiss turnout with no
+  dial (`AgentScene`'s new `level` prop). Part 1's dials can stand at "All",
+  where an agent has nothing to cast.
+- **Part 2's "Our answers"** for the initial history now points to the
+  remedies instead of repeating the agent's bars.
+- **Part 3's rail shows what the app does:** a question arrives, the router
+  files it, your delegate and theirs (with the loop rule), "If nobody casts
+  it" (not counted; 1.4% of delegated votes at Swiss turnout in the frozen
+  study), and the tally.
+  - A box under the rail names the remedies and the ceiling as options, not
+    built, with links.
+  - The part's heading is now "The basic system, with a router".
+- **The app's introduction** says none of the remedies is built into it.
+- **Figures on the main path:** 12 (11 after slice V, plus the remedies
+  figure; the agent scene moved, not added).
+- **Checks:** types and lint are clean. In the browser, the remedies picker
+  switches both breaks together, the rail shows its five stages, and at
+  375px there is no sideways scroll. No data changed, so the story's Python
+  tests were not rerun.
 
 ## Built in slice V (2026-11-23)
 
