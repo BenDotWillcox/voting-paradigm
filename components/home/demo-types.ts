@@ -18,7 +18,7 @@ export const readinessLabel: Record<Readiness, string> = {
 export type Demo = {
   number: number;
   title: string;
-  tagline: string;
+  tagline?: string;
   description: string;
   showcase: string[];
   href: string | null;

@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, Landmark, Map, Network, SlidersHorizontal, Vote } from "lucide-react";
+import { ArrowRight, Bot, Files, GitBranch, Landmark, Map, Network, SlidersHorizontal, Vote } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -25,6 +25,7 @@ import {
 import { loadDistrictingCard, type DistrictingCardData } from "@/lib/districting-home-card";
 import { loadHomeCardAtlas, type HomeCardAtlas } from "@/lib/methods/instrument-data";
 import { SITE_NAME } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 /**
  * Demos with their own animated card in the demo's visual identity; the
@@ -144,6 +145,30 @@ const demos: Demo[] = [
     impressiveness: 5,
     Icon: Network,
   },
+  {
+    number: 7,
+    title: "U.S. Government Transparency App",
+    description:
+      "An attempt to create a single application to maximize the transparency of the United States Government under the current paradigm.",
+    showcase: [],
+    href: null,
+    status: "planned",
+    readiness: 3,
+    impressiveness: 7,
+    Icon: Files,
+  },
+  {
+    number: 8,
+    title: "Human Rights Tech Tree",
+    description:
+      "A thought experiment that maps human rights onto a tech tree. The essay considers where countries stand today and the tradeoffs between an “artificial” fix for a node and a lasting solution to the underlying problem.",
+    showcase: [],
+    href: null,
+    status: "planned",
+    readiness: 4,
+    impressiveness: 8,
+    Icon: GitBranch,
+  },
 ];
 
 const statusVariant: Record<
@@ -249,19 +274,25 @@ function DemoCard({ demo }: { demo: Demo }) {
             {statusLabel[demo.status]}
           </Badge>
         </div>
-        <CardDescription className="pt-2 text-sm font-medium text-foreground">
-          {demo.tagline}
-        </CardDescription>
+        {demo.tagline && (
+          <CardDescription className="pt-2 text-sm font-medium text-foreground">
+            {demo.tagline}
+          </CardDescription>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="home-card-description text-sm text-muted-foreground">{demo.description}</p>
-        <div className="flex flex-wrap gap-1.5">
-          {demo.showcase.map((tag) => (
-            <Badge key={tag} variant="outline" className="text-xs">
-              {tag}
-            </Badge>
-          ))}
-        </div>
+        <p className={cn("text-sm text-muted-foreground", isClickable && "home-card-description")}>
+          {demo.description}
+        </p>
+        {demo.showcase.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {demo.showcase.map((tag) => (
+              <Badge key={tag} variant="outline" className="text-xs">
+                {tag}
+              </Badge>
+            ))}
+          </div>
+        )}
         {isClickable && (
           <div className="flex items-center gap-1 text-sm font-medium text-primary">
             Open demo
