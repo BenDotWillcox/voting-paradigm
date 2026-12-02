@@ -14,8 +14,10 @@ from delegation import (
     resolve_question,
 )
 from delegation.graph import DelegationLoopError
+from delegation.record import NOT_CAST
 from delegation.simulate import (
     BEHAVIOURS,
+    BY_RECORD,
     CITY,
     DIRECT,
     VIEWER,
@@ -34,11 +36,18 @@ from delegation.simulate import (
 )
 from voting import Candidate
 
+from .helpers import toy_history
+
 POOL = [create_category(f"topic {index}") for index in range(8)]
 NESTING = [(POOL[6].id, POOL[0].id), (POOL[7].id, POOL[1].id)]
+# Twenty past questions on each broad topic; the narrow topic 6 has too few
+# of its own and falls back to topic 0, while topic 7 has enough
+HISTORY = toy_history(
+    POOL, {**{c.id: 20 for c in POOL[:6]}, POOL[6].id: 3, POOL[7].id: 12}
+)
 YES_NO = (Candidate("yes", "Yes"), Candidate("no", "No"))
 MEASURE = Question("q", "A measure", "A yes or no question.", YES_NO)
-SIMULATION = simulate_network(POOL, nesting=NESTING)
+SIMULATION = simulate_network(POOL, nesting=NESTING, history=HISTORY)
 NETWORK = SIMULATION.network
 
 
@@ -64,10 +73,19 @@ class TestPopulation:
         assert VIEWER not in SIMULATION.behaviours
 
     def test_every_behaviour_occurs_in_roughly_its_share(self) -> None:
-        counts = Counter(SIMULATION.behaviours.values())
+        residents = {
+            person: behaviour
+            for person, behaviour in SIMULATION.behaviours.items()
+            if person in SIMULATION.homes
+        }
+        counts = Counter(residents.values())
         assert set(counts) == set(BEHAVIOURS)
-        total = sum(counts.values())
-        assert 0.2 < counts[DIRECT] / total < 0.4
+        assert 0.2 < counts[DIRECT] / len(residents) < 0.4
+
+    def test_people_outside_the_city_keep_every_decision(self) -> None:
+        outsiders = [p for p in SIMULATION.behaviours if p not in SIMULATION.homes]
+        assert outsiders
+        assert all(SIMULATION.behaviours[p] == DIRECT for p in outsiders)
 
     def test_people_who_keep_every_decision_delegate_nothing(self) -> None:
         for person, behaviour in SIMULATION.behaviours.items():
@@ -84,9 +102,10 @@ class TestPopulation:
             # One more is possible for someone who also hands a category to the viewer.
             assert len(NETWORK.delegations_of(person)) <= config.max_categories + 1
 
-    def test_outsiders_can_be_delegates(self) -> None:
+    def test_nobody_chooses_someone_outside_the_city(self) -> None:
+        # They have no record in the city, so nobody chooses them by it
         delegates = {delegation.delegate for delegation in NETWORK.delegations}
-        assert any(delegate.startswith("out-") for delegate in delegates)
+        assert not any(delegate.startswith("out-") for delegate in delegates)
 
     def test_people_from_every_district_delegate_to_the_viewer(self) -> None:
         homes = {
@@ -127,22 +146,99 @@ class TestAuthoredViewerDelegations:
 
 class TestReproducibility:
     def test_same_seed_same_network(self) -> None:
-        again = simulate_network(POOL, nesting=NESTING)
+        again = simulate_network(POOL, nesting=NESTING, history=HISTORY)
         assert again.network == NETWORK
         assert again.positions == SIMULATION.positions
-        assert again.experts == SIMULATION.experts
+        assert SIMULATION.choice is not None and again.choice is not None
+        assert again.choice.chosen == SIMULATION.choice.chosen
+        assert again.choice.acceptance == SIMULATION.choice.acceptance
+        assert SIMULATION.past is not None and again.past is not None
+        assert (again.past.votes == SIMULATION.past.votes).all()
 
     def test_another_seed_another_network(self) -> None:
-        other = simulate_network(POOL, SimulationConfig(seed=1), NESTING)
+        other = simulate_network(POOL, SimulationConfig(seed=1), NESTING, history=HISTORY)
         assert other.network.delegations != NETWORK.delegations
 
     def test_invalid_configurations_are_rejected(self) -> None:
         with pytest.raises(ValueError):
             simulate_network([])
         with pytest.raises(ValueError):
-            simulate_network(
-                POOL, SimulationConfig(share_direct=0.7, share_trusting_experts=0.5)
-            )
+            simulate_network(POOL, SimulationConfig(share_direct=1.5))
+
+
+class TestChoiceByRecord:
+    """Residents choose delegates by agreement on the history (delegation/record.py)."""
+
+    def test_without_a_history_only_the_viewer_is_handed_anything(self) -> None:
+        plain = simulate_network(POOL, nesting=NESTING)
+        assert plain.past is None and plain.choice is None
+        assert all(d.delegate == VIEWER for d in plain.network.delegations)
+        # Who delegates and what each considers are drawn the same either way
+        assert plain.behaviours == SIMULATION.behaviours
+        assert plain.considered == SIMULATION.considered
+
+    def test_every_delegation_clears_the_level_on_its_record(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
+        chosen = [d for d in NETWORK.delegations if d.delegate != VIEWER]
+        assert chosen and set(chosen) == set(choice.chosen)
+        for d in chosen:
+            assert SIMULATION.behaviours[d.delegator] == BY_RECORD
+            assert choice.lower(d.delegator, d.category, d.delegate) >= choice.acceptance
+            assert choice.ranked(d.delegator, d.category)[0] == d.delegate
+
+    def test_a_short_record_falls_back_to_its_broad_topic(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
+        assert choice.records[POOL[6].id].source == POOL[0].id
+        assert choice.records[POOL[7].id].source == POOL[7].id
+
+    def test_overhead_is_within_the_cap_and_is_the_networks(self) -> None:
+        choice, past = SIMULATION.choice, SIMULATION.past
+        assert choice is not None and past is not None
+        assert choice.feasible and choice.overhead <= SIMULATION.config.overhead_cap
+        column = {q: i for i, q in enumerate(past.questions)}
+        total = kept = 0
+        for person, category in SIMULATION.considered:
+            row = past.people.index(person)
+            own = choice.records[category].own
+            weight = int(sum(past.issued[row, column[q]] for q in own))
+            total += weight
+            if NETWORK.delegate_for(person, category) in (None, VIEWER):
+                kept += weight
+        assert total == choice.decisions
+        assert kept / total == pytest.approx(choice.overhead)
+
+    def test_a_refused_choice_would_have_closed_a_loop(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
+        for d in choice.refused:
+            current: str | None = d.delegate
+            seen: set[str] = set()
+            while current is not None and current not in seen:
+                seen.add(current)
+                current = NETWORK.delegate_for(current, d.category)
+            assert d.delegator in seen
+
+    def test_past_ballots_are_cast_only_where_issued(self) -> None:
+        past = SIMULATION.past
+        assert past is not None
+        assert VIEWER not in past.people
+        assert not any(person.startswith("out-") for person in past.people)
+        assert ((past.votes != NOT_CAST) <= past.issued).all()
+        for column, entry in enumerate(HISTORY.questions):
+            for row, person in enumerate(past.people):
+                lives = entry.jurisdiction in NETWORK.persons[person].residences
+                assert bool(past.issued[row, column]) == lives
+
+    def test_past_turnout_follows_each_persons_chance(self) -> None:
+        past = SIMULATION.past
+        assert past is not None
+        cast = (past.votes != NOT_CAST).sum(axis=1)
+        issued = past.issued.sum(axis=1)
+        chances = [SIMULATION.past_turnout[p] for p in past.people]
+        shares = cast / issued
+        assert abs(float((shares - chances).mean())) < 0.02
 
 
 class TestDelegationShape:
@@ -157,7 +253,7 @@ class TestDelegationShape:
             )
             assert resolution.loops == ()
 
-    def test_well_known_people_concentrate_votes(self) -> None:
+    def test_trusted_people_concentrate_votes(self) -> None:
         shares = []
         for category in POOL:
             resolution = resolve_question(
@@ -284,10 +380,16 @@ class TestHomes:
 class TestTurnout:
     def test_people_others_rely_on_nearly_always_vote(self) -> None:
         config = SIMULATION.config
-        well_known = {p for people in SIMULATION.experts.values() for p in people}
-        assert well_known
-        for person in well_known:
-            assert SIMULATION.turnout[person] == config.delegate_turnout
+        delegators: dict[str, set[str]] = {}
+        for d in NETWORK.delegations:
+            delegators.setdefault(d.delegate, set()).add(d.delegator)
+        trusted = {p for p, who in delegators.items() if len(who) >= config.trusted_by}
+        assert trusted
+        for person in SIMULATION.turnout:
+            if person in trusted:
+                assert SIMULATION.turnout[person] == config.delegate_turnout
+            else:
+                assert SIMULATION.turnout[person] == SIMULATION.past_turnout[person]
         ordinary = [
             chance
             for chance in SIMULATION.turnout.values()

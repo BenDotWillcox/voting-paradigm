@@ -89,10 +89,8 @@ class PersonSchema(BaseModel):
     )
     residences: list[str] = Field(description="Jurisdiction ids; empty for outsiders.")
     behaviour: str | None = Field(
-        description="How this simulated person delegates; null for the viewer."
-    )
-    well_known_for: list[str] = Field(
-        description="Ids of categories this person is well known for."
+        description="How this simulated person delegates: they keep every decision, "
+        "or they chose delegates by record. Null for the viewer."
     )
     location: list[float] | None = Field(
         description="Where the person lives, as x and y in the unit square; "
@@ -187,6 +185,63 @@ class ViewerChangeSchema(BaseModel):
     after: str | None = Field(description="Who holds it after; null when withdrawn.")
 
 
+class CityHistorySchema(BaseModel):
+    """The city's direct-voting years, and how residents chose delegates from them."""
+
+    switch_day: int = Field(
+        description="Days from today the city switched from voting directly to liquid "
+        "delegation; negative."
+    )
+    first_closed_day: int = Field(
+        description="Days from today the earliest past paper closed; negative."
+    )
+    questions: int = Field(description="Past questions the city voted on directly.")
+    papers: int = Field(description="Past papers, city-wide or one district's.")
+    kept_everything: int = Field(
+        description="Residents who keep every decision and considered handing nothing over."
+    )
+    choosing: int = Field(description="Residents who chose delegates by record.")
+    fewest_considered: int = Field(
+        description="The fewest categories one of those residents considered handing over."
+    )
+    most_considered: int = Field(
+        description="The most categories one of those residents considered handing over."
+    )
+    considered: int = Field(
+        description="(resident, category) pairs those residents considered handing over."
+    )
+    delegated: int = Field(
+        description="Of those, handed to the resident whose record agreed most."
+    )
+    refused: int = Field(
+        description="Of those, cleared the acceptance level but would have closed a loop "
+        "within the category, so stayed with the resident."
+    )
+    acceptance: float = Field(
+        description="The acceptance level: the lowest agreement lower bound a delegate "
+        "needed."
+    )
+    overhead: float = Field(
+        description="At that level, the share of those residents' past decisions in the "
+        "categories they considered that they would have kept."
+    )
+    overhead_cap: float = Field(
+        description="The level is the strictest that keeps overhead at or below this."
+    )
+    feasible: bool = Field(
+        description="False when no level reaches the cap; the lowest overhead is then used."
+    )
+    own_record: int = Field(
+        description="A category needs this many past questions of its own to be chosen on "
+        "them; otherwise the broad category it sits inside is used."
+    )
+    trusted_by: int = Field(
+        description="Anyone handed a category by at least this many people votes at "
+        "`delegate_turnout` on the current papers."
+    )
+    delegate_turnout: float
+
+
 class ScenarioResponse(BaseModel):
     scenario: str
     city: str = Field(description="The invented city's name.")
@@ -218,6 +273,7 @@ class ScenarioResponse(BaseModel):
         "most recent first."
     )
     ballot_papers: list[BallotPaperSchema] = Field(description="Oldest first.")
+    history: CityHistorySchema
 
 
 # ---------------------------------------------------------------------------
@@ -576,6 +632,22 @@ class HistoryEntrySchema(BaseModel):
     winners: list[str] = Field(description="The result with delegation.")
 
 
+class PastVoteSchema(BaseModel):
+    """One past question from the direct-voting years, as it went for one person."""
+
+    paper: str = Field(description="Id of the past paper it was on.")
+    jurisdiction: str
+    closed_days_ago: int
+    question_id: str
+    kind: str
+    title: str
+    summary: str
+    voted: bool = Field(description="Whether this person cast a ballot on it.")
+    choice: Literal["yes", "no"] | None = Field(
+        description="Their ballot; null when they did not vote."
+    )
+
+
 class DelegationChangeSchema(BaseModel):
     day: int = Field(description="Days from today; negative, as it is in the past.")
     delegator: str
@@ -593,6 +665,11 @@ class ProfileResponse(BaseModel):
     )
     received: list[ProfileReceivedSchema]
     history: list[HistoryEntrySchema] = Field(description="Most recent first.")
+    past: list[PastVoteSchema] = Field(
+        description="The past questions issued to this person in the direct-voting years "
+        "before delegation began, most recent first. Their record, which delegates were "
+        "chosen on. Empty for the viewer and for people outside the city."
+    )
     changes: list[DelegationChangeSchema] = Field(
         description="Dated changes to delegations this person made, and to delegations "
         "made to or taken from them, most recent first."

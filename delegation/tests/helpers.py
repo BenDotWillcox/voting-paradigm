@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from delegation import (
@@ -14,10 +14,14 @@ from delegation import (
     Network,
     Person,
     PersonId,
+    Question,
     add_delegation,
     create_category,
     create_network,
 )
+from delegation.history import CityHistory, PastQuestion, date_papers
+from delegation.scenario import YES_NO
+from delegation.simulate import OptionSupport, Support
 
 CITY = "city"
 QUESTION = "q"
@@ -160,3 +164,46 @@ def random_scenario(seed: int, *, guarded: bool = False) -> Scenario:
             person for person in ids if not dense and rng.random() < 0.1
         ),
     )
+
+
+def past_question(
+    qid: str,
+    jurisdiction: str = CITY,
+    lean: tuple[float, ...] = (0.0, 0.0, 0.0),
+    appeal: float = 0.0,
+) -> PastQuestion:
+    """A made-up yes/no question from the direct-voting years."""
+    return PastQuestion(
+        question=Question(qid, f"Past question {qid}", "A made-up past question.", YES_NO),
+        jurisdiction=jurisdiction,
+        kind="Measure",
+        fiscal=None,
+        support=Support({"yes": OptionSupport(appeal=appeal, lean=lean)}),
+        batch="toy",
+    )
+
+
+def toy_history(
+    topics: Sequence[Category], per_topic: Mapping[CategoryId, int], seed: int = 0
+) -> CityHistory:
+    """
+    A seeded made-up history: per_topic[category id] questions about each
+    category, each about that category only. Most are city-wide and the rest
+    go to one district; each leans one way along one issue dimension, so
+    residents who agree on one tend to agree on the next.
+    """
+    rng = random.Random(f"toy-history:{seed}")
+    districts = ("district-1", "district-2", "district-3")
+    questions: list[PastQuestion] = []
+    about: dict[str, frozenset[CategoryId]] = {}
+    for category in topics:
+        for _ in range(per_topic.get(category.id, 0)):
+            qid = f"h{len(questions) + 1:03d}"
+            lean = [0.0, 0.0, 0.0]
+            lean[rng.randrange(3)] = rng.choice((-0.6, 0.6))
+            place = CITY if rng.random() < 0.6 else rng.choice(districts)
+            questions.append(
+                past_question(qid, place, tuple(lean), rng.uniform(-0.2, 0.2))
+            )
+            about[qid] = frozenset({category.id})
+    return CityHistory(tuple(questions), date_papers(questions, seed), about)

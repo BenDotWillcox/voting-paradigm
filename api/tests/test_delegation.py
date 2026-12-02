@@ -49,9 +49,9 @@ CLOSED_GENERAL = "city-general-2"
 CLOSED_BUDGET = "city-budget"
 OPEN_QUESTIONS = 21
 # People in the seeded scenario population (see delegation.scenario).
-KEEPER = "d1-003"  # keeps every decision
-OTHER_KEEPER = "d1-006"
-HANDS_TRANSPORT_TO_VIEWER = "d2-022"  # a District 2 resident
+KEEPER = "d1-002"  # keeps every decision
+OTHER_KEEPER = "d1-005"
+HANDS_TRANSPORT_TO_VIEWER = "d2-019"  # a District 2 resident
 TAXES = "all things taxes"
 ENVIRONMENT = "the environment and conservation"
 FROGS = "the well-being of tree frogs in the Amazon"
@@ -243,7 +243,7 @@ class TestScenario:
         ).json()
         assert body["category"]["same_as"] == []
 
-    def test_names_usernames_and_well_known_people(self, client: TestClient) -> None:
+    def test_names_usernames_and_homes(self, client: TestClient) -> None:
         body = client.get(SCENARIO_URL).json()
         by_id = {person["id"]: person for person in body["persons"]}
         usernames = [person["username"] for person in body["persons"]]
@@ -256,7 +256,21 @@ class TestScenario:
         assert by_id["d2-022"]["home"] == "district-2"
         assert by_id["out-03"]["home"] is None
         assert by_id["out-03"]["residences"] == []
-        assert sum(bool(person["well_known_for"]) for person in body["persons"]) == 8
+        assert "well_known_for" not in by_id["d2-022"]
+        assert by_id["out-03"]["behaviour"] == "keeps every decision"
+
+    def test_the_history_summary_matches_the_city(self, client: TestClient) -> None:
+        body = client.get(SCENARIO_URL).json()
+        history = body["history"]
+        assert history["questions"] == 260 and history["papers"] > 16
+        assert history["first_closed_day"] < history["switch_day"] < 0
+        assert history["feasible"] is True
+        assert history["overhead"] <= history["overhead_cap"]
+        residents = [p for p in body["persons"] if p["home"] and p["id"] != VIEWER]
+        assert history["kept_everything"] + history["choosing"] == len(residents)
+        chosen = [d for d in body["delegations"] if d["delegate"] != VIEWER]
+        assert history["delegated"] == len(chosen)
+        assert 0 < history["delegated"] + history["refused"] <= history["considered"]
 
     def test_scenario_is_reproducible_and_reports_live_judgments(
         self, client: TestClient
@@ -383,7 +397,8 @@ class TestResolve:
     ) -> None:
         result = resolve(client)
         shares = [item["metrics"]["largest_share"] for item in result["questions"]]
-        assert max(shares) > 0.1
+        # Delegates chosen by record each gather a few percent of a question
+        assert max(shares) > 0.05
         flag = question(resolve(client, ADVISORY), "q66")["metrics"]  # New city flag
         assert flag["delegated_share"] == 0 and flag["gini"] == 0
 
@@ -903,6 +918,27 @@ class TestProfile:
         assert body["stats"]["votes_decided_for_others"] > 0
         assert body["stats"]["largest_share"] > 0
         assert all(not entry["issued"] for entry in body["history"])
+
+    def test_a_residents_profile_lists_their_past_votes(
+        self, client: TestClient
+    ) -> None:
+        body = self.profile(client, "d2-022")
+        past = body["past"]
+        switch = client.get(SCENARIO_URL).json()["history"]["switch_day"]
+        assert past and all(entry["closed_days_ago"] > -switch for entry in past)
+        assert {entry["jurisdiction"] for entry in past} <= {"city", "district-2"}
+        days = [entry["closed_days_ago"] for entry in past]
+        assert days == sorted(days)  # most recent first
+        for entry in past:
+            assert entry["voted"] == (entry["choice"] is not None)
+        assert any(entry["voted"] for entry in past)
+        assert any(not entry["voted"] for entry in past)
+
+    def test_the_viewer_and_outsiders_have_no_past_votes(
+        self, client: TestClient
+    ) -> None:
+        assert self.profile(client, VIEWER)["past"] == []
+        assert self.profile(client, "out-16")["past"] == []
 
     def test_profiles_never_change(self, client: TestClient) -> None:
         assert self.profile(client, "d1-078") == self.profile(client, "d1-078")

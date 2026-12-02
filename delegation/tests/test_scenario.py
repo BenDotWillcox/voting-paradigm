@@ -14,6 +14,8 @@ from delegation import (
     eligible_voters,
     resolve_ballot_paper,
 )
+from delegation.history import date_papers, load_history
+from delegation.record import MIN_OWN_RECORD
 from delegation.scenario import (
     SCENARIO_PATH,
     SCENARIO_SIMULATION,
@@ -25,7 +27,27 @@ from delegation.simulate import CITY, VIEWER, district_id, simulate_network
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIO = load_scenario()
 SIMULATION = simulate_network(
-    SCENARIO.pool, SCENARIO_SIMULATION, SCENARIO.nesting, SCENARIO.wordings
+    SCENARIO.pool,
+    SCENARIO_SIMULATION,
+    SCENARIO.nesting,
+    SCENARIO.wordings,
+    SCENARIO.history,
+)
+
+# The twelve broad topics the history was written to cover
+BROAD = (
+    "all things taxes",
+    "the city budget and spending",
+    "the environment and conservation",
+    "water and sewer systems",
+    "public schools and education",
+    "housing and land use",
+    "transportation and roads",
+    "policing and public safety",
+    "public health and health care",
+    "wages and working conditions",
+    "how elections are run",
+    "parks and recreation",
 )
 
 
@@ -378,7 +400,12 @@ class TestWordings:
         assert SCENARIO.group_of("cat_missing") == ("cat_missing",)
 
     def test_rewording_changes_the_words_and_nothing_else(self) -> None:
-        plain = simulate_network(SCENARIO.pool, SCENARIO_SIMULATION, SCENARIO.nesting)
+        plain = simulate_network(
+            SCENARIO.pool,
+            SCENARIO_SIMULATION,
+            SCENARIO.nesting,
+            history=SCENARIO.history,
+        )
         base = {
             wording.id: pool_id
             for pool_id, wordings in SCENARIO.wordings.items()
@@ -405,7 +432,125 @@ class TestWordings:
         ]
         assert len(held) == len(set(held))
 
-    def test_well_known_people_are_known_for_every_wording(self) -> None:
+    def test_every_wording_is_chosen_on_its_topics_record(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
         for pool_id, wordings in SCENARIO.wordings.items():
             for wording in wordings:
-                assert SIMULATION.experts[wording.id] == SIMULATION.experts[pool_id]
+                assert choice.records[wording.id] == choice.records[pool_id]
+
+
+class TestHistory:
+    """The direct-voting years and the city chosen from them (slice H2)."""
+
+    def test_every_broad_topic_has_twenty_past_questions(self) -> None:
+        for text in BROAD:
+            topic = create_category(text).id
+            count = sum(topic in topics for topics in SCENARIO.history.topics.values())
+            assert count >= 20, text
+
+    def test_every_past_question_is_on_one_paper_before_the_switch(self) -> None:
+        history = SCENARIO.history
+        assert len(history.questions) == len(load_history())
+        placed = [q for paper in history.papers for q in paper.questions]
+        assert sorted(placed) == sorted(p.question.id for p in history.questions)
+        issued = {p.question.id: p.jurisdiction for p in history.questions}
+        for paper in history.papers:
+            assert paper.closes < history.switch_day
+            assert all(issued[q] == paper.jurisdiction for q in paper.questions)
+
+    def test_the_switch_comes_before_every_delegation(self) -> None:
+        switch = SCENARIO.history.switch_day
+        assert switch < min(entry.closes_in_days for entry in SCENARIO.papers)
+        assert switch <= min(day for day, *_ in SCENARIO.viewer.changes)
+        assert switch <= SCENARIO_SIMULATION.earliest_change
+        assert all(change.day >= switch for change in SIMULATION.changes)
+
+    def test_the_papers_are_dated_by_the_seeded_rule(self) -> None:
+        assert date_papers(load_history(), SCENARIO_SIMULATION.seed) == (
+            SCENARIO.history.papers
+        )
+
+    def test_topics_are_pool_categories(self) -> None:
+        pool = {category.id for category in SCENARIO.pool}
+        assert all(topics <= pool for topics in SCENARIO.history.topics.values())
+
+    def test_every_delegation_clears_the_level_on_its_record(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
+        assert choice.feasible
+        assert choice.overhead <= SCENARIO_SIMULATION.overhead_cap
+        topics = SCENARIO.history.topics
+        pool = {category.id for category in SCENARIO.pool}
+        authored = {d for d in SIMULATION.network.delegations if d.delegate == VIEWER}
+        chosen = set(SIMULATION.network.delegations) - authored
+        assert chosen == set(choice.chosen)
+        for d in chosen:
+            assert choice.lower(d.delegator, d.category, d.delegate) >= choice.acceptance
+            record = choice.records[d.category]
+            own = sum(record.topic in t for t in topics.values())
+            parents = {
+                broad
+                for narrow, broad in SCENARIO.nesting
+                if narrow == record.topic and broad in pool
+            }
+            # Its own record when long enough or inside nothing, otherwise
+            # the record of a broad topic it sits inside
+            if own >= MIN_OWN_RECORD or not parents:
+                assert record.source == record.topic
+            else:
+                assert record.source in parents
+
+    def test_only_authored_delegations_name_someone_outside_the_city(self) -> None:
+        simulated = {d.delegate for d in SIMULATION.network.delegations}
+        assert not any(person.startswith("out-") for person in simulated)
+        named = {
+            person
+            for _, person in SCENARIO.viewer.delegations
+            if person.startswith("out-")
+        }
+        named |= {
+            person
+            for _, _, before, after in SCENARIO.viewer.changes
+            for person in (before, after)
+            if person is not None and person.startswith("out-")
+        }
+        # The viewer's account hands one category to someone outside the city
+        assert named == {"out-16"}
+
+    def history(self, **changes: object) -> dict[str, object]:
+        raw = json.loads(SCENARIO_PATH.read_text(encoding="utf-8"))["history"]
+        raw.update(changes)
+        return dict(raw)
+
+    def broken(self, tmp_path: Path, history: dict[str, object]) -> Path:
+        raw = json.loads(SCENARIO_PATH.read_text(encoding="utf-8"))
+        raw["history"] = history
+        path = tmp_path / "scenario.json"
+        path.write_text(json.dumps(raw), encoding="utf-8")
+        return path
+
+    def test_a_past_paper_after_the_switch_is_rejected(self, tmp_path: Path) -> None:
+        history = self.history()
+        papers = list(history["papers"])  # type: ignore[call-overload]
+        papers[0] = {**papers[0], "closes_in_days": -300}
+        with pytest.raises(InvalidScenarioError):
+            load_scenario(self.broken(tmp_path, self.history(papers=papers)))
+
+    def test_a_switch_after_the_first_paper_is_rejected(self, tmp_path: Path) -> None:
+        with pytest.raises(InvalidScenarioError):
+            load_scenario(self.broken(tmp_path, self.history(switch_day=-100)))
+
+    def test_a_topic_outside_the_pool_is_rejected(self, tmp_path: Path) -> None:
+        history = self.history()
+        questions = list(history["questions"])  # type: ignore[call-overload]
+        questions[0] = {**questions[0], "topics": ["cat_missing"]}
+        with pytest.raises(InvalidScenarioError):
+            load_scenario(self.broken(tmp_path, self.history(questions=questions)))
+
+    def test_a_question_on_two_papers_is_rejected(self, tmp_path: Path) -> None:
+        history = self.history()
+        papers = list(history["papers"])  # type: ignore[call-overload]
+        papers[1] = {**papers[1], "questions": [*papers[1]["questions"], papers[0]["questions"][0]]}
+        with pytest.raises(InvalidScenarioError):
+            load_scenario(self.broken(tmp_path, self.history(papers=papers)))

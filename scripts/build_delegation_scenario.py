@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """Build the curated scenario for the liquid democracy demo.
 
-Writes delegation/data/scenario_v3.json from two sources:
+Writes delegation/data/scenario_v4.json from three sources:
 
 - delegation/data/measures_v3.json, hand-written: the city, the ballot
   papers, every measure with its official wording, fiscal note and
   arguments, the support numbers for the toy population, and the viewer's
   account and its past
+- delegation/data/history_v1.json, hand-written: the past questions from
+  the city's years of direct voting
 - recorded judgments: the category pool and its nesting from the router
   evaluation (eval/benchmarks/delegation_router_v1/), and one yes/no
-  judgment for every measure against every category
+  judgment for every measure and every past question against every category
 
-The past questions in delegation/data/history_v1.json, from the city's
-years of direct voting, need the same judgments as a measure: one against
-every pool category and one against every other wording. `plan` and
-`collect` include them; `build` does not use them yet (slice H2 of
-prompts/demo-5-walkthrough.md builds the next scenario from them).
+A past question needs the same judgments as a measure: one against every
+pool category and one against every other wording. The scenario does not
+keep those numbers; it lists, for each past question, the pool categories
+whose topic the router puts it under at the threshold (the category itself
+or any other wording of it). `build` dates the past questions into papers
+(delegation.history.date_papers) and refuses to run while a past question
+is not fully judged.
 
 The measures file also lists other wordings some residents use for a pool
 category. Each is a category of its own and needs the same judgments: one
@@ -71,7 +75,12 @@ from delegation import (  # noqa: E402
     normalize_category_text,
 )
 from delegation.grouping import derive_groups  # noqa: E402
-from delegation.history import load_history  # noqa: E402
+from delegation.history import (  # noqa: E402
+    HISTORY_PATH,
+    SWITCH_DAY,
+    date_papers,
+    load_history,
+)
 from delegation.jev import JEV_MODEL  # noqa: E402
 from delegation.scenario import (  # noqa: E402
     DATA,
@@ -80,6 +89,7 @@ from delegation.scenario import (  # noqa: E402
     MEASURES_SCHEMA,
     SCENARIO_PATH,
     SCENARIO_SCHEMA,
+    SCENARIO_SIMULATION,
     Measure,
     label_for,
     read_measure,
@@ -186,6 +196,7 @@ def build(strict: bool = False) -> dict[str, Any]:
     groups = derive_groups(
         [category.id for category in categories], contained, config.nesting_threshold
     )
+    history = _history(categories, wording_of)
 
     return {
         "schema": SCENARIO_SCHEMA,
@@ -203,6 +214,7 @@ def build(strict: bool = False) -> dict[str, Any]:
             "recorded_nesting_sha256": (
                 _sha256(RECORDED_NESTING) if RECORDED_NESTING.exists() else None
             ),
+            "history_sha256": _sha256(HISTORY_PATH),
         },
         "provisional": sorted(question.id for question in missing),
         "city": raw["city"],
@@ -240,6 +252,7 @@ def build(strict: bool = False) -> dict[str, Any]:
             }
             for paper in raw["ballot_papers"]
         ],
+        "history": history,
         "judgments": {
             question.id: {
                 category.id: judgments[(question.id, category.id)]
@@ -247,6 +260,57 @@ def build(strict: bool = False) -> dict[str, Any]:
             }
             for question in questions
         },
+    }
+
+
+def _history(
+    categories: Sequence[Category], wording_of: dict[str, str]
+) -> dict[str, Any]:
+    """
+    The city's direct-voting years: the dated papers, and each past question
+    as written with the pool categories it counts for.
+    """
+    past = load_history()
+    questions = [entry.question for entry in past]
+    report = gather_judgments(
+        questions, categories, JudgmentStore(RECORDED), model=JEV_MODEL
+    )
+    if report.missing:
+        raise SystemExit(
+            f"{len(report.missing)} judgments of past questions are not recorded; "
+            "run collect"
+        )
+    written: dict[str, dict[str, Any]] = {
+        measure["id"]: {"batch": batch["id"], **measure}
+        for batch in json.loads(HISTORY_PATH.read_text(encoding="utf-8"))["batches"]
+        for measure in batch["measures"]
+    }
+    papers = date_papers(past, SCENARIO_SIMULATION.seed)
+    return {
+        "switch_day": SWITCH_DAY,
+        "papers": [
+            {
+                "id": paper.id,
+                "jurisdiction": paper.jurisdiction,
+                "closes_in_days": paper.closes,
+                "questions": list(paper.questions),
+            }
+            for paper in papers
+        ],
+        "questions": [
+            written[question.id]
+            | {
+                "topics": sorted(
+                    {
+                        wording_of.get(category.id, category.id)
+                        for category in categories
+                        if report.judgments[(question.id, category.id)]
+                        >= DEFAULT_THRESHOLD
+                    }
+                )
+            }
+            for question in questions
+        ],
     }
 
 

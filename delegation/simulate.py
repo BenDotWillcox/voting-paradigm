@@ -6,10 +6,15 @@ count. This module makes them up, reproducibly:
 
   - One city split into districts, plus some people who live outside it.
     Outsiders originate no votes on city ballots but can be delegates.
-  - Three delegation behaviours. Some people keep every decision. Some hand
-    a few categories to a well-known person for that category, which is
-    what concentrates votes. Some hand a few categories to someone in their
-    own district.
+  - Who delegates. Some residents keep every decision. The rest consider
+    handing over a few categories, and for each choose the resident whose
+    votes in the city's direct-voting years agree with theirs most, if any
+    clears an acceptance level calibrated as in the study (record.py). With
+    no history nobody has a record, so nobody delegates by record. People
+    outside the city never voted in it, so they choose nobody and nobody
+    chooses them.
+  - A past: each resident's own ballots on the past questions, cast at their
+    own rate of voting (past_ballots).
   - One viewer, a resident with no delegations of their own, and a handful
     of people who delegate to the viewer, including from another district.
   - A made-up name and a unique username for everyone, so the demo can show
@@ -23,15 +28,17 @@ count. This module makes them up, reproducibly:
     an appeal and a lean along them, and a little noise decides close calls.
     The same utilities give a single choice, a ranking or a set of approvals.
   - Turnout. Not everyone votes on everything: each person has a chance of
-    casting their own ballot, high for people others delegate to.
+    casting their own ballot, the same in the past as now, except that
+    people others came to rely on vote nearly always now.
 
 Every delegation goes through graph.add_delegation, so the network has no
 loop within an identical category, today or on any earlier day. Loops that
 depend on the question can still occur and are left for resolution.
 
-Limits: this is a toy population. The behaviours, their shares, the spatial
-model and the turnout are assumptions chosen to exercise the machinery, and
-say nothing about how real voters would delegate or vote.
+Limits: this is a toy population. The share who delegate, the categories
+they consider, the spatial model and the turnout are assumptions chosen to
+exercise the machinery, and say nothing about how real voters would delegate
+or vote.
 """
 
 from __future__ import annotations
@@ -40,12 +47,24 @@ import math
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+import numpy as np
 
 from voting.ballots.single_choice import SingleChoiceBallot, create_single_choice_ballot
 from voting.types import CandidateId
 
 from .graph import DelegationLoopError, add_delegation
 from .nesting import NestingPair, with_nesting
+from .record import (
+    CAP,
+    NO,
+    YES,
+    PastVotes,
+    RecordChoice,
+    category_records,
+    choose_by_record,
+)
 from .types import (
     Category,
     CategoryId,
@@ -60,13 +79,18 @@ from .types import (
     normalize_category_text,
 )
 
+if TYPE_CHECKING:
+    from .history import CityHistory
+
 VIEWER: PersonId = "you"
 CITY: JurisdictionId = "city"
 
 DIRECT = "keeps every decision"
-TRUSTS_EXPERTS = "trusts well-known people"
-TRUSTS_NEIGHBOURS = "trusts neighbours"
-BEHAVIOURS = (DIRECT, TRUSTS_EXPERTS, TRUSTS_NEIGHBOURS)
+BY_RECORD = "chooses delegates by record"
+BEHAVIOURS = (DIRECT, BY_RECORD)
+
+# How many of the next-best candidates a moved delegation may have come from
+EARLIER_CHOICES = 4
 
 VIEWER_NAME = "You"
 VIEWER_USERNAME = "you"
@@ -182,14 +206,13 @@ class SimulationConfig:
     districts: int = 3
     residents_per_district: int = 80
     outsiders: int = 20
-    # Well-known people, and how many of them each category has
-    experts: int = 8
-    experts_per_category: int = 2
-    # Shares of people who keep every decision and who trust well-known
-    # people; the rest trust neighbours
+    # The share of residents who keep every decision; the rest choose
+    # delegates by record
     share_direct: float = 0.30
-    share_trusting_experts: float = 0.45
-    # How many categories a delegating person hands over
+    # The highest share of the categories residents consider handing over
+    # that may stay with them, which sets the acceptance level (record.py)
+    overhead_cap: float = CAP
+    # How many categories a delegating person considers handing over
     min_categories: int = 3
     max_categories: int = 7
     # How much likelier a person is to pick a broad category than a narrow one
@@ -219,11 +242,12 @@ class SimulationConfig:
     # How far a site's pull reaches: it falls to about a third at this distance
     site_reach: float = 0.25
     # The chance that an ordinary person casts their own ballot on a question
-    # of ordinary salience, drawn per person from this range
+    # of ordinary salience, drawn per person from this range; the same in
+    # the direct-voting years
     min_turnout: float = 0.25
     max_turnout: float = 0.75
-    # The same chance for well-known people and for anyone at least
-    # trusted_by other people delegate to
+    # The same chance now for anyone at least trusted_by other people
+    # delegate to
     delegate_turnout: float = 0.96
     trusted_by: int = 3
     # The share of delegations that were made or moved after the earliest
@@ -283,13 +307,20 @@ class Simulation:
     positions: Mapping[PersonId, tuple[float, ...]]
     # Each resident's home in the unit square, the viewer's included
     homes: Mapping[PersonId, tuple[float, float]]
-    # Each person's chance of casting their own ballot
+    # Each person's chance of casting their own ballot now, and in the
+    # direct-voting years
     turnout: Mapping[PersonId, float]
+    past_turnout: Mapping[PersonId, float]
     # Dated changes that led to today's network, most recent first
     changes: tuple[DelegationChange, ...]
     behaviours: Mapping[PersonId, str]
-    # The well-known people for each category
-    experts: Mapping[CategoryId, tuple[PersonId, ...]]
+    # The (resident, category id) pairs residents considered handing over,
+    # in the order drawn; the category as the resident words it
+    considered: tuple[tuple[PersonId, CategoryId], ...]
+    # The residents' own past ballots and the delegates they chose by them;
+    # None for a city with no history
+    past: PastVotes | None
+    choice: RecordChoice | None
     # Everyone's display name and unique username, the viewer's included
     names: Mapping[PersonId, str]
     usernames: Mapping[PersonId, str]
@@ -315,6 +346,7 @@ def simulate_network(
     config: SimulationConfig = SimulationConfig(),
     nesting: Iterable[NestingPair] = (),
     wordings: Mapping[CategoryId, Sequence[Category]] | None = None,
+    history: CityHistory | None = None,
 ) -> Simulation:
     """
     Build the seeded synthetic network.
@@ -326,14 +358,17 @@ def simulate_network(
         wordings: Other ways people write a pool category, by its id.
             Each is a category of its own: a person who would hand over
             the pool category sometimes writes one of these instead.
+        history: The city's direct-voting years, which delegates are chosen
+            by. Without one nobody has a record, so only the viewer's
+            authored delegators delegate.
 
     Raises:
-        ValueError: If there are no categories or the shares exceed one
+        ValueError: If there are no categories or a share is not in [0, 1]
     """
     if not categories:
         raise ValueError("The simulation needs at least one category")
-    if config.share_direct + config.share_trusting_experts > 1:
-        raise ValueError("The behaviour shares add up to more than one")
+    if not 0.0 <= config.share_direct <= 1.0:
+        raise ValueError("The share who keep every decision must be in [0, 1]")
 
     residents: dict[JurisdictionId, list[PersonId]] = {}
     persons: list[Person] = []
@@ -355,6 +390,7 @@ def simulate_network(
         for district, members in residents.items()
         for member in members
     }
+    citizens = [person for person in everyone if person in home]
 
     rng = _stream(config, "positions")
     positions = {
@@ -375,23 +411,15 @@ def simulate_network(
                 round(rng.uniform(y0, y1), 4),
             )
 
-    rng = _stream(config, "experts")
-    well_known = rng.sample(everyone, min(config.experts, len(everyone)))
-    experts = {
-        category.id: tuple(
-            rng.sample(well_known, min(config.experts_per_category, len(well_known)))
-        )
-        for category in categories
-    }
     wordings = wordings or {}
     other_wordings = [
         wording for category in categories for wording in wordings.get(category.id, ())
     ]
-    # Whoever is well known for a category is well known for it however
-    # it is written
-    for category in categories:
-        for wording in wordings.get(category.id, ()):
-            experts[wording.id] = experts[category.id]
+    wording_of = {
+        wording.id: category.id
+        for category in categories
+        for wording in wordings.get(category.id, ())
+    }
 
     def worded(person: PersonId, category: Category) -> Category:
         """The wording this person uses for a pool category."""
@@ -413,6 +441,49 @@ def simulate_network(
     }
     network = create_network(persons, [*categories, *other_wordings])
 
+    # Who delegates, and the categories each considers handing over. People
+    # outside the city never voted in it, so they keep every decision.
+    rng = _stream(config, "behaviours")
+    behaviours: dict[PersonId, str] = {}
+    considered: list[tuple[PersonId, Category]] = []
+    for person in everyone:
+        if person not in home or rng.random() < config.share_direct:
+            behaviours[person] = DIRECT
+            continue
+        behaviours[person] = BY_RECORD
+        considered += [
+            (person, worded(person, category))
+            for category in _pick_categories(rng, categories, narrow, config)
+        ]
+
+    rng = _stream(config, "turnout")
+    past_turnout = {
+        person: rng.uniform(config.min_turnout, config.max_turnout)
+        for person in everyone
+    }
+
+    past: PastVotes | None = None
+    choice: RecordChoice | None = None
+    if history is not None:
+        memberships = {person.id: person.residences for person in persons}
+        past = past_ballots(
+            config, history, citizens, memberships, positions, homes, past_turnout
+        )
+        records = category_records(
+            history, [*categories, *other_wordings], wording_of, sorted(nesting)
+        )
+        choice = choose_by_record(
+            past, records, considered, config.seed, config.overhead_cap
+        )
+        for chosen in choice.chosen:
+            # The choice already applied the creation check, so none is refused
+            network = add_delegation(
+                network,
+                chosen.delegator,
+                network.categories[chosen.category],
+                chosen.delegate,
+            )
+
     def delegate(delegator: PersonId, category: Category, chosen: PersonId) -> None:
         nonlocal network
         try:
@@ -421,26 +492,6 @@ def simulate_network(
             pass  # the creation check refused it; the person keeps that category
         except InvalidNetworkError:
             pass  # they already delegate this category
-
-    rng = _stream(config, "behaviours")
-    behaviours: dict[PersonId, str] = {}
-    for person in everyone:
-        draw = rng.random()
-        if draw < config.share_direct:
-            behaviours[person] = DIRECT
-            continue
-        trusts_experts = draw < config.share_direct + config.share_trusting_experts
-        behaviours[person] = TRUSTS_EXPERTS if trusts_experts else TRUSTS_NEIGHBOURS
-        for category in _pick_categories(rng, categories, narrow, config):
-            if trusts_experts:
-                options = [
-                    expert for expert in experts[category.id] if expert != person
-                ]
-            else:
-                around = residents[home[person]] if person in home else outsiders
-                options = [other for other in around if other not in (person, VIEWER)]
-            if options:
-                delegate(person, worded(person, category), rng.choice(options))
 
     # A few people hand one category to the viewer, so the viewer answers for
     # others, including on ballots issued to districts the viewer is not in.
@@ -486,28 +537,21 @@ def simulate_network(
         for person, others in delegators.items()
         if len(others) >= config.trusted_by
     }
-    rng = _stream(config, "turnout")
     turnout = {
-        person: (
-            config.delegate_turnout
-            if person in trusted or person in well_known
-            else rng.uniform(config.min_turnout, config.max_turnout)
-        )
+        person: config.delegate_turnout if person in trusted else past_turnout[person]
         for person in everyone
     }
 
     def alternatives(delegation: Delegation) -> list[PersonId]:
-        """Who else this person might have handed the category to before."""
-        person = delegation.delegator
-        if behaviours[person] == TRUSTS_EXPERTS:
-            pool = list(experts[delegation.category])
-        else:
-            pool = residents[home[person]] if person in home else outsiders
+        """Who else, on the record, this person might have handed the category to."""
+        if choice is None:
+            return []
+        ranked = choice.ranked(delegation.delegator, delegation.category)
         return [
             other
-            for other in pool
-            if other not in (person, VIEWER, delegation.delegate)
-        ]
+            for other in ranked
+            if other not in (delegation.delegator, VIEWER, delegation.delegate)
+        ][:EARLIER_CHOICES]
 
     network = with_nesting(network, nesting)
     return Simulation(
@@ -516,12 +560,56 @@ def simulate_network(
         positions=positions,
         homes=homes,
         turnout=turnout,
+        past_turnout=past_turnout,
         changes=_changes(config, network, alternatives),
         behaviours=behaviours,
-        experts=experts,
+        considered=tuple((person, category.id) for person, category in considered),
+        past=past,
+        choice=choice,
         names=names,
         usernames=usernames,
     )
+
+
+def past_ballots(
+    config: SimulationConfig,
+    history: CityHistory,
+    people: Sequence[PersonId],
+    memberships: Mapping[PersonId, frozenset[JurisdictionId]],
+    positions: Mapping[PersonId, Sequence[float]],
+    homes: Mapping[PersonId, tuple[float, float]],
+    turnout: Mapping[PersonId, float],
+) -> PastVotes:
+    """
+    Everyone's own ballots in the direct-voting years.
+
+    A past question is issued to the residents of its jurisdiction. Each one
+    votes on it with their own chance of voting, in one seeded draw per
+    person and question, and votes sincerely: yes when they want yes more,
+    by the same utilities as a current measure.
+    """
+    questions = tuple(past.question.id for past in history.questions)
+    votes = np.zeros((len(people), len(questions)), dtype=np.int8)
+    issued = np.zeros((len(people), len(questions)), dtype=np.bool_)
+    for column, past in enumerate(history.questions):
+        yes = past.question.options[0].id
+        for row, person in enumerate(people):
+            if past.jurisdiction not in memberships[person]:
+                continue
+            issued[row, column] = True
+            draw = _stream(config, f"past-turnout:{person}:{past.question.id}").random()
+            if draw >= turnout[person]:
+                continue
+            utilities = option_utilities(
+                config,
+                positions[person],
+                homes.get(person),
+                person,
+                past.question,
+                past.support,
+            )
+            votes[row, column] = YES if favourite(utilities, past.question) == yes else NO
+    return PastVotes(tuple(people), questions, votes, issued)
 
 
 def _district_lean(

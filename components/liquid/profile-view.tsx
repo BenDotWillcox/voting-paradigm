@@ -5,7 +5,7 @@ import { AppLink as Link } from "./app-link";
 import { ArrowLeft, Maximize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { HistoryEntry, PersonProfile } from "@/types/delegation";
+import type { HistoryEntry, PastVote, PersonProfile } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { WindowOverlay } from "./app-window";
 import { choiceLabel, findQuestion, outcomeLabel } from "./ballots";
@@ -26,11 +26,12 @@ import { PersonAvatar } from "./person-bits";
 import { StatCard, StatStrip } from "./stat-card";
 import { TrendChart, type TrendPoint } from "./trend-chart";
 
-type Tab = "stats" | "graph" | "history" | "changes";
+type Tab = "stats" | "graph" | "history" | "past" | "changes";
 const TABS: { id: Tab; label: string }[] = [
   { id: "stats", label: "Stats" },
   { id: "graph", label: "Graph" },
   { id: "history", label: "Voting history" },
+  { id: "past", label: "Before delegation" },
   { id: "changes", label: "Changes" },
 ];
 
@@ -74,9 +75,8 @@ export function ProfileView({ profile }: { profile: PersonProfile }) {
   const edges = isViewer
     ? delegations.map(({ category, delegate }) => ({ category, delegate }))
     : profile.delegations;
-  const known = person.well_known_for
-    .map((id) => directory.categoryText.get(id))
-    .filter((text): text is string => text !== undefined);
+  // Only residents have a record from before delegation
+  const shown = TABS.filter((entry) => entry.id !== "past" || profile.past.length > 0);
 
   const tabs = (
     <div
@@ -84,7 +84,7 @@ export function ProfileView({ profile }: { profile: PersonProfile }) {
       aria-label="Profile sections"
       className="flex flex-wrap gap-1"
     >
-      {TABS.map((entry) => (
+      {shown.map((entry) => (
         <button
           key={entry.id}
           type="button"
@@ -134,6 +134,7 @@ export function ProfileView({ profile }: { profile: PersonProfile }) {
       {tab === "history" && (
         <HistoryTab profile={profile} isViewer={isViewer} />
       )}
+      {tab === "past" && <PastTab profile={profile} />}
       {tab === "changes" && (
         <ChangesList profile={profile} isViewer={isViewer} />
       )}
@@ -178,16 +179,6 @@ export function ProfileView({ profile }: { profile: PersonProfile }) {
           <p className="font-mono text-sm text-muted-foreground">
             @{person.username} · {personHome(directory, person.id)}
           </p>
-          {known.length > 0 && (
-            <p className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
-              <span className="text-muted-foreground">Well known for</span>
-              {known.map((text) => (
-                <span key={text} className="rounded-full border px-2 py-0.5">
-                  {text}
-                </span>
-              ))}
-            </p>
-          )}
         </div>
       </header>
 
@@ -637,6 +628,87 @@ function HistoryTab({
         {personHandle(directory, profile.person.id)} · every closed vote issued
         to {isViewer ? "you" : "them"} or decided by {isViewer ? "you" : "them"}
         .
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A resident's own ballots from the years the city voted directly, grouped
+ * by the day each round closed. They are the record delegates were chosen
+ * by; they are not ballot papers anyone can open.
+ */
+function PastTab({ profile }: { profile: PersonProfile }) {
+  const { scenario, directory } = useAccount();
+  const [newestFirst, setNewestFirst] = useState(true);
+  const name = profile.person.name.split(" ")[0];
+  const voted = profile.past.filter((entry) => entry.voted).length;
+
+  const rounds = useMemo(() => {
+    const byDay = new Map<number, PastVote[]>();
+    for (const entry of profile.past) {
+      byDay.set(entry.closed_days_ago, [
+        ...(byDay.get(entry.closed_days_ago) ?? []),
+        entry,
+      ]);
+    }
+    const ordered = [...byDay.entries()].sort((a, b) => a[0] - b[0]);
+    return newestFirst ? ordered : ordered.reverse();
+  }, [profile.past, newestFirst]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-prose text-sm text-muted-foreground">
+          Until {ago(-scenario.history.switch_day)}, {scenario.city} voted on
+          every question directly. {name} voted on {voted} of the{" "}
+          {profile.past.length} questions issued to them. These votes are the
+          record delegates were chosen by when the city switched to delegation.
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setNewestFirst((value) => !value)}
+        >
+          {newestFirst ? "Newest first" : "Oldest first"}
+        </Button>
+      </div>
+      <ol className="space-y-4">
+        {rounds.map(([days, entries]) => (
+          <li key={days} className="space-y-1">
+            <p className="liquid-label">Closed {ago(days)}</p>
+            <ul className="divide-y">
+              {entries.map((entry) => (
+                <li
+                  key={entry.question_id}
+                  className="flex items-start justify-between gap-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{entry.title}</p>
+                    <p className="line-clamp-1 text-xs text-muted-foreground">
+                      {entry.kind} ·{" "}
+                      {directory.jurisdictions.get(entry.jurisdiction) ??
+                        entry.jurisdiction}{" "}
+                      · {entry.summary}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium",
+                      entry.voted ? HOW.voted.tone : HOW.abstained.tone,
+                    )}
+                  >
+                    {entry.voted ? `Voted ${entry.choice}` : HOW.abstained.tag}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted-foreground">
+        {personHandle(directory, profile.person.id)} · every question issued to
+        them before delegation began.
       </p>
     </div>
   );

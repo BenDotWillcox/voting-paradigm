@@ -23,6 +23,7 @@ export function PersonSearch({ directory, categoryId, onPick }: Props) {
   const [query, setQuery] = useState("");
 
   const { people, total, suggested } = useMemo(() => {
+    const chosenBy = (id: string) => directory.chosenBy.get(id) ?? 0;
     if (!query.trim()) {
       // Counted across every wording of the category
       const group = categoryId ? directory.groups.byCategory.get(categoryId) : undefined;
@@ -35,14 +36,15 @@ export function PersonSearch({ directory, categoryId, onPick }: Props) {
       if (trusted.length > 0) {
         return { people: trusted.slice(0, SHOWN), total: trusted.length, suggested: "trusted" };
       }
-      const known = [...directory.persons.values()]
-        .filter((person) => person.id !== directory.viewer && person.well_known_for.length > 0)
-        .map((person) => ({ person, note: `known for ${person.well_known_for.length}` }));
-      return { people: known.slice(0, SHOWN), total: known.length, suggested: "known" };
+      const chosen = [...directory.persons.values()]
+        .filter((person) => person.id !== directory.viewer && chosenBy(person.id) > 0)
+        .sort((a, b) => chosenBy(b.id) - chosenBy(a.id) || a.id.localeCompare(b.id))
+        .map((person) => ({ person, note: `chosen by ${chosenBy(person.id)}` }));
+      return { people: chosen.slice(0, SHOWN), total: chosen.length, suggested: "chosen" };
     }
     const matches = searchPeople(directory, query).map((person) => ({
       person,
-      note: person.well_known_for.length > 0 ? `known for ${person.well_known_for.length}` : null,
+      note: chosenBy(person.id) > 0 ? `chosen by ${chosenBy(person.id)}` : null,
     }));
     return { people: matches.slice(0, SHOWN), total: matches.length, suggested: null };
   }, [query, directory, categoryId]);
@@ -67,8 +69,8 @@ export function PersonSearch({ directory, categoryId, onPick }: Props) {
       <p className="liquid-label">
         {suggested === "trusted"
           ? "Most trusted with this category"
-          : suggested === "known"
-            ? "Well-known people"
+          : suggested === "chosen"
+            ? "Chosen by the most people"
           : total === 0
             ? "Nobody by that name or username"
             : total > SHOWN

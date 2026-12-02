@@ -682,7 +682,7 @@ export function AddDelegateSheet({
                   value={step.text}
                   onChange={(text) => setStep({ ...step, text })}
                 />
-                <KnownFor
+                <HandedOver
                   directory={directory}
                   delegate={step.delegate}
                   onPick={(text) => setStep({ ...step, text })}
@@ -795,8 +795,8 @@ export function AddDelegateSheet({
   );
 }
 
-/** What people already hand a person, or what they are well known for, as one-click suggestions. */
-function KnownFor({
+/** What people already hand a person, as one-click suggestions. */
+function HandedOver({
   directory,
   delegate,
   onPick,
@@ -813,22 +813,14 @@ function KnownFor({
     })
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
-  const known = (directory.persons.get(delegate)?.well_known_for ?? [])
-    .map((id) => directory.groups.byCategory.get(id)?.label)
-    .filter((text): text is string => text !== undefined)
-    .filter((text) => !trusted.some((entry) => entry.text === text))
-    .map((text) => ({ text, count: 0 }));
-  const suggestions = [...trusted, ...known];
-  if (suggestions.length === 0) return null;
+  if (trusted.length === 0) return null;
   return (
     <div className="space-y-1.5">
       <p className="text-xs text-muted-foreground">
-        {trusted.length > 0
-          ? `People already hand ${personName(directory, delegate)}`
-          : `${personName(directory, delegate)} is well known for`}
+        People already hand {personName(directory, delegate)}
       </p>
       <div className="flex flex-wrap gap-1.5">
-        {suggestions.map(({ text, count }) => (
+        {trusted.map(({ text, count }) => (
           <button
             key={text}
             type="button"

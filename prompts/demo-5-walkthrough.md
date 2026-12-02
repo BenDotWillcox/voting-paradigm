@@ -1594,9 +1594,63 @@ one district's) over about four years.
   about 4 MB), so rebuilds stay free without committing megabytes of text.
   The store rewrites a gzipped file whole on `save()`, byte-identical for
   the same records. The scenario's hash is of the text inside.
-- **Still to do in H2:** date the past questions into papers before day
-  -330, choose delegates by record, write `scenario_v4.json`, re-measure
-  the About page shares, and add the checks listed above.
+- **Then the city (2026-12-02), below.**
+
+#### The city chosen from the history (2026-12-02)
+
+Decided with Ben while building:
+- **Candidates are anyone in the city**, as in the study. The old split
+  between residents who trust a well-known person and those who trust a
+  neighbour is gone; the share who keep everything (30% as drawn) and the
+  three to seven categories each considers stay.
+- **No well-known label.** Everyone's past turnout is their own draw
+  between 0.25 and 0.75. Anyone handed a category by three or more people
+  still votes at 0.96 on the current papers. Profiles and suggestions show
+  who chose a person instead.
+
+Built:
+- **Dated papers.** The city switched on day -340, the day the viewer's
+  account opened. `date_papers` deals the 260 questions in a seeded order to
+  16 quarterly rounds closing from day -1735 to day -370, each round with a
+  city-wide paper and one per district that had questions: 34 papers.
+- **Choice by record** (`delegation/record.py`). The study's agreement and
+  tie key are imported unchanged. Past ballots are cast at each resident's
+  own turnout, sincerely, on the questions issued to their district.
+- **Overhead is counted in past decisions, as the study's is.** A first
+  version counted every considered (resident, category) pair equally and
+  could not reach the cap: 14.8% at the loosest level, because pairs on
+  near-empty records (the tree-frog decoy, libraries, nightlife) all stayed.
+  The study weights each category by its history questions, so the build
+  now counts, for each considered pair, the category's own past questions
+  issued to that resident. A narrow category falls back to its broad
+  parent's record for choosing, but its own questions are what it decides.
+- **The result:** acceptance level 0.4325, overhead 9.99% (cap 10%). Of 837
+  categories considered by 170 residents, 590 were handed over; 70 residents
+  keep everything.
+- **Loops are refused, not left to the loop rule.** The app's network does
+  not allow a same-category loop (`graph.add_delegation`), so everyone's
+  choice is entered strongest match first and the weaker side of a loop
+  keeps the category: 3 pairs. The calibration counts those refusals, so its
+  overhead is the network's (a test checks this).
+- **`scenario_v4.json`** carries the history: the switch day, the papers,
+  and each past question as written with the pool categories it counts for
+  at the threshold. The per-question judgments stay in the gzipped record.
+- **API and app.** `GET /scenario` reports the calibration under `history`;
+  `GET /people/{id}` lists a resident's past votes (voted or did not vote,
+  yes or no) under `past`, empty for the viewer and outsiders. Profiles have
+  a "Before delegation" tab. Person search suggests the people chosen by
+  the most others ("chosen by N") instead of well-known people. The About
+  page's "What is made up" is rewritten with every number from the API.
+- **Checks:** every broad topic has at least 20 past questions; every past
+  paper closes before the switch and the switch comes before every
+  delegation; papers follow the seeded rule; every simulated delegation
+  clears the acceptance level on its record, or its parent's when its own
+  is short; refused pairs would have closed a loop; no simulated delegation
+  names an outsider (only the viewer's authored delegate does); unit tests
+  for records, choice and calibration. The test residents in the API tests
+  were re-picked, since the regenerated city draws different keepers.
+- **The viewer has no past record yet.** H3 authors the viewer's sincere
+  history votes for the recommendations.
 
 ## Built in slice B (2026-11-19)
 
