@@ -54,6 +54,7 @@ import numpy as np
 from voting.ballots.single_choice import SingleChoiceBallot, create_single_choice_ballot
 from voting.types import CandidateId
 
+from .comparison.population import BoolArray, VoteArray
 from .graph import DelegationLoopError, add_delegation
 from .nesting import NestingPair, with_nesting
 from .record import (
@@ -80,7 +81,7 @@ from .types import (
 )
 
 if TYPE_CHECKING:
-    from .history import CityHistory
+    from .history import CityHistory, PastQuestion
 
 VIEWER: PersonId = "you"
 CITY: JurisdictionId = "city"
@@ -592,7 +593,6 @@ def past_ballots(
     votes = np.zeros((len(people), len(questions)), dtype=np.int8)
     issued = np.zeros((len(people), len(questions)), dtype=np.bool_)
     for column, past in enumerate(history.questions):
-        yes = past.question.options[0].id
         for row, person in enumerate(people):
             if past.jurisdiction not in memberships[person]:
                 continue
@@ -600,16 +600,48 @@ def past_ballots(
             draw = _stream(config, f"past-turnout:{person}:{past.question.id}").random()
             if draw >= turnout[person]:
                 continue
-            utilities = option_utilities(
-                config,
-                positions[person],
-                homes.get(person),
-                person,
-                past.question,
-                past.support,
+            votes[row, column] = _past_ballot(
+                config, past, person, positions[person], homes.get(person)
             )
-            votes[row, column] = YES if favourite(utilities, past.question) == yes else NO
     return PastVotes(tuple(people), questions, votes, issued)
+
+
+def own_past_ballots(
+    config: SimulationConfig,
+    history: CityHistory,
+    person: PersonId,
+    residences: frozenset[JurisdictionId],
+    position: Sequence[float],
+    home: tuple[float, float] | None,
+) -> tuple[VoteArray, BoolArray]:
+    """
+    One person's ballots in the direct-voting years, outside the simulated
+    residents: the viewer's authored record. They voted on every past
+    question issued to them, sincerely from their position. Columns follow
+    the history's order, as in `past_ballots`.
+    """
+    votes = np.zeros(len(history.questions), dtype=np.int8)
+    issued = np.zeros(len(history.questions), dtype=np.bool_)
+    for column, past in enumerate(history.questions):
+        if past.jurisdiction not in residences:
+            continue
+        issued[column] = True
+        votes[column] = _past_ballot(config, past, person, position, home)
+    return votes, issued
+
+
+def _past_ballot(
+    config: SimulationConfig,
+    past: PastQuestion,
+    person: PersonId,
+    position: Sequence[float],
+    home: tuple[float, float] | None,
+) -> int:
+    """A sincere past ballot: yes when the person wants yes more."""
+    utilities = option_utilities(
+        config, position, home, person, past.question, past.support
+    )
+    return YES if favourite(utilities, past.question) == past.question.options[0].id else NO
 
 
 def _district_lean(
@@ -927,8 +959,12 @@ def casts(
     chance = simulation.turnout.get(person)
     if chance is None:
         return False
-    draw = _stream(simulation.config, f"turnout:{person}:{question.id}").random()
-    return draw < min(1.0, chance * salience)
+    return turnout_draw(simulation, person, question) < min(1.0, chance * salience)
+
+
+def turnout_draw(simulation: Simulation, person: PersonId, question: Question) -> float:
+    """The seeded uniform draw that decides whether a person votes on a question."""
+    return _stream(simulation.config, f"turnout:{person}:{question.id}").random()
 
 
 def cast_day(

@@ -30,6 +30,7 @@ from delegation.simulate import (
     jurisdictions,
     network_on,
     option_utilities,
+    own_past_ballots,
     simulate_network,
     sincere_ballots,
     sincere_choice,
@@ -476,3 +477,35 @@ class TestChanges:
         if NETWORK.delegate_for(first.delegate, first.category) is None:
             with pytest.raises(DelegationLoopError):
                 network_on(NETWORK, [closing], -5)
+
+
+class TestOwnPastBallots:
+    """The viewer's authored record: every past question issued to them, voted sincerely."""
+
+    def test_matches_a_residents_sincere_ballots_where_they_voted(self) -> None:
+        past = SIMULATION.past
+        assert past is not None
+        person = next(p for p in past.people if p.startswith("d2-"))
+        row = past.people.index(person)
+        votes, issued = own_past_ballots(
+            SIMULATION.config,
+            HISTORY,
+            person,
+            NETWORK.persons[person].residences,
+            SIMULATION.positions[person],
+            SIMULATION.homes.get(person),
+        )
+        assert (issued == past.issued[row]).all()
+        voted = past.votes[row] != NOT_CAST
+        assert voted.any()
+        assert (votes[voted] == past.votes[row][voted]).all()
+
+    def test_votes_on_everything_issued_and_nothing_else(self) -> None:
+        residences = NETWORK.persons[VIEWER].residences
+        votes, issued = own_past_ballots(
+            SIMULATION.config, HISTORY, VIEWER, residences, (0.3, -0.2, 0.1), None
+        )
+        assert issued.any() and not issued.all()
+        assert ((votes != NOT_CAST) == issued).all()
+        for column, past in enumerate(HISTORY.questions):
+            assert issued[column] == (past.jurisdiction in residences)

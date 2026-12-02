@@ -242,6 +242,42 @@ class CityHistorySchema(BaseModel):
     delegate_turnout: float
 
 
+PresetLiteral = Literal["delegate-stops-voting", "never-voted", "loop-back"]
+
+
+class PresetLoopSchema(BaseModel):
+    ballot_paper: str
+    question_id: str
+    title: str
+    loop: list[str] = Field(description="The people on the loop, starting with the viewer.")
+    categories: list[str] = Field(
+        description="The category each person on the loop passes the vote on under, in loop order."
+    )
+
+
+class PresetSchema(BaseModel):
+    """A seeded starting state that shows one break without fixing it."""
+
+    id: PresetLiteral
+    delegations: list[ViewerDelegationSchema] = Field(
+        description="The viewer's delegations at the start of this preset, in list order."
+    )
+    record: bool = Field(
+        description="Whether the viewer has ballots from the direct-voting years."
+    )
+    silent: str | None = Field(
+        description="Someone who casts nothing on the open ballot papers in this preset."
+    )
+    silent_yours: int | None = Field(
+        description="Open questions on which the silent person decides the viewer's vote."
+    )
+    silent_others: int | None = Field(
+        description="Other people's votes the silent person decides on the open papers, "
+        "counted per question."
+    )
+    loop: PresetLoopSchema | None = None
+
+
 class ScenarioResponse(BaseModel):
     scenario: str
     city: str = Field(description="The invented city's name.")
@@ -274,6 +310,9 @@ class ScenarioResponse(BaseModel):
     )
     ballot_papers: list[BallotPaperSchema] = Field(description="Oldest first.")
     history: CityHistorySchema
+    presets: list[PresetSchema] = Field(
+        description="Starting states the app offers beside the usual one."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -407,6 +446,10 @@ class ResolveRequest(BaseModel):
     )
     threshold: float = Field(default=DEFAULT_THRESHOLD, ge=0, le=1)
     tiebreak_seed: int = Field(default=DEFAULT_TIEBREAK_SEED, ge=0, le=2**31 - 1)
+    preset: PresetLiteral | None = Field(
+        default=None,
+        description="The starting state in use; a preset can stop someone voting on open papers.",
+    )
 
     model_config = {
         "json_schema_extra": {
@@ -668,7 +711,9 @@ class ProfileResponse(BaseModel):
     past: list[PastVoteSchema] = Field(
         description="The past questions issued to this person in the direct-voting years "
         "before delegation began, most recent first. Their record, which delegates were "
-        "chosen on. Empty for the viewer and for people outside the city."
+        "chosen on. For the viewer, their authored sincere ballot on every one, which "
+        "recommendations rank people against; no ballots under the never-voted preset. "
+        "Empty for people outside the city."
     )
     changes: list[DelegationChangeSchema] = Field(
         description="Dated changes to delegations this person made, and to delegations "
@@ -1071,3 +1116,122 @@ class CityVoteResponse(BaseModel):
         description="Everyone the question was issued to."
     )
     districts: list[CityVoteDistrictSchema]
+
+
+# ---------------------------------------------------------------------------
+# POST /recommendations
+# ---------------------------------------------------------------------------
+
+
+class RecommendationsRequest(BaseModel):
+    category: CategoryText = Field(description="The category the viewer is handing over.")
+    person: PersonRef | None = Field(
+        default=None, description="Someone the viewer is considering, to report as well."
+    )
+    preset: PresetLiteral | None = None
+    limit: int = Field(default=5, ge=1, le=20)
+
+    model_config = {
+        "json_schema_extra": {"examples": [{"category": "bike lanes and cycling safety"}]}
+    }
+
+
+class RecordSchema(BaseModel):
+    topic: str = Field(description="The pool category the text is a wording of.")
+    source: str = Field(
+        description="The category whose past questions are used: the topic, or the "
+        "broad category it sits inside when its own record is short."
+    )
+    own_questions: int = Field(description="Past questions about the topic itself.")
+    questions: int = Field(description="Past questions in the record used.")
+    your_votes: int = Field(description="The viewer's own ballots in that record.")
+
+
+class MatchSchema(BaseModel):
+    person: str
+    agreed: int = Field(description="Past questions in the record where they voted as the viewer did.")
+    votes: int = Field(
+        description="The viewer's ballots in the record; a resident who did not vote "
+        "counts as not agreeing."
+    )
+    lower: float = Field(
+        description="Lower end of the 80% central credible interval for agreement "
+        "(Beta(1, 1) prior), the study's ranking."
+    )
+    clears: bool = Field(
+        description="Whether the bound reaches the acceptance level the city chose by."
+    )
+
+
+class RecommendationsResponse(BaseModel):
+    category: str
+    record: RecordSchema | None = Field(
+        description="Null when no past question was judged for this wording."
+    )
+    acceptance: float = Field(description="The acceptance level the city's residents chose by.")
+    matches: list[MatchSchema] = Field(
+        description="Best first. Empty when the viewer cast no ballot in the record."
+    )
+    chosen: MatchSchema | None = Field(
+        description="The person asked about, wherever they rank; null when not asked, "
+        "when they have no record (people outside the city) or when nobody is ranked."
+    )
+    chosen_rank: int | None = Field(description="Their place in the ranking, from 1.")
+
+
+# ---------------------------------------------------------------------------
+# POST /scorecard
+# ---------------------------------------------------------------------------
+
+
+class ScorecardRequest(BaseModel):
+    delegations: ViewerDelegations = Field(description="The viewer's delegations as they are now.")
+    threshold: float = Field(default=DEFAULT_THRESHOLD, ge=0, le=1)
+    preset: PresetLiteral | None = None
+
+    model_config = {
+        "json_schema_extra": {"examples": [{"delegations": _EXAMPLE_DELEGATIONS}]}
+    }
+
+
+ArrangementLiteral = Literal["own", "representative", "proxy"]
+
+
+class ScorecardRowSchema(BaseModel):
+    arrangement: ArrangementLiteral
+    matched: int = Field(description="Closed questions where the ballot counted for the viewer chose what they would.")
+    contrary: int = Field(description="Where it chose something else.")
+    not_cast: int = Field(description="Where nothing was cast for the viewer.")
+    decided: int = Field(description="Where the viewer decided their own vote.")
+    fidelity: float = Field(description="matched / questions, the study's fidelity for one voter.")
+    overhead: float = Field(
+        description="decided / questions. Votes other people hand the viewer are the "
+        "same in every row and are left out."
+    )
+
+
+class ScorecardCandidateSchema(BaseModel):
+    person: str
+    votes: int
+
+
+class ScorecardElectionSchema(BaseModel):
+    district: str
+    candidates: list[ScorecardCandidateSchema] = Field(description="In the order drawn.")
+    eligible: int
+    turnout: int
+    elected: str
+    viewer_voted_for: str = Field(description="The candidate closest to the viewer's position.")
+    office_rate: float = Field(description="The share of questions the representative votes on.")
+
+
+class ScorecardResponse(BaseModel):
+    questions: int = Field(description="Closed questions issued to the viewer.")
+    threshold: float
+    unjudged_categories: list[str]
+    rows: list[ScorecardRowSchema] = Field(description="Own delegations, representative, proxy.")
+    election: ScorecardElectionSchema
+    proxy: MatchSchema | None = Field(
+        description="The resident who agrees with the viewer most across the whole "
+        "history; null without a record, and the viewer keeps everything."
+    )

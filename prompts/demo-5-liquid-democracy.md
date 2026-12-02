@@ -2287,7 +2287,11 @@ delegation/
   history.py     the city's direct-voting past questions and their
                  dated papers                                        [built]
   record.py      choosing delegates by agreement on that history,
-                 with the study's lower bound                        [built]
+                 with the study's lower bound, and recommending them
+                 to the viewer                                       [built]
+  representatives.py  the district representative for the viewer's
+                 scorecard: a seeded election among three residents  [built]
+  presets.py     the app's preset scenarios, each showing one break  [built]
   data/history_v1.json   hand-written past questions             [built]
   data/recorded_v3/      judgments for measures reworded since the
                  evaluation and for the past questions (gzipped)     [built]

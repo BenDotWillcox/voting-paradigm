@@ -17,7 +17,9 @@ import {
 import type {
   DelegationBallotPaper,
   DelegationQuestion,
+  DelegationPreset,
   DelegationScenario,
+  PresetId,
   QuestionResult,
   ResolveBallotPaperResponse,
   ValidateDelegationResponse,
@@ -73,6 +75,10 @@ type Account = {
   vote: (questionId: string, choice: Choice | null) => void;
   /** Go back to the account the scenario starts with. */
   reset: () => void;
+  /** The preset starting state in use, if any. */
+  preset: DelegationPreset | null;
+  /** Start again from a preset starting state. */
+  startPreset: (id: PresetId) => void;
   /** A closed ballot paper as it was resolved; fetched once. */
   closedPaper: (paperId: string) => Promise<ResolveBallotPaperResponse | null>;
 };
@@ -106,11 +112,15 @@ type Saved = {
   delegations: HeldDelegation[];
   votes: Record<string, Choice>;
   log: LocalEvent[];
+  preset: PresetId | null;
 };
 
-function startingDelegations(scenario: DelegationScenario): HeldDelegation[] {
+function startingDelegations(
+  scenario: DelegationScenario,
+  from: DelegationScenario["viewer_delegations"] = scenario.viewer_delegations
+): HeldDelegation[] {
   const pool = new Map(scenario.categories.map((entry) => [categoryKey(entry.text), entry]));
-  return scenario.viewer_delegations.map(({ category, delegate }) => ({
+  return from.map(({ category, delegate }) => ({
     category,
     delegate,
     inside: pool.get(categoryKey(category))?.inside ?? [],
@@ -129,7 +139,12 @@ function readSaved(key: string): Saved | null {
     const votes = Object.fromEntries(
       Object.entries(saved.votes ?? {}).filter(([, choice]) => Array.isArray(choice))
     );
-    return { delegations: saved.delegations, votes, log: Array.isArray(saved.log) ? saved.log : [] };
+    return {
+      delegations: saved.delegations,
+      votes,
+      log: Array.isArray(saved.log) ? saved.log : [],
+      preset: typeof saved.preset === "string" ? saved.preset : null,
+    };
   } catch {
     return null; // storage blocked or the entry is damaged: start from the scenario
   }
@@ -153,6 +168,11 @@ export function AccountProvider({
   const [delegations, setDelegations] = useState(() => startingDelegations(scenario));
   const [votes, setVotes] = useState<Record<string, Choice>>({});
   const [log, setLog] = useState<LocalEvent[]>([]);
+  const [presetId, setPresetId] = useState<PresetId | null>(null);
+  const preset = useMemo(
+    () => scenario.presets.find((entry) => entry.id === presetId) ?? null,
+    [scenario.presets, presetId]
+  );
 
   useEffect(() => {
     const saved = readSaved(storageKey);
@@ -160,6 +180,7 @@ export function AccountProvider({
       setDelegations(saved.delegations);
       setVotes(saved.votes);
       setLog(saved.log);
+      setPresetId(saved.preset);
     }
     setReady(true);
   }, [storageKey]);
@@ -167,11 +188,14 @@ export function AccountProvider({
   useEffect(() => {
     if (!ready) return;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify({ delegations, votes, log }));
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ delegations, votes, log, preset: presetId })
+      );
     } catch {
       // Not saved; the account still works for this visit.
     }
-  }, [ready, storageKey, delegations, votes, log]);
+  }, [ready, storageKey, delegations, votes, log, presetId]);
 
   const openPapers = useMemo(
     () =>
@@ -186,7 +210,7 @@ export function AccountProvider({
     papers: ResolveBallotPaperResponse[];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const requestKey = JSON.stringify({ delegations, votes });
+  const requestKey = JSON.stringify({ delegations, votes, preset: preset?.id ?? null });
 
   useEffect(() => {
     if (!ready) return;
@@ -204,6 +228,7 @@ export function AccountProvider({
           ),
           threshold: scenario.threshold,
           tiebreak_seed: 0,
+          preset: preset?.id ?? null,
         });
       })
     ).then((results) => {
@@ -218,7 +243,7 @@ export function AccountProvider({
     return () => {
       stale = true;
     };
-    // requestKey stands in for delegations and votes.
+    // requestKey stands in for delegations, votes and the preset.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, requestKey, openPapers, scenario.threshold]);
 
@@ -304,6 +329,7 @@ export function AccountProvider({
         viewer_votes: {},
         threshold: scenario.threshold,
         tiebreak_seed: 0,
+        preset: null,
       }).then((result) => result.data ?? null);
       closedCache.current.set(paperId, request);
       return request;
@@ -371,10 +397,20 @@ export function AccountProvider({
         setDelegations(startingDelegations(scenario));
         setVotes({});
         setLog([]);
+        setPresetId(null);
+      },
+      preset,
+      startPreset: (id) => {
+        const chosen = scenario.presets.find((entry) => entry.id === id);
+        if (!chosen) return;
+        setDelegations(startingDelegations(scenario, chosen.delegations));
+        setVotes({});
+        setLog([]);
+        setPresetId(id);
       },
       closedPaper,
     }),
-    [scenario, directory, ready, delegations, votes, log, record, openVotes, resolved, requestKey, error, check, closedPaper]
+    [scenario, directory, ready, delegations, votes, log, record, openVotes, resolved, requestKey, error, check, closedPaper, preset]
   );
 
   return <AccountContext.Provider value={account}>{children}</AccountContext.Provider>;

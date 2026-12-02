@@ -17,10 +17,15 @@ from ..schemas.delegation import (
     ErrorResponse,
     JudgmentsRequest,
     JudgmentsResponse,
+    PresetLiteral,
     ProfileResponse,
+    RecommendationsRequest,
+    RecommendationsResponse,
     ResolveRequest,
     ResolveResponse,
     ScenarioResponse,
+    ScorecardRequest,
+    ScorecardResponse,
     TraceRequest,
     TraceResponse,
     ValidateRequest,
@@ -37,8 +42,10 @@ from ..services.delegation import (
     default_stores,
     judgments_response,
     profile_response,
+    recommendations_response,
     resolve_response,
     scenario_response,
+    scorecard_response,
     trace_response,
     validate_response,
 )
@@ -158,14 +165,17 @@ def resolve(request: ResolveRequest, stores: Stores) -> ResolveResponse:
         "counts, and every closed question that was issued to them or that "
         "reached them through someone else's delegation: whether they voted "
         "themself or a delegate decided, under which category, through whom, "
-        "and what was cast. Votes are public in this demo's world. Read from "
-        "the closed ballot papers only, so it never changes."
+        "and what was cast. Votes are public in this demo's world. Also their "
+        "own ballots from the city's direct-voting years, the viewer's "
+        "included. Read from the closed ballot papers and the history only, "
+        "so it changes only with `preset` (never-voted empties the viewer's "
+        "past ballots)."
     ),
     responses=_INVALID,
 )
-def profile(person_id: str) -> ProfileResponse:
+def profile(person_id: str, preset: PresetLiteral | None = None) -> ProfileResponse:
     try:
-        return profile_response(person_id)
+        return profile_response(person_id, preset)
     except DelegationRequestError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -257,5 +267,59 @@ def backtest(request: BacktestRequest, stores: Stores) -> BacktestResponse:
 def city_vote(question_id: str) -> CityVoteResponse:
     try:
         return city_vote_response(question_id)
+    except DelegationRequestError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post(
+    "/recommendations",
+    response_model=RecommendationsResponse,
+    summary="Who agrees with the viewer most in a category, by vote history",
+    description=(
+        "Ranks the city's residents for one category the viewer is handing "
+        "over, as the residents ranked their own delegates: agreement with "
+        "the viewer's ballots from the direct-voting years, on the past "
+        "questions the router put under the category's topic (or the broad "
+        "category it sits inside when its own record is short), by the lower "
+        "end of the 80% credible interval. A resident who did not vote on a "
+        "question counts as not agreeing. Empty when the viewer has no "
+        "ballots in that record, and the record is null for a wording that "
+        "was never judged against the past questions. An illustration of the "
+        "study's method on an invented city, not evidence."
+    ),
+    responses=_INVALID,
+)
+def recommendations(
+    request: RecommendationsRequest, stores: Stores
+) -> RecommendationsResponse:
+    try:
+        return recommendations_response(request, stores)
+    except DelegationRequestError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post(
+    "/scorecard",
+    response_model=ScorecardResponse,
+    summary="The viewer's fidelity and overhead three ways on the closed questions",
+    description=(
+        "For every closed question issued to the viewer, who would have "
+        "decided their vote under three arrangements, with the rest of the "
+        "city as it stood when each paper closed: the viewer's delegations as "
+        "they are now; their district's representative, elected among three "
+        "random residents by plurality on the closest platform and voting at "
+        "the office-holder rate; and one personal proxy, the resident who "
+        "agrees with the viewer most across the whole history, whose vote "
+        "goes where the proxy's own went. Fidelity is the share on which the "
+        "ballot counted chose what the viewer's position chooses (nothing "
+        "cast is a miss); overhead is the share the viewer decides themself. "
+        "Reads recorded judgments only. An illustration of the study's "
+        "measures on an invented city, not evidence."
+    ),
+    responses=_INVALID,
+)
+def scorecard(request: ScorecardRequest, stores: Stores) -> ScorecardResponse:
+    try:
+        return scorecard_response(request, stores)
     except DelegationRequestError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error

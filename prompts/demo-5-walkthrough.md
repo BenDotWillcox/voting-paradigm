@@ -1336,7 +1336,7 @@ Slices after the 2026-11-20 draft (see "The story"):
 | G | The animations and diagrams in "Animations and diagrams", once Ben has described them, drawn with the app's elements and driven by `city.json` and R1. | + the mechanisms in motion |
 | R2 | The fallback study: declared with Ben, then run. The fallback rules go into the app's package, off by default. | part 3's fixes gain their evidence |
 | V (built) | The video opening and the trim (see "The video opening and the trim"). Parts 1 and 2 move into a readable version, closed by default, under a video slot. The main path keeps parts 3 to 5, trimmed from 19 figures to 11, and the parts are renumbered. The dial gains an "everyone votes" stop. The recording is Ben's; the slot stays empty until it exists. | the shorter story, with the video once recorded |
-| H (revised 2026-11-23; H1 built) | The app kept simple (see "Slice H"): no remedies, an uncast vote is not counted. Three PRs: H1 the story page's remedies section and part 3's rail; H2 newly written past questions, their judgments and the city chosen from that history; H3 recommendations, the scorecard and preset scenarios. | + the app as the basic system, with its breaks to try |
+| H (revised 2026-11-23; built) | The app kept simple (see "Slice H"): no remedies, an uncast vote is not counted. Three PRs: H1 the story page's remedies section and part 3's rail; H2 newly written past questions, their judgments and the city chosen from that history; H3 recommendations, the scorecard and preset scenarios. | + the app as the basic system, with its breaks to try |
 | — | The styling pass: colour, type and any motion beyond the mechanisms, after F to H | the designed page |
 
 *Revised 2026-11-20.* The order:
@@ -1471,7 +1471,8 @@ scorecard apply the study's method to the app's city; they are not evidence.
 **Three PRs:** H1, the story page; H2, the history, its judgments and the
 regenerated city; H3, the recommendations, the scorecard and the preset
 scenarios. H2's paid run waits for Ben's approval. H1 is built (see "Built
-in slice H1").
+in slice H1"), H2 is built (its notes are under "H2 in detail") and H3
+is built (see "Built in slice H3").
 
 #### H2 in detail (decided with Ben, 2026-12-01)
 
@@ -1649,8 +1650,8 @@ Built:
   names an outsider (only the viewer's authored delegate does); unit tests
   for records, choice and calibration. The test residents in the API tests
   were re-picked, since the regenerated city draws different keepers.
-- **The viewer has no past record yet.** H3 authors the viewer's sincere
-  history votes for the recommendations.
+- **The viewer had no past record.** H3 authored the viewer's sincere
+  history votes (see "Built in slice H3").
 
 ## Built in slice B (2026-11-19)
 
@@ -1742,6 +1743,81 @@ Plain and static, like slices B to D. The walkthrough's content is complete.
   decided; a slider stays possible.
 - **Methods and sources** carry no claim label; the heading's label is
   optional.
+
+## Built in slice H3 (2026-12-02)
+
+Decided with Ben the same day: in the scorecard only the viewer's vote
+changes; the proxy's vote follows the proxy's own delegations; the own row
+uses the viewer's delegations as they are now; and the viewer voted
+sincerely on every past question issued to them.
+
+- **The viewer's record.** `own_past_ballots` (`delegation/simulate.py`)
+  authors the viewer's sincere ballot, from their authored position, on all
+  245 past questions issued to them (city-wide and District 1). Residents'
+  past ballots are drawn as before, through the same sincere-choice helper.
+  The viewer's profile lists the record under "Before delegation".
+- **Recommendations** (`delegation.record.recommend`). The viewer is ranked
+  against every resident with the study's agreement, lower bound and seeded
+  tie key, on the record the category uses (its own, or its broad parent's
+  when short), a resident's absence counting as a miss. `POST
+  /recommendations` returns the record used, the acceptance level, the top
+  matches (agreements out of the viewer's votes, the lower bound, whether it
+  clears) and where the chosen delegate ranks. The change-a-delegate and
+  add-a-delegate sheets show the top five above the search; picking one
+  fills the choice. A new wording with no judgment has no record and no
+  list.
+- **The scorecard** (`POST /scorecard`; a "Scorecard" tab on the viewer's
+  profile, linked from the hub as "Your scorecard"). On the 40 closed
+  questions issued to the viewer, the rest of the city stands as it did
+  when each paper closed; only who decides the viewer's vote changes.
+  Fidelity is the share where the ballot counted for the viewer is the one
+  they would choose; overhead is the share they decide themself. Votes
+  others hand the viewer are the same in every row, so they are left out.
+  - *Your delegations*, as they are now, replayed like the backtest. On kept
+    questions the viewer's own closed vote counts; the two they missed count
+    as not cast.
+  - *Your district's representative* (`delegation/representatives.py`).
+    Three residents of the viewer's district, drawn by seed, stand. Each
+    resident turns out at their own rate and votes for the nearest platform;
+    the viewer always votes; plurality decides with a seeded tiebreak. The
+    office holder decides every question and casts a sincere ballot on 96%
+    of them, using the same turnout draw residents use.
+  - *One personal proxy*: the resident with the best lower bound across the
+    whole history. The viewer's vote goes where the proxy's own vote went,
+    following the proxy's delegations; a chain that returns to the viewer
+    leaves the viewer deciding. With no record there is no proxy and the row
+    equals keeping everything.
+
+  With the starting delegations (matched, contrary, not cast): own 23, 6,
+  11, deciding 22; representative 16, 19, 5; proxy 23, 16, 1.
+- **Preset scenarios** (`delegation/presets.py`), from a "Scenarios" menu
+  beside Reset demo and in the account menu. A banner above every screen
+  names the preset, says what happens, links to that break in part 1
+  (`#lost-vote`, `#no-record`, `#loops`) and returns to the usual start.
+  The rest of the city is the same in each.
+  - "Your delegate stops voting": the viewer's delegate who decides the
+    most of their open questions (`busiest_delegate`) casts nothing on the
+    open papers, so the votes they hold there are not counted. Closed
+    papers are unchanged.
+  - "You've never voted": no past ballots, so recommendations rank nobody,
+    the viewer starts keeping every category, and the scorecard has no
+    proxy. The viewer's closed votes since the switch stay as authored.
+  - "Your chain loops back to you": one authored change (`LOOP_CHANGE`)
+    hands bike lanes to a resident whose chain on an open question returns
+    to the viewer through three categories. The creation check looks within
+    one category, so it allows this, and the loop rule returns the question
+    to the viewer (`first_loop` finds it).
+- **Labels.** The recommendations, the scorecard and the banner each say
+  they illustrate the study's method on a made-up city and are not
+  evidence.
+- **Checks:** unit tests for `recommend`, `own_past_ballots`, the election,
+  the office rate, `busiest_delegate` and `first_loop`; API tests for each
+  preset, the viewer's record, recommendations and the scorecard (each row
+  sums to the questions, the representative decides nothing for the viewer,
+  keeping everything has no contrary ballot, no proxy without a record, only
+  the own row follows the delegations). In the browser: each preset's
+  banner and effect, the scorecard tab and the recommendations in the
+  delegate sheets.
 
 ## Built in slice H1 (2026-12-01)
 

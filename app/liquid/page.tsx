@@ -450,7 +450,7 @@ export default async function LiquidStoryPage() {
             </LiquidFigure>
 
             <LiquidText>
-              <Beat>A delegate who does not vote</Beat>
+              <Beat id="lost-vote">A delegate who does not vote</Beat>
               <p>
                 A delegate votes at their own rate, like anyone else. One who skips a question leaves every vote they
                 hold on it uncast. At Swiss turnout that loses {pct(at.liquid.lost_share ?? 0)} of delegated votes, and{" "}
@@ -462,7 +462,7 @@ export default async function LiquidStoryPage() {
               <LostVoteFigure />
             </LiquidFigure>
             <LiquidText>
-              <Beat>Nobody to delegate to</Beat>
+              <Beat id="no-record">Nobody to delegate to</Beat>
               <p>
                 A resident who never votes has no record, so there is nobody to choose by. They keep every topic and
                 rarely use it. At {lowest}, {pct(measured(lowest).liquid.empty_record_share ?? 0)} of residents have
@@ -545,7 +545,7 @@ export default async function LiquidStoryPage() {
             </LiquidFigure>
 
             <LiquidText>
-              <Beat>Loops</Beat>
+              <Beat id="loops">Loops</Beat>
               <p>
                 When nearly everyone hands a topic over, chains have nowhere to end but a loop: people who have handed
                 the topic to each other. In this city at Swiss turnout,{" "}

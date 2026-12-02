@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Activity · Liquid democracy" };
 async function loadViewer(): Promise<PersonProfile | null> {
   try {
     const scenario = await getDelegationScenario();
-    return await getPersonProfile(scenario.viewer);
+    return await getPersonProfile({ person: scenario.viewer, preset: null });
   } catch (error) {
     console.error("Error loading the liquid democracy activity log:", error);
     return null;

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AppLink as Link } from "./app-link";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Gauge, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useAccount } from "./account-provider";
@@ -107,10 +107,18 @@ export function HubHome() {
             category.
           </p>
         </div>
-        <Button onClick={() => setAdding(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add a delegate
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <Link href={`${profileHref(directory, directory.viewer)}?tab=scorecard`}>
+              <Gauge className="h-4 w-4" aria-hidden="true" />
+              Your scorecard
+            </Link>
+          </Button>
+          <Button onClick={() => setAdding(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add a delegate
+          </Button>
+        </div>
       </div>
 
       <StatStrip columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">

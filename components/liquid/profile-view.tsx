@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AppLink as Link } from "./app-link";
 import { ArrowLeft, Maximize2 } from "lucide-react";
+import { getPersonProfileAction } from "@/actions/delegation-actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { HistoryEntry, PastVote, PersonProfile } from "@/types/delegation";
+import type { HistoryEntry, PastVote, PersonProfile, PresetId } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { WindowOverlay } from "./app-window";
 import { choiceLabel, findQuestion, outcomeLabel } from "./ballots";
@@ -23,17 +25,24 @@ import {
   profileHref,
 } from "./people";
 import { PersonAvatar } from "./person-bits";
+import { Scorecard } from "./scorecard";
 import { StatCard, StatStrip } from "./stat-card";
 import { TrendChart, type TrendPoint } from "./trend-chart";
 
-type Tab = "stats" | "graph" | "history" | "past" | "changes";
+type Tab = "stats" | "graph" | "history" | "past" | "scorecard" | "changes";
 const TABS: { id: Tab; label: string }[] = [
   { id: "stats", label: "Stats" },
   { id: "graph", label: "Graph" },
   { id: "history", label: "Voting history" },
   { id: "past", label: "Before delegation" },
+  { id: "scorecard", label: "Scorecard" },
   { id: "changes", label: "Changes" },
 ];
+
+/** A tab named in the address (`?tab=scorecard`), if it is one. */
+function tabFrom(value: string | null): Tab | null {
+  return TABS.some((entry) => entry.id === value) ? (value as Tab) : null;
+}
 
 type Filter = "all" | HistoryEntry["how"];
 
@@ -56,12 +65,19 @@ const HOW: Record<HistoryEntry["how"], { tag: string; tone: string }> = {
  * Anyone's profile: who they are, then stats, their delegation graph and
  * their voting history in a panel whose tabs can each be opened full screen.
  */
-export function ProfileView({ profile }: { profile: PersonProfile }) {
-  const { directory, delegations } = useAccount();
-  const [tab, setTab] = useState<Tab>("stats");
+export function ProfileView({ profile: served }: { profile: PersonProfile }) {
+  const { directory, delegations, preset } = useAccount();
+  const asked = tabFrom(useSearchParams().get("tab"));
+  const [tab, setTab] = useState<Tab>(asked ?? "stats");
   const [full, setFull] = useState(false);
+  const isViewer = served.person.id === directory.viewer;
+  const past = usePresetPast(served, isViewer ? preset?.id ?? null : null);
+  const profile = past ? { ...served, past } : served;
   const { person } = profile;
-  const isViewer = person.id === directory.viewer;
+
+  useEffect(() => {
+    if (asked) setTab(asked);
+  }, [asked]);
 
   useEffect(() => {
     if (!full) return;
@@ -75,8 +91,13 @@ export function ProfileView({ profile }: { profile: PersonProfile }) {
   const edges = isViewer
     ? delegations.map(({ category, delegate }) => ({ category, delegate }))
     : profile.delegations;
-  // Only residents have a record from before delegation
-  const shown = TABS.filter((entry) => entry.id !== "past" || profile.past.length > 0);
+  // Only residents and the viewer have a record from before delegation, and
+  // only the viewer has a scorecard
+  const shown = TABS.filter(
+    (entry) =>
+      (entry.id !== "past" || profile.past.length > 0) &&
+      (entry.id !== "scorecard" || isViewer),
+  );
 
   const tabs = (
     <div
@@ -134,7 +155,8 @@ export function ProfileView({ profile }: { profile: PersonProfile }) {
       {tab === "history" && (
         <HistoryTab profile={profile} isViewer={isViewer} />
       )}
-      {tab === "past" && <PastTab profile={profile} />}
+      {tab === "past" && <PastTab profile={profile} isViewer={isViewer} />}
+      {tab === "scorecard" && isViewer && <Scorecard />}
       {tab === "changes" && (
         <ChangesList profile={profile} isViewer={isViewer} />
       )}
@@ -638,10 +660,11 @@ function HistoryTab({
  * by the day each round closed. They are the record delegates were chosen
  * by; they are not ballot papers anyone can open.
  */
-function PastTab({ profile }: { profile: PersonProfile }) {
+function PastTab({ profile, isViewer }: { profile: PersonProfile; isViewer: boolean }) {
   const { scenario, directory } = useAccount();
   const [newestFirst, setNewestFirst] = useState(true);
-  const name = profile.person.name.split(" ")[0];
+  const name = isViewer ? "You" : profile.person.name.split(" ")[0];
+  const them = isViewer ? "you" : "them";
   const voted = profile.past.filter((entry) => entry.voted).length;
 
   const rounds = useMemo(() => {
@@ -662,8 +685,10 @@ function PastTab({ profile }: { profile: PersonProfile }) {
         <p className="max-w-prose text-sm text-muted-foreground">
           Until {ago(-scenario.history.switch_day)}, {scenario.city} voted on
           every question directly. {name} voted on {voted} of the{" "}
-          {profile.past.length} questions issued to them. These votes are the
-          record delegates were chosen by when the city switched to delegation.
+          {profile.past.length} questions issued to {them}.{" "}
+          {isViewer
+            ? "Recommendations rank people by how often they voted as you did here."
+            : "These votes are the record delegates were chosen by when the city switched to delegation."}
         </p>
         <Button
           variant="ghost"
@@ -707,9 +732,30 @@ function PastTab({ profile }: { profile: PersonProfile }) {
         ))}
       </ol>
       <p className="text-xs text-muted-foreground">
-        {personHandle(directory, profile.person.id)} · every question issued to
-        them before delegation began.
+        {personHandle(directory, profile.person.id)} · every question issued to{" "}
+        {them} before delegation began.
       </p>
     </div>
   );
+}
+
+/**
+ * The viewer's past ballots under a preset that changes them (never voted),
+ * fetched from the service; null when the served profile already fits.
+ */
+function usePresetPast(profile: PersonProfile, preset: PresetId | null): PastVote[] | null {
+  const changes = preset === "never-voted";
+  const [past, setPast] = useState<PastVote[] | null>(null);
+  useEffect(() => {
+    setPast(null);
+    if (!changes || !preset) return;
+    let current = true;
+    void getPersonProfileAction({ person: profile.person.id, preset }).then((result) => {
+      if (current && result.data) setPast(result.data.past);
+    });
+    return () => {
+      current = false;
+    };
+  }, [changes, preset, profile.person.id]);
+  return changes ? past : null;
 }

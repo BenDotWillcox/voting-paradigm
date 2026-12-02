@@ -6,6 +6,8 @@ import {
   DelegationApiError,
   getCategoryJudgments,
   getPersonProfile,
+  getScorecard,
+  recommendDelegates,
   resolveBallotPaper,
   backtestDelegations,
   getCityVote,
@@ -15,7 +17,9 @@ import {
 } from "@/lib/delegation-api";
 import {
   categoryJudgmentsRequestSchema,
-  personIdSchema,
+  profileRequestSchema,
+  recommendationsRequestSchema,
+  scorecardRequestSchema,
   questionIdSchema,
   resolveBallotPaperRequestSchema,
   backtestRequestSchema,
@@ -28,8 +32,10 @@ import type {
   DelegationBacktest,
   DelegationScenario,
   MeasureTrace,
+  DelegateRecommendations,
   PersonProfile,
   ResolveBallotPaperResponse,
+  Scorecard,
   ValidateDelegationResponse,
 } from "@/types/delegation";
 
@@ -130,7 +136,26 @@ export async function getDelegationScenarioAction(): Promise<ActionResult<Delega
 export async function getPersonProfileAction(
   input: unknown
 ): Promise<ActionResult<PersonProfile>> {
-  return run("Profile loaded", personIdSchema, input, getPersonProfile, () => ({}));
+  return run("Profile loaded", profileRequestSchema, input, getPersonProfile, (request) => ({
+    preset: request.preset,
+  }));
+}
+
+/** Who agrees with the viewer most in a category, on the city's vote history. */
+export async function recommendDelegatesAction(
+  input: unknown
+): Promise<ActionResult<DelegateRecommendations>> {
+  return run("Recommendations loaded", recommendationsRequestSchema, input, recommendDelegates, (request) => ({
+    preset: request.preset,
+  }));
+}
+
+/** The viewer's fidelity and overhead on the closed questions, three ways. */
+export async function getScorecardAction(input: unknown): Promise<ActionResult<Scorecard>> {
+  return run("Scorecard loaded", scorecardRequestSchema, input, getScorecard, (request) => ({
+    delegations: request.delegations.length,
+    preset: request.preset,
+  }));
 }
 
 /**

@@ -29,6 +29,7 @@ import { otherWordings, suggestCategories } from "./categories";
 import { categoryKey, personName, type Directory } from "./people";
 import { Chain, PersonLine, ProfileButton } from "./person-bits";
 import { PersonSearch } from "./person-search";
+import { RecordMatches } from "./record-matches";
 
 function PanelHeader({ children }: { children: React.ReactNode }) {
   return <div className="space-y-1.5 pr-6">{children}</div>;
@@ -412,6 +413,12 @@ export function ManageDelegationSheet({
                 Who should decide questions about “{current.category}” for you?
               </SheetDescription>
             </PanelHeader>
+            <RecordMatches
+              category={current.category}
+              chosen={current.delegate}
+              disabled={pending}
+              onPick={(person) => void review(current.category, person)}
+            />
             <PersonSearch
               directory={directory}
               categoryId={
@@ -728,6 +735,12 @@ export function AddDelegateSheet({
                   held={step.held}
                   others={delegations}
                   live={scenario.live_judgments}
+                />
+                <RecordMatches
+                  category={step.held.category}
+                  chosen={step.held.delegate}
+                  disabled={pending}
+                  onPick={(person) => void review(person, step.held.category)}
                 />
                 <BacktestPanel
                   before={delegations}
