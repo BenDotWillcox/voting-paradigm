@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -142,6 +143,54 @@ class TestStore:
         assert len(reloaded) == 2
         assert reloaded.get("k1") == self.record(0.90, "k1")
         assert len(path.read_text(encoding="utf-8").splitlines()) == 2
+
+    def test_compressed_store_writes_when_saved(self, tmp_path: Path) -> None:
+        path = tmp_path / "nested" / "judgments.jsonl.gz"
+        store = JudgmentStore(path)
+        store.record(self.record(0.90, "k1"))
+        store.record(self.record(0.20, "k2"))
+        assert not path.exists()
+        store.save()
+
+        reloaded = JudgmentStore(path)
+        assert len(reloaded) == 2
+        assert reloaded.get("k1") == self.record(0.90, "k1")
+        lines = gzip.decompress(path.read_bytes()).decode("utf-8").splitlines()
+        assert [json.loads(line)["key"] for line in lines] == ["k1", "k2"]
+
+    def test_compressed_store_holds_the_plain_text(self, tmp_path: Path) -> None:
+        plain = tmp_path / "judgments.jsonl"
+        packed = tmp_path / "judgments.jsonl.gz"
+        first, second = JudgmentStore(plain), JudgmentStore(packed)
+        for store in (first, second):
+            store.record(self.record(0.90, "k1"))
+            store.record(self.record(0.20, "k2"))
+        second.save()
+        assert gzip.decompress(packed.read_bytes()) == plain.read_bytes()
+
+    def test_compressed_save_is_byte_identical(self, tmp_path: Path) -> None:
+        one, two = tmp_path / "one.jsonl.gz", tmp_path / "two.jsonl.gz"
+        for path in (one, two):
+            store = JudgmentStore(path)
+            store.record(self.record(0.90, "k1"))
+            store.save()
+        assert one.read_bytes() == two.read_bytes()
+
+    def test_appending_to_a_compressed_store_keeps_earlier_records(
+        self, tmp_path: Path
+    ) -> None:
+        path = tmp_path / "judgments.jsonl.gz"
+        store = JudgmentStore(path)
+        store.record(self.record(0.90, "k1"))
+        store.save()
+        later = JudgmentStore(path)
+        later.record(self.record(0.20, "k2"))
+        later.record(self.record(0.95, "k1"))
+        later.save()
+        reloaded = JudgmentStore(path)
+        assert len(reloaded) == 2
+        stored = reloaded.get("k1")
+        assert stored is not None and stored.probability == 0.90
 
     def test_missing_key_is_none(self) -> None:
         assert JudgmentStore().get("absent") is None

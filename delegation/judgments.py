@@ -23,6 +23,7 @@ judgment, and the routing rule keeps that vote with its holder.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -144,11 +145,22 @@ class _Stored(Protocol):
 R = TypeVar("R", bound=_Stored)
 
 
+def _line(record: _Stored) -> str:
+    fields: dict[str, Any] = dict(vars(record))
+    return json.dumps(fields, sort_keys=True) + "\n"
+
+
 class RecordStore(Generic[R]):
     """
     An append-only store of first responses, one JSON object per line.
 
     With no path the store lives in memory, which is what tests use.
+
+    A path ending in .gz holds the same lines gzip-compressed, for a store
+    too large to commit as plain text. A plain store appends each new record
+    as it is made. A compressed one keeps new records in memory until save()
+    writes the whole file again, byte-for-byte the same for the same
+    records.
 
     Raises:
         InvalidJudgmentError: If the file holds a line that is not a valid
@@ -158,15 +170,20 @@ class RecordStore(Generic[R]):
     def __init__(self, record_type: Callable[..., R], path: Path | None = None) -> None:
         self._record_type = record_type
         self._path = path
+        self._compressed = path is not None and path.suffix == ".gz"
+        self._unsaved = False
         self._records: dict[str, R] = {}
         if path is not None and path.exists():
-            with path.open(encoding="utf-8") as lines:
-                for number, line in enumerate(lines, start=1):
-                    if not line.strip():
-                        continue
-                    record = self._parse(line, number)
-                    # The first response for a key is the one that counts.
-                    self._records.setdefault(record.key, record)
+            if self._compressed:
+                text = gzip.decompress(path.read_bytes()).decode("utf-8")
+            else:
+                text = path.read_text(encoding="utf-8")
+            for number, line in enumerate(text.splitlines(), start=1):
+                if not line.strip():
+                    continue
+                record = self._parse(line, number)
+                # The first response for a key is the one that counts.
+                self._records.setdefault(record.key, record)
 
     def _parse(self, line: str, number: int) -> R:
         try:
@@ -200,13 +217,32 @@ class RecordStore(Generic[R]):
         if existing is not None:
             return existing
         validate_probability(record.probability, f"Record {record.key[:12]}")
-        if self._path is not None:
-            fields: dict[str, Any] = dict(vars(record))
+        if self._path is not None and self._compressed:
+            self._unsaved = True
+        elif self._path is not None:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             with self._path.open("a", encoding="utf-8", newline="\n") as lines:
-                lines.write(json.dumps(fields, sort_keys=True) + "\n")
+                lines.write(_line(record))
         self._records[record.key] = record
         return record
+
+    def save(self) -> None:
+        """
+        Write a compressed store's new records to its file.
+
+        A plain store writes each record as it is made, so this does nothing
+        for it, nor for a compressed store with nothing new.
+        """
+        if self._path is None or not self._compressed or not self._unsaved:
+            return
+        body = "".join(_line(record) for record in self._records.values())
+        # mtime=0 and no file name, so the same records give the same bytes
+        compressed = gzip.compress(body.encode("utf-8"), compresslevel=9, mtime=0)
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        partial = self._path.with_name(self._path.name + ".partial")
+        partial.write_bytes(compressed)
+        partial.replace(self._path)
+        self._unsaved = False
 
 
 class JudgmentStore(RecordStore[JudgmentRecord]):

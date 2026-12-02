@@ -27,8 +27,9 @@ wording that is not fully judged is left out of the scenario.
 A judgment belongs to the exact title, summary and option names the decision
 model was shown. A measure whose wording is unchanged since the evaluation
 reuses the evaluation's recorded answers. A measure that was reworded needs
-new ones, recorded in delegation/data/recorded_v3/judgments.jsonl by the
-`collect` command. Until they are collected, `build` uses the answers
+new ones, recorded in delegation/data/recorded_v3/judgments.jsonl.gz by the
+`collect` command. That file is gzipped because the past questions' judgments
+made it several megabytes; its hash in the scenario is of the lines inside. Until they are collected, `build` uses the answers
 recorded for the question's earlier wording and lists the question under
 "provisional" in the scenario file; `build --strict` refuses to do that.
 
@@ -46,6 +47,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import sys
@@ -90,7 +92,7 @@ from eval.delegation_router import (  # noqa: E402
 
 BENCHMARK = ROOT / "eval" / "benchmarks" / "delegation_router_v1"
 # Judgments for measures reworded since the evaluation
-RECORDED = DATA / "recorded_v3" / "judgments.jsonl"
+RECORDED = DATA / "recorded_v3" / "judgments.jsonl.gz"
 # Containment judgments that involve a wording outside the evaluation's pool
 RECORDED_NESTING = DATA / "recorded_v3" / "nesting.jsonl"
 ENV_FILE = ROOT / ".env.local"
@@ -337,7 +339,11 @@ def scenario_bytes(strict: bool = False) -> bytes:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    """The hash of a file's text; for a gzipped file, of the text inside."""
+    data = path.read_bytes()
+    if path.suffix == ".gz":
+        data = gzip.decompress(data)
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 # The most containment pairs sent in one request
@@ -434,6 +440,7 @@ def collect() -> int:
     if not key:
         raise SystemExit("No API key: set TYPESAFE_API_KEY or add it to .env.local")
     source = JevSource(key)
+    store = JudgmentStore(RECORDED)
     fetched = 0
     missing = 0
     failures: list[str] = []
@@ -447,7 +454,7 @@ def collect() -> int:
             report = gather_judgments(
                 questions,
                 categories,
-                JudgmentStore(RECORDED),
+                store,
                 model=JEV_MODEL,
                 source=source,
             )
@@ -466,6 +473,8 @@ def collect() -> int:
             missing += len(nested.missing)
             failures += nested.failures
     finally:
+        # The gzipped store writes what was gathered only when saved
+        store.save()
         source.close()
     print(
         f"Recorded {fetched} judgments in {source.requests} requests; "

@@ -1539,6 +1539,767 @@
           "support": { "appeal": 0.0, "lean": [0.1, 0.0, 0.3] }
         }
       ]
+    },
+    {
+      "id": "batch-7",
+      "topics": ["water and sewer systems", "wages and working conditions"],
+      "status": "text approved by Ben, 2026-12-02",
+      "measures": [
+        {
+          "id": "h176",
+          "jurisdiction": "city",
+          "kind": "Bond",
+          "fiscal": "raises",
+          "title": "Drinking water treatment plant upgrade",
+          "summary": "Borrows $48 million to upgrade the plant that treats the city's drinking water from Alder Lake.",
+          "support": { "appeal": 0.3, "lean": [0.5, 0.0, 0.1], "site": [0.5, 0.95], "local": 0.1 }
+        },
+        {
+          "id": "h177",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "fiscal": "raises",
+          "title": "Filtering PFAS from drinking water",
+          "summary": "Requires the city water utility to filter PFAS chemicals out of drinking water to below the federal advisory level.",
+          "support": { "appeal": 0.3, "lean": [0.3, 0.0, 0.4] }
+        },
+        {
+          "id": "h178",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "No water shutoffs in winter",
+          "summary": "Bars the city water utility from shutting off a home's water for unpaid bills from November through March.",
+          "support": { "appeal": 0.15, "lean": [0.1, 0.0, 0.5] }
+        },
+        {
+          "id": "h179",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Rebates for low-flow toilets",
+          "summary": "Gives households a $150 rebate for replacing an old toilet with a low-flow model.",
+          "support": { "appeal": 0.2, "lean": [0.3, 0.0, 0.2] }
+        },
+        {
+          "id": "h180",
+          "jurisdiction": "city",
+          "kind": "Rate measure",
+          "title": "Tiered water rates",
+          "summary": "Charges households a higher rate for each gallon of water they use above 6,000 gallons a month.",
+          "support": { "appeal": -0.05, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h181",
+          "jurisdiction": "district-2",
+          "kind": "Capital measure",
+          "fiscal": "raises",
+          "title": "Harbor sewer pump station",
+          "summary": "Replaces the 60-year-old sewer pump station that serves the Harbor waterfront.",
+          "support": { "appeal": 0.25, "lean": [0.4, 0.1, 0.0], "site": [0.2, 0.15], "local": 0.3 }
+        },
+        {
+          "id": "h182",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Grease traps for restaurants",
+          "summary": "Requires restaurants to install and clean grease traps so that cooking grease stays out of the sewer.",
+          "support": { "appeal": 0.2, "lean": [0.0, -0.1, 0.4] }
+        },
+        {
+          "id": "h183",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Sewer line inspection before a home sale",
+          "summary": "Requires a camera inspection of a home's private sewer line before the home is sold.",
+          "support": { "appeal": -0.05, "lean": [0.0, -0.1, 0.4] }
+        },
+        {
+          "id": "h184",
+          "jurisdiction": "city",
+          "kind": "Capital measure",
+          "fiscal": "raises",
+          "title": "Recycled water for park irrigation",
+          "summary": "Builds pipes to water city parks with treated wastewater instead of drinking water.",
+          "support": { "appeal": 0.15, "lean": [0.3, 0.0, 0.3] }
+        },
+        {
+          "id": "h185",
+          "jurisdiction": "city",
+          "kind": "Rate measure",
+          "fiscal": "cuts",
+          "title": "Water and sewer rate freeze",
+          "summary": "Holds water and sewer rates at their current level for three years.",
+          "support": { "appeal": 0.25, "lean": [-0.4, 0.0, -0.1] }
+        },
+        {
+          "id": "h186",
+          "jurisdiction": "district-1",
+          "kind": "Capital measure",
+          "fiscal": "raises",
+          "title": "Water tower for Northside",
+          "summary": "Builds a water tower in Northside to steady the water pressure in its hillside neighborhoods.",
+          "support": { "appeal": 0.2, "lean": [0.4, 0.1, 0.0], "site": [0.6, 0.75], "local": 0.3 }
+        },
+        {
+          "id": "h187",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Faster repairs of broken water mains",
+          "summary": "Adds four repair crews so that broken water mains are fixed within 24 hours.",
+          "support": { "appeal": 0.3, "lean": [0.4, 0.0, 0.0] }
+        },
+        {
+          "id": "h188",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Water test results online",
+          "summary": "Requires the city water utility to post its drinking water test results online every week.",
+          "support": { "appeal": 0.45, "lean": [0.1, 0.0, 0.3] }
+        },
+        {
+          "id": "h189",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Pay ranges in job postings",
+          "summary": "Requires employers with 15 or more workers to list a pay range in every job posting.",
+          "support": { "appeal": 0.2, "lean": [0.0, 0.0, 0.5] }
+        },
+        {
+          "id": "h190",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Rights for domestic workers",
+          "summary": "Gives nannies, house cleaners and home care workers the right to a written contract, a paid day of rest each week and overtime pay.",
+          "support": { "appeal": 0.1, "lean": [0.0, 0.0, 0.6] }
+        },
+        {
+          "id": "h191",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "fiscal": "raises",
+          "title": "Prevailing wages on city construction",
+          "summary": "Requires contractors on city construction projects to pay the local prevailing wage for each trade.",
+          "support": { "appeal": 0.05, "lean": [0.3, 0.0, 0.5] }
+        },
+        {
+          "id": "h192",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Prompt pay for freelance workers",
+          "summary": "Requires businesses to give freelance workers a written contract and to pay them within 30 days.",
+          "support": { "appeal": 0.25, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h193",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Safety training for construction workers",
+          "summary": "Requires 40 hours of safety training for every worker on a large construction site in the city.",
+          "support": { "appeal": 0.25, "lean": [0.0, -0.1, 0.4] }
+        },
+        {
+          "id": "h194",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Training wage for young workers",
+          "summary": "Lets employers pay workers under 18 a training wage of 85 percent of the minimum wage for their first 90 days.",
+          "support": { "appeal": -0.15, "lean": [0.0, 0.1, -0.5] }
+        },
+        {
+          "id": "h195",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Seating for retail workers",
+          "summary": "Requires stores to give cashiers and other workers a seat when their work can be done sitting down.",
+          "support": { "appeal": 0.2, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h196",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Pay supplement for child care workers",
+          "summary": "Pays a $300 monthly wage supplement to workers at licensed child care centers in the city.",
+          "support": { "appeal": 0.1, "lean": [0.5, 0.0, 0.3] }
+        },
+        {
+          "id": "h197",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Tips belong to workers",
+          "summary": "Bars employers and managers from keeping any part of the tips left for their workers.",
+          "support": { "appeal": 0.45, "lean": [0.0, 0.0, 0.3] }
+        },
+        {
+          "id": "h198",
+          "jurisdiction": "city",
+          "kind": "Charter amendment",
+          "title": "City labor standards board",
+          "summary": "Creates a board of workers, employers and city officials to recommend minimum pay and working conditions for industries in the city.",
+          "support": { "appeal": -0.05, "lean": [0.1, 0.0, 0.6] }
+        },
+        {
+          "id": "h199",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Right to disconnect after work",
+          "summary": "Bars employers from requiring workers to answer work calls and messages outside their working hours.",
+          "support": { "appeal": 0.05, "lean": [0.0, 0.0, 0.5] }
+        },
+        {
+          "id": "h200",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Paychecks every two weeks",
+          "summary": "Requires employers to pay their workers at least once every two weeks.",
+          "support": { "appeal": 0.3, "lean": [0.0, 0.0, 0.3] }
+        },
+        {
+          "id": "h201",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "cuts",
+          "title": "Pay freeze for city employees",
+          "summary": "Holds pay for city employees at its current level for two years.",
+          "support": { "appeal": 0.0, "lean": [-0.4, 0.0, -0.1] }
+        }
+      ]
+    },
+    {
+      "id": "batch-8",
+      "topics": ["policing and public safety", "how elections are run", "public health and health care"],
+      "status": "text approved by Ben, 2026-12-02",
+      "measures": [
+        {
+          "id": "h202",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Detectives for unsolved property crimes",
+          "summary": "Hires 12 police detectives to investigate unsolved burglaries and car thefts.",
+          "support": { "appeal": 0.3, "lean": [0.4, 0.0, -0.2] }
+        },
+        {
+          "id": "h203",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Limits on traffic stops for minor violations",
+          "summary": "Bars police from stopping drivers solely for minor violations such as a broken taillight or expired registration.",
+          "support": { "appeal": -0.1, "lean": [0.0, 0.0, 0.6] }
+        },
+        {
+          "id": "h204",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "More 911 dispatchers",
+          "summary": "Hires 15 more 911 dispatchers so that emergency calls are answered within 10 seconds.",
+          "support": { "appeal": 0.4, "lean": [0.4, 0.0, 0.0] }
+        },
+        {
+          "id": "h205",
+          "jurisdiction": "district-3",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Police substation in Eastgate",
+          "summary": "Opens a police substation in Eastgate, staffed around the clock.",
+          "support": { "appeal": 0.15, "lean": [0.3, 0.0, -0.3], "site": [0.75, 0.25], "local": 0.3 }
+        },
+        {
+          "id": "h206",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Public police misconduct records",
+          "summary": "Makes public the records of police misconduct complaints that an investigation upheld.",
+          "support": { "appeal": 0.3, "lean": [0.0, 0.0, 0.5] }
+        },
+        {
+          "id": "h207",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "title": "Moving police funds to social services",
+          "summary": "Moves 10 percent of the police budget to housing and mental health services.",
+          "support": { "appeal": -0.25, "lean": [0.1, 0.0, 0.7] }
+        },
+        {
+          "id": "h208",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Limits on police chases",
+          "summary": "Allows police to chase a vehicle only when its driver is suspected of a violent crime.",
+          "support": { "appeal": 0.05, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h209",
+          "jurisdiction": "city",
+          "kind": "Capital measure",
+          "fiscal": "raises",
+          "title": "License plate cameras at intersections",
+          "summary": "Installs cameras that read license plates at 40 busy intersections to help police find stolen cars and wanted vehicles.",
+          "support": { "appeal": 0.05, "lean": [0.2, 0.0, -0.4] }
+        },
+        {
+          "id": "h210",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Unarmed community service officers",
+          "summary": "Hires unarmed community service officers to take reports on minor crimes and traffic collisions in place of police officers.",
+          "support": { "appeal": 0.2, "lean": [0.3, 0.0, 0.3] }
+        },
+        {
+          "id": "h211",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Grants for neighborhood watch groups",
+          "summary": "Gives grants to neighborhood groups that organize block watches and evening safety walks.",
+          "support": { "appeal": 0.2, "lean": [0.2, 0.0, -0.1] }
+        },
+        {
+          "id": "h212",
+          "jurisdiction": "city",
+          "kind": "Bond",
+          "fiscal": "raises",
+          "title": "Police headquarters bond",
+          "summary": "Borrows $35 million to replace the city's police headquarters.",
+          "support": { "appeal": -0.05, "lean": [0.4, 0.1, -0.2] }
+        },
+        {
+          "id": "h213",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Automatic voter registration",
+          "summary": "Registers eligible residents to vote in city elections when they open a city utility account, unless they decline.",
+          "support": { "appeal": 0.15, "lean": [0.0, 0.0, 0.5] }
+        },
+        {
+          "id": "h214",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Same-day voter registration",
+          "summary": "Lets residents register and vote on the same day in city elections.",
+          "support": { "appeal": 0.1, "lean": [0.0, 0.0, 0.5] }
+        },
+        {
+          "id": "h215",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Hand-count audits of city elections",
+          "summary": "Requires a hand count of the paper ballots from randomly chosen precincts after every city election, to check the machine count.",
+          "support": { "appeal": 0.4, "lean": [0.1, 0.0, 0.1] }
+        },
+        {
+          "id": "h216",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Ballots in more languages",
+          "summary": "Prints city ballots and voter guides in Spanish, Vietnamese and Chinese as well as English.",
+          "support": { "appeal": 0.1, "lean": [0.2, 0.0, 0.4] }
+        },
+        {
+          "id": "h217",
+          "jurisdiction": "city",
+          "kind": "Charter amendment",
+          "title": "Noncitizen voting in city elections",
+          "summary": "Lets residents who are not U.S. citizens vote in city elections.",
+          "support": { "appeal": -0.35, "lean": [0.0, 0.0, 0.7] }
+        },
+        {
+          "id": "h218",
+          "jurisdiction": "city",
+          "kind": "Charter amendment",
+          "title": "Runoff elections for city offices",
+          "summary": "Holds a runoff between the top two candidates when no one wins a majority of the vote for a city office.",
+          "support": { "appeal": 0.1, "lean": [0.0, 0.0, -0.1] }
+        },
+        {
+          "id": "h219",
+          "jurisdiction": "city",
+          "kind": "Charter amendment",
+          "title": "Party labels on city ballots",
+          "summary": "Prints each candidate's political party next to their name on city election ballots.",
+          "support": { "appeal": -0.05, "lean": [0.0, 0.0, -0.3] }
+        },
+        {
+          "id": "h220",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Voter guide for every household",
+          "summary": "Mails every household a guide with each candidate's statement and the text of each measure before city elections.",
+          "support": { "appeal": 0.35, "lean": [0.3, 0.0, 0.2] }
+        },
+        {
+          "id": "h221",
+          "jurisdiction": "city",
+          "kind": "Charter amendment",
+          "title": "Fewer signatures for ballot measures",
+          "summary": "Lowers the signatures needed to put a measure on the city ballot from 8 to 5 percent of registered voters.",
+          "support": { "appeal": 0.05, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h222",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Top funders named in campaign ads",
+          "summary": "Requires political ads about city elections to name their three largest funders.",
+          "support": { "appeal": 0.45, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h223",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Free flu shots",
+          "summary": "Offers free flu shots each fall at city health clinics and community centers.",
+          "support": { "appeal": 0.4, "lean": [0.3, 0.0, 0.1] }
+        },
+        {
+          "id": "h224",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Lead testing for young children",
+          "summary": "Pays for free blood lead tests for every child in the city under the age of six.",
+          "support": { "appeal": 0.35, "lean": [0.3, 0.0, 0.2] }
+        },
+        {
+          "id": "h225",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Health inspection grades on restaurant doors",
+          "summary": "Requires restaurants to post their latest health inspection grade at the front door.",
+          "support": { "appeal": 0.4, "lean": [0.0, 0.0, 0.3] }
+        },
+        {
+          "id": "h226",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Mosquito spraying for West Nile virus",
+          "summary": "Sprays for mosquitoes across the city whenever West Nile virus is found in local mosquitoes.",
+          "support": { "appeal": 0.2, "lean": [0.2, 0.0, -0.1] }
+        },
+        {
+          "id": "h227",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "A nurse in every public school",
+          "summary": "Puts a full-time nurse in every public school in the city.",
+          "support": { "appeal": 0.35, "lean": [0.5, 0.0, 0.2] }
+        },
+        {
+          "id": "h228",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "fiscal": "raises",
+          "title": "Free hospital care for low-income patients",
+          "summary": "Requires Port Alder General to give free care to uninsured patients with incomes below twice the poverty line.",
+          "support": { "appeal": 0.15, "lean": [0.3, 0.0, 0.5] }
+        }
+      ]
+    },
+    {
+      "id": "batch-9",
+      "topics": [
+        "public schools and education",
+        "taxes",
+        "the environment and conservation",
+        "public libraries",
+        "animal shelters and pet licensing",
+        "municipal broadband and internet access",
+        "noise rules and nightlife"
+      ],
+      "status": "text approved by Ben, 2026-12-02",
+      "measures": [
+        {
+          "id": "h229",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Free full-day kindergarten",
+          "summary": "Pays for free full-day kindergarten at every public elementary school.",
+          "support": { "appeal": 0.35, "lean": [0.5, 0.0, 0.2] }
+        },
+        {
+          "id": "h230",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Summer reading classes",
+          "summary": "Offers free summer reading classes to public school students who are behind in reading.",
+          "support": { "appeal": 0.35, "lean": [0.4, 0.0, 0.1] }
+        },
+        {
+          "id": "h231",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Higher starting pay for teachers",
+          "summary": "Raises the starting salary for public school teachers from $42,000 to $50,000.",
+          "support": { "appeal": 0.25, "lean": [0.5, 0.0, 0.1] }
+        },
+        {
+          "id": "h232",
+          "jurisdiction": "district-2",
+          "kind": "Capital measure",
+          "fiscal": "raises",
+          "title": "New elementary school in Harbor",
+          "summary": "Builds a new elementary school in Harbor to relieve crowding at two nearby schools.",
+          "support": { "appeal": 0.2, "lean": [0.4, 0.2, 0.0], "site": [0.3, 0.3], "local": 0.2 }
+        },
+        {
+          "id": "h233",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Open enrollment in public schools",
+          "summary": "Lets students attend any public school in the city with room for them, instead of only their neighborhood school.",
+          "support": { "appeal": 0.1, "lean": [0.0, 0.0, -0.2] }
+        },
+        {
+          "id": "h234",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Advanced classes in every high school",
+          "summary": "Offers advanced placement classes in at least eight subjects at every public high school.",
+          "support": { "appeal": 0.3, "lean": [0.3, 0.0, 0.0] }
+        },
+        {
+          "id": "h235",
+          "jurisdiction": "city",
+          "kind": "Tax measure",
+          "fiscal": "cuts",
+          "title": "Property tax exemption for disabled veterans",
+          "summary": "Exempts the homes of disabled veterans from city property tax.",
+          "support": { "appeal": 0.45, "lean": [-0.2, 0.0, 0.0] }
+        },
+        {
+          "id": "h236",
+          "jurisdiction": "city",
+          "kind": "Tax measure",
+          "fiscal": "raises",
+          "title": "Tax on empty storefronts",
+          "summary": "Taxes owners of storefronts left empty for more than a year $250 a year for each foot of frontage.",
+          "support": { "appeal": 0.0, "lean": [0.2, 0.0, 0.4] }
+        },
+        {
+          "id": "h237",
+          "jurisdiction": "city",
+          "kind": "Tax measure",
+          "fiscal": "raises",
+          "title": "City gas tax for road repair",
+          "summary": "Adds a city tax of 5 cents a gallon on gasoline, with the money going to road repair.",
+          "support": { "appeal": -0.25, "lean": [0.3, 0.0, 0.2] }
+        },
+        {
+          "id": "h238",
+          "jurisdiction": "city",
+          "kind": "Tax measure",
+          "fiscal": "raises",
+          "title": "Income tax on high earners",
+          "summary": "Adds a 1 percent city income tax on household income above $250,000 a year.",
+          "support": { "appeal": -0.05, "lean": [0.5, 0.0, 0.4] }
+        },
+        {
+          "id": "h239",
+          "jurisdiction": "city",
+          "kind": "Tax measure",
+          "fiscal": "cuts",
+          "title": "Quarter-cent sales tax cut",
+          "summary": "Lowers the city sales tax by a quarter of a cent.",
+          "support": { "appeal": 0.2, "lean": [-0.3, 0.0, -0.1] }
+        },
+        {
+          "id": "h240",
+          "jurisdiction": "city",
+          "kind": "Zoning ordinance",
+          "title": "Protecting the Alder Lake wetlands",
+          "summary": "Bars building within 100 feet of the wetlands along Alder Lake.",
+          "support": { "appeal": 0.2, "lean": [0.0, -0.4, 0.3], "site": [0.5, 0.95], "local": 0.1 }
+        },
+        {
+          "id": "h241",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Bird-safe glass on new buildings",
+          "summary": "Requires new buildings to use glass that birds can see, to cut down on bird collisions.",
+          "support": { "appeal": 0.05, "lean": [0.0, -0.2, 0.4] }
+        },
+        {
+          "id": "h242",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Native plants in city landscaping",
+          "summary": "Requires the city to use native plant species when it landscapes parks, medians and city grounds.",
+          "support": { "appeal": 0.25, "lean": [0.1, 0.0, 0.3] }
+        },
+        {
+          "id": "h243",
+          "jurisdiction": "city",
+          "kind": "Bond",
+          "fiscal": "raises",
+          "title": "Bond to buy conservation land",
+          "summary": "Borrows $15 million to buy forest and wetland on the city's edge and protect it from development.",
+          "support": { "appeal": 0.2, "lean": [0.4, -0.4, 0.3] }
+        },
+        {
+          "id": "h244",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Recycling at apartment buildings",
+          "summary": "Requires apartment buildings with five or more units to offer recycling to their tenants.",
+          "support": { "appeal": 0.3, "lean": [0.0, 0.0, 0.3] }
+        },
+        {
+          "id": "h245",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "No more library late fines",
+          "summary": "Ends late fines for overdue books and other items at the public library.",
+          "support": { "appeal": 0.2, "lean": [0.1, 0.0, 0.3] }
+        },
+        {
+          "id": "h246",
+          "jurisdiction": "city",
+          "kind": "Levy",
+          "fiscal": "raises",
+          "title": "Library levy",
+          "summary": "Adds a property tax levy of $0.10 per $1,000 of assessed value for the public library.",
+          "support": { "appeal": 0.15, "lean": [0.4, 0.0, 0.1] }
+        },
+        {
+          "id": "h247",
+          "jurisdiction": "district-3",
+          "kind": "Capital measure",
+          "fiscal": "raises",
+          "title": "Branch library in Eastgate",
+          "summary": "Builds a branch of the public library in Eastgate.",
+          "support": { "appeal": 0.25, "lean": [0.4, 0.0, 0.1], "site": [0.7, 0.2], "local": 0.3 }
+        },
+        {
+          "id": "h248",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Spay and neuter vouchers",
+          "summary": "Gives pet owners with low incomes vouchers for free spay and neuter surgery for their dogs and cats.",
+          "support": { "appeal": 0.3, "lean": [0.3, 0.0, 0.2] }
+        },
+        {
+          "id": "h249",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Pet stores sell only rescue animals",
+          "summary": "Bars pet stores from selling dogs and cats unless they come from shelters or rescue groups.",
+          "support": { "appeal": 0.25, "lean": [0.0, 0.0, 0.4] }
+        },
+        {
+          "id": "h250",
+          "jurisdiction": "city",
+          "kind": "Bond",
+          "fiscal": "raises",
+          "title": "Animal shelter expansion bond",
+          "summary": "Borrows $9 million to add 120 kennels and a veterinary clinic to the city animal shelter.",
+          "support": { "appeal": 0.15, "lean": [0.4, 0.0, 0.1] }
+        },
+        {
+          "id": "h251",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Free Wi-Fi in parks and plazas",
+          "summary": "Installs free public Wi-Fi in city parks and downtown plazas.",
+          "support": { "appeal": 0.3, "lean": [0.3, 0.0, 0.1] }
+        },
+        {
+          "id": "h252",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Home internet help for low-income households",
+          "summary": "Pays $20 a month toward home internet service for households with low incomes.",
+          "support": { "appeal": 0.1, "lean": [0.4, 0.0, 0.3] }
+        },
+        {
+          "id": "h253",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "fiscal": "raises",
+          "title": "Fiber conduit in street projects",
+          "summary": "Requires the city to lay empty pipe for fiber-optic internet cables whenever it digs up a street.",
+          "support": { "appeal": 0.2, "lean": [0.2, 0.1, 0.2] }
+        },
+        {
+          "id": "h254",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "City office for nightlife",
+          "summary": "Creates a city office to work with bars, music venues and their neighbors on late-night noise and safety.",
+          "support": { "appeal": -0.05, "lean": [0.2, 0.1, 0.2] }
+        },
+        {
+          "id": "h255",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Hours for construction noise",
+          "summary": "Limits noisy construction work to 7 a.m. to 7 p.m. on weekdays and 9 a.m. to 5 p.m. on weekends.",
+          "support": { "appeal": 0.35, "lean": [0.0, -0.2, 0.2] }
+        },
+        {
+          "id": "h256",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Live music without a special permit",
+          "summary": "Lets bars and restaurants host live music until 11 p.m. without a special permit.",
+          "support": { "appeal": 0.1, "lean": [0.0, 0.1, -0.1] }
+        }
+      ]
+    },
+    {
+      "id": "batch-10",
+      "topics": ["animal shelters and pet licensing"],
+      "status": "text approved by Ben, 2026-12-02",
+      "measures": [
+        {
+          "id": "h257",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Licenses for cats",
+          "summary": "Requires cats, like dogs, to have a yearly city pet license.",
+          "support": { "appeal": -0.05, "lean": [0.0, 0.0, 0.3] }
+        },
+        {
+          "id": "h258",
+          "jurisdiction": "city",
+          "kind": "Budget measure",
+          "fiscal": "raises",
+          "title": "Evening and weekend hours at the animal shelter",
+          "summary": "Keeps the city animal shelter open for adoptions on weekday evenings and on weekends.",
+          "support": { "appeal": 0.3, "lean": [0.3, 0.0, 0.1] }
+        },
+        {
+          "id": "h259",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Microchips for adopted shelter animals",
+          "summary": "Requires the city animal shelter to microchip every dog and cat before it is adopted.",
+          "support": { "appeal": 0.35, "lean": [0.1, 0.0, 0.2] }
+        },
+        {
+          "id": "h260",
+          "jurisdiction": "city",
+          "kind": "Ordinance",
+          "title": "Fine for an unlicensed pet",
+          "summary": "Fines owners $50 when their dog or cat is found without a current city pet license.",
+          "support": { "appeal": -0.1, "lean": [0.0, 0.0, 0.1] }
+        }
+      ]
     }
   ]
 }

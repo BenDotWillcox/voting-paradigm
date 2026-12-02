@@ -1570,6 +1570,34 @@ one district's) over about four years.
   - the build is deterministic;
   - the invariants in `delegation/tests/test_invariants.py` still hold.
 
+#### The history, written and judged (2026-12-01 to 2026-12-02)
+
+- **260 past questions in ten batches**, each batch's text approved by Ben.
+  Batches 1–6 (175 questions) covered the twelve broad topics two at a
+  time. Batches 7–10 were top-ups written after the first router run.
+- **Three approved router runs:** 350 requests, then 162, then 8. Every
+  past question is judged against the pool and every other wording.
+- **The router reads topics narrowly.** At 0.7 a question matched 1.23
+  broad topics on average, not the 1.5 assumed. After the first run eight
+  broad topics were short, by 43 questions in all. Questions next to a topic
+  were often not counted for it: hiring rules and contract arbitration
+  under wages, and council size or term limits under how elections are run.
+  The top-ups were written plainly about one topic each.
+- **Coverage now:** every broad topic has at least 20 (budget 45, housing
+  32, environment and transport 27, taxes, water, schools, safety, health
+  and labor 24, elections 23, parks 22). Every narrow topic has fewer than
+  10 of its own, so all fall back to their broad parent. The standalone
+  niche topics have a handful each: libraries and broadband 3, nightlife
+  and animal shelters 2. 22 past questions match no category.
+- **The recorded judgments are gzipped**
+  (`delegation/data/recorded_v3/judgments.jsonl.gz`, 0.67 MB instead of
+  about 4 MB), so rebuilds stay free without committing megabytes of text.
+  The store rewrites a gzipped file whole on `save()`, byte-identical for
+  the same records. The scenario's hash is of the text inside.
+- **Still to do in H2:** date the past questions into papers before day
+  -330, choose delegates by record, write `scenario_v4.json`, re-measure
+  the About page shares, and add the checks listed above.
+
 ## Built in slice B (2026-11-19)
 
 - **The illustrative city is primary city 1**, recomputed at every level with
