@@ -11,6 +11,12 @@ Writes delegation/data/scenario_v3.json from two sources:
   evaluation (eval/benchmarks/delegation_router_v1/), and one yes/no
   judgment for every measure against every category
 
+The past questions in delegation/data/history_v1.json, from the city's
+years of direct voting, need the same judgments as a measure: one against
+every pool category and one against every other wording. `plan` and
+`collect` include them; `build` does not use them yet (slice H2 of
+prompts/demo-5-walkthrough.md builds the next scenario from them).
+
 The measures file also lists other wordings some residents use for a pool
 category. Each is a category of its own and needs the same judgments: one
 against every measure, and containment against every other category both
@@ -63,6 +69,7 @@ from delegation import (  # noqa: E402
     normalize_category_text,
 )
 from delegation.grouping import derive_groups  # noqa: E402
+from delegation.history import load_history  # noqa: E402
 from delegation.jev import JEV_MODEL  # noqa: E402
 from delegation.scenario import (  # noqa: E402
     DATA,
@@ -343,8 +350,11 @@ class _Wanted:
     def __init__(self) -> None:
         raw = _source()
         self.pool = [entry.category for entry in load_fixture().categories]
-        self.questions = [measure.question for measure in _measures(raw)]
-        # Measures reworded since the evaluation, against the pool
+        # The current measures, then the city's past questions
+        self.past = [past.question for past in load_history()]
+        self.questions = [measure.question for measure in _measures(raw)] + self.past
+        # Measures reworded since the evaluation, and past questions not yet
+        # judged, against the pool
         _, self.reworded = _judged(self.questions, self.pool)
         # Every measure against the other wordings
         self.wordings = [
@@ -388,9 +398,15 @@ class _Wanted:
 
 def plan() -> int:
     wanted = _Wanted()
-    print(f"Measures not judged as now worded: {len(wanted.reworded)}")
-    for question in wanted.reworded:
+    past = {question.id for question in wanted.past}
+    measures = [question for question in wanted.reworded if question.id not in past]
+    print(f"Measures not judged as now worded: {len(measures)}")
+    for question in measures:
         print(f"  {question.id}  {question.title}")
+    print(
+        f"Past questions not judged against the pool: "
+        f"{len(wanted.reworded) - len(measures)} of {len(wanted.past)}"
+    )
     print(
         f"Other wordings: {len(wanted.wordings)}; "
         f"{wanted.wording_judgments} judgments against measures missing, "

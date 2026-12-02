@@ -296,7 +296,8 @@ class Scenario:
 # ---------------------------------------------------------------------------
 
 
-def _option_support(raw: Mapping[str, Any] | None) -> OptionSupport:
+def read_option_support(raw: Mapping[str, Any] | None) -> OptionSupport:
+    """One option's support numbers from their written form."""
     raw = raw or {}
     site = raw.get("site")
     return OptionSupport(
@@ -339,14 +340,16 @@ def read_measure(raw: Mapping[str, Any], index: int) -> Measure:
             raise InvalidScenarioError(f"Measure {raw['id']!r} needs two options")
         options = tuple(Candidate(item["id"], item["name"]) for item in listed)
         notes = {item["id"]: item["note"] for item in listed if item.get("note")}
-        support = {item["id"]: _option_support(item.get("support")) for item in listed}
+        support = {
+            item["id"]: read_option_support(item.get("support")) for item in listed
+        }
     else:
         if ballot_type != "single_choice":
             raise InvalidScenarioError(
                 f"Measure {raw['id']!r} is {ballot_type} but lists no options"
             )
         options = YES_NO
-        support = {"yes": _option_support(raw.get("support"))}
+        support = {"yes": read_option_support(raw.get("support"))}
     return Measure(
         question=Question(raw["id"], raw["title"], raw["summary"], options),
         label=raw.get("label") or label_for(index),
