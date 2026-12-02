@@ -87,8 +87,11 @@ from delegation.scenario import (
     ScenarioPaper,
     load_scenario,
 )
+from delegation.record import MIN_OWN_RECORD, NOT_CAST, YES
 from delegation.simulate import (
+    BY_RECORD,
     CITY,
+    DIRECT,
     VIEWER,
     Simulation,
     cast_day,
@@ -118,6 +121,7 @@ from ..schemas.delegation import (
     CategoryScoreSchema,
     ChainLengthSchema,
     CityDeciderSchema,
+    CityHistorySchema,
     CityPaperSchema,
     CityQuestionSchema,
     CityResponse,
@@ -134,6 +138,7 @@ from ..schemas.delegation import (
     LoopWarningSchema,
     MetricsSchema,
     OptionSchema,
+    PastVoteSchema,
     PersonSchema,
     ProfileDelegationSchema,
     ProfileReceivedSchema,
@@ -216,7 +221,11 @@ def _scenario() -> Scenario:
 def _simulation() -> Simulation:
     scenario = _scenario()
     return simulate_network(
-        scenario.pool, SCENARIO_SIMULATION, scenario.nesting, scenario.wordings
+        scenario.pool,
+        SCENARIO_SIMULATION,
+        scenario.nesting,
+        scenario.wordings,
+        scenario.history,
     )
 
 
@@ -385,22 +394,6 @@ def _home(network: Network, person: str) -> str | None:
     )
 
 
-@lru_cache(maxsize=1)
-def _well_known() -> dict[str, list[str]]:
-    """
-    The categories each well-known person is known for, as the pool
-    words them; other wordings of the same category are not repeated.
-    """
-    pool = {category.id for category in _scenario().pool}
-    known: dict[str, list[str]] = {}
-    for category_id, people in _simulation().experts.items():
-        if category_id not in pool:
-            continue
-        for person in people:
-            known.setdefault(person, []).append(category_id)
-    return known
-
-
 def _person_schema(person: str) -> PersonSchema:
     simulation = _simulation()
     network = simulation.network
@@ -411,7 +404,6 @@ def _person_schema(person: str) -> PersonSchema:
         home=_home(network, person),
         residences=sorted(network.persons[person].residences),
         behaviour=simulation.behaviours.get(person),
-        well_known_for=sorted(_well_known().get(person, [])),
         location=(
             list(simulation.homes[person]) if person in simulation.homes else None
         ),
@@ -572,7 +564,81 @@ def scenario_response(live: bool) -> ScenarioResponse:
             )
         ],
         ballot_papers=[_paper_schema(entry, network) for entry in scenario.papers],
+        history=_city_history_schema(),
     )
+
+
+def _city_history_schema() -> CityHistorySchema:
+    """The direct-voting years, and the calibrated choice of delegates from them."""
+    scenario = _scenario()
+    simulation = _simulation()
+    choice = simulation.choice
+    if choice is None:
+        raise RuntimeError("The scenario's city was built without its history")
+    history = scenario.history
+    residents = [
+        person for person in simulation.behaviours if person in simulation.homes
+    ]
+    choosing = [p for p in residents if simulation.behaviours[p] == BY_RECORD]
+    per_person = [
+        sum(1 for pair in simulation.considered if pair[0] == person)
+        for person in choosing
+    ]
+    config = simulation.config
+    return CityHistorySchema(
+        switch_day=history.switch_day,
+        first_closed_day=min(paper.closes for paper in history.papers),
+        questions=len(history.questions),
+        papers=len(history.papers),
+        kept_everything=sum(1 for p in residents if simulation.behaviours[p] == DIRECT),
+        choosing=len(choosing),
+        fewest_considered=min(per_person, default=0),
+        most_considered=max(per_person, default=0),
+        considered=choice.considered,
+        delegated=len(choice.chosen),
+        refused=len(choice.refused),
+        acceptance=round(choice.acceptance, 4),
+        overhead=round(choice.overhead, 4),
+        overhead_cap=config.overhead_cap,
+        feasible=choice.feasible,
+        own_record=MIN_OWN_RECORD,
+        trusted_by=config.trusted_by,
+        delegate_turnout=config.delegate_turnout,
+    )
+
+
+def _past_for(person: str) -> list[PastVoteSchema]:
+    """A resident's own ballots in the direct-voting years, most recent first."""
+    past = _simulation().past
+    if past is None or person not in past.people:
+        return []
+    history = _scenario().history
+    by_id = {entry.question.id: entry for entry in history.questions}
+    row = past.people.index(person)
+    column = {question: index for index, question in enumerate(past.questions)}
+    entries: list[PastVoteSchema] = []
+    for paper in sorted(history.papers, key=lambda paper: -paper.closes):
+        for question_id in paper.questions:
+            if not past.issued[row, column[question_id]]:
+                continue
+            ballot = int(past.votes[row, column[question_id]])
+            entry = by_id[question_id]
+            entries.append(
+                PastVoteSchema(
+                    paper=paper.id,
+                    jurisdiction=paper.jurisdiction,
+                    closed_days_ago=-paper.closes,
+                    question_id=question_id,
+                    kind=entry.kind,
+                    title=entry.question.title,
+                    summary=entry.question.summary,
+                    voted=ballot != NOT_CAST,
+                    choice=(
+                        None if ballot == NOT_CAST else "yes" if ballot == YES else "no"
+                    ),
+                )
+            )
+    return entries
 
 
 # ---------------------------------------------------------------------------
@@ -1216,6 +1282,7 @@ def profile_response(person: str) -> ProfileResponse:
             for d in received
         ],
         history=entries,
+        past=_past_for(person),
         changes=_changes_for(person),
     )
 

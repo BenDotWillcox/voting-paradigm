@@ -1,12 +1,14 @@
 """
 The curated scenario: a city, a category pool, a timeline of ballot papers,
-the viewer's account and its past, and the recorded judgments.
+the city's direct-voting years before it, the viewer's account and its past,
+and the recorded judgments.
 
 Everything the demo routes with by default is in one tracked file,
-delegation/data/scenario_v3.json, so it runs without an API key and gives
+delegation/data/scenario_v4.json, so it runs without an API key and gives
 the same answers every time. scripts/build_delegation_scenario.py builds it
-from two sources: the hand-written measures in delegation/data/measures_v3.json
-and the recorded judgments.
+from three sources: the hand-written measures in
+delegation/data/measures_v3.json, the hand-written past questions in
+delegation/data/history_v1.json, and the recorded judgments.
 
 A measure is a question with what a real ballot paper prints around it: the
 official wording, a fiscal note, who placed it, and an argument each way.
@@ -17,6 +19,12 @@ Time is relative. Each ballot paper says how many days from "today" it opens
 and closes: a paper that closed has a negative closing day and is part of
 everyone's history; one still open has a positive closing day. Nothing
 stores a calendar date, so the scenario reads the same whenever it is opened.
+
+The city voted directly until the switch day, then switched to liquid
+delegation. The past questions from those years sit on dated papers of their
+own, each listed with the pool categories the router puts it under at the
+threshold. Residents chose their first delegates by agreement on them
+(delegation/record.py).
 
 The viewer starts with an account that is already in use: delegations they
 made and changed on earlier days, and a past in which they voted on some
@@ -32,7 +40,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from voting.types import Candidate, CandidateId
 
@@ -52,10 +60,13 @@ from .types import (
     validate_probability,
 )
 
-SCENARIO_SCHEMA = "delegation_scenario.v3"
+if TYPE_CHECKING:
+    from .history import CityHistory
+
+SCENARIO_SCHEMA = "delegation_scenario.v4"
 MEASURES_SCHEMA = "delegation_measures.v3"
 DATA = Path(__file__).resolve().parent / "data"
-SCENARIO_PATH = DATA / "scenario_v3.json"
+SCENARIO_PATH = DATA / "scenario_v4.json"
 MEASURES_PATH = DATA / "measures_v3.json"
 
 # The options of a measure that lists none of its own.
@@ -191,7 +202,7 @@ class ScenarioViewer:
 
 @dataclass(frozen=True)
 class Scenario:
-    """The city, the pool, the ballot papers, the viewer and the judgments."""
+    """The city, the pool, the papers, the history, the viewer and the judgments."""
 
     # The pinned model the judgments came from, and the thresholds they were
     # evaluated with
@@ -219,6 +230,8 @@ class Scenario:
     # Questions whose judgments stand in for ones not yet recorded: they were
     # judged under earlier wording. Empty once the scenario is fully judged.
     provisional: frozenset[QuestionId]
+    # The direct-voting years before the switch to delegation
+    history: CityHistory
 
     @property
     def pool(self) -> tuple[Category, ...]:
@@ -296,7 +309,8 @@ class Scenario:
 # ---------------------------------------------------------------------------
 
 
-def _option_support(raw: Mapping[str, Any] | None) -> OptionSupport:
+def read_option_support(raw: Mapping[str, Any] | None) -> OptionSupport:
+    """One option's support numbers from their written form."""
     raw = raw or {}
     site = raw.get("site")
     return OptionSupport(
@@ -339,14 +353,16 @@ def read_measure(raw: Mapping[str, Any], index: int) -> Measure:
             raise InvalidScenarioError(f"Measure {raw['id']!r} needs two options")
         options = tuple(Candidate(item["id"], item["name"]) for item in listed)
         notes = {item["id"]: item["note"] for item in listed if item.get("note")}
-        support = {item["id"]: _option_support(item.get("support")) for item in listed}
+        support = {
+            item["id"]: read_option_support(item.get("support")) for item in listed
+        }
     else:
         if ballot_type != "single_choice":
             raise InvalidScenarioError(
                 f"Measure {raw['id']!r} is {ballot_type} but lists no options"
             )
         options = YES_NO
-        support = {"yes": _option_support(raw.get("support"))}
+        support = {"yes": read_option_support(raw.get("support"))}
     return Measure(
         question=Question(raw["id"], raw["title"], raw["summary"], options),
         label=raw.get("label") or label_for(index),
@@ -376,7 +392,8 @@ def load_scenario(path: Path = SCENARIO_PATH) -> Scenario:
             match its text, a question or paper id repeats, a paper closes
             today or opens after it closes, the papers are out of order, a
             measure is malformed, the nesting or the viewer's account names
-            something unknown, or a judgment is missing
+            something unknown, a judgment is missing, or the history does not
+            hold together (read_history)
     """
     raw = json.loads(path.read_text(encoding="utf-8"))
     if raw.get("schema") != SCENARIO_SCHEMA:
@@ -484,6 +501,16 @@ def load_scenario(path: Path = SCENARIO_PATH) -> Scenario:
     if provisional - seen:
         raise InvalidScenarioError("A provisional question is not in the scenario")
 
+    reworded = {w.id for others in wordings.values() for w in others}
+    viewer = read_viewer(raw["viewer"], known, closed)
+    history = read_history(
+        raw["history"],
+        known - reworded,
+        seen,
+        first_close=min(entry.closes_in_days for entry in papers),
+        first_change=min((change[0] for change in viewer.changes), default=0),
+    )
+
     return Scenario(
         model=raw["model"],
         threshold=validate_probability(raw["threshold"], "Threshold"),
@@ -497,10 +524,102 @@ def load_scenario(path: Path = SCENARIO_PATH) -> Scenario:
         groups=groups,
         nesting=nesting,
         papers=tuple(papers),
-        viewer=read_viewer(raw["viewer"], known, closed),
+        viewer=viewer,
         judgments=judgments,
         provisional=provisional,
+        history=history,
     )
+
+
+def read_history(
+    raw: Mapping[str, Any],
+    pool: set[CategoryId],
+    current: set[QuestionId],
+    first_close: int,
+    first_change: int,
+) -> CityHistory:
+    """
+    The city's direct-voting years, checked against the pool and the timeline.
+
+    Args:
+        raw: The scenario's history section
+        pool: The pool category ids (other wordings excluded)
+        current: The ids of the questions on the scenario's ballot papers
+        first_close: The day the first of those papers closed
+        first_change: The day of the viewer's earliest delegation change
+
+    Raises:
+        InvalidScenarioError: If a past question is malformed, repeats or
+            shares an id with a current question, a topic is not a pool
+            category, a paper names an unknown question or one issued to
+            another jurisdiction, a question is on no paper or on two, a
+            paper closes on or after the switch day, or the switch comes
+            after the first current paper closes or after the viewer's first
+            delegation
+    """
+    # Imported here: the history module reads this module's constants
+    from .history import (
+        CityHistory,
+        InvalidHistoryError,
+        PastPaper,
+        PastQuestion,
+        read_past_question,
+    )
+
+    switch = raw["switch_day"]
+    if not isinstance(switch, int) or isinstance(switch, bool) or switch >= first_close:
+        raise InvalidScenarioError(
+            "The switch to delegation must come before the first ballot paper closes"
+        )
+    if first_change < switch:
+        raise InvalidScenarioError(
+            "The viewer delegates before the city switched to delegation"
+        )
+
+    questions: list[PastQuestion] = []
+    topics: dict[QuestionId, frozenset[CategoryId]] = {}
+    for item in raw["questions"]:
+        try:
+            past = read_past_question(item, item["batch"])
+        except (InvalidHistoryError, KeyError) as error:
+            raise InvalidScenarioError(f"Past question: {error}") from error
+        qid = past.question.id
+        if qid in topics or qid in current:
+            raise InvalidScenarioError(f"Past question id {qid!r} is used twice")
+        named = frozenset(item.get("topics", ()))
+        if named - pool:
+            raise InvalidScenarioError(
+                f"Past question {qid!r} names a topic outside the pool"
+            )
+        topics[qid] = named
+        questions.append(past)
+
+    issued = {past.question.id: past.jurisdiction for past in questions}
+    papers: list[PastPaper] = []
+    placed: set[QuestionId] = set()
+    for item in raw["papers"]:
+        closes = item["closes_in_days"]
+        if not isinstance(closes, int) or isinstance(closes, bool) or closes >= switch:
+            raise InvalidScenarioError(
+                f"Past paper {item['id']!r} must close before the switch to delegation"
+            )
+        ids = tuple(item["questions"])
+        for qid in ids:
+            if issued.get(qid) != item["jurisdiction"]:
+                raise InvalidScenarioError(
+                    f"Past paper {item['id']!r} lists {qid!r}, "
+                    "which was not issued to its jurisdiction"
+                )
+            if qid in placed:
+                raise InvalidScenarioError(f"Past question {qid!r} is on two papers")
+            placed.add(qid)
+        papers.append(PastPaper(item["id"], item["jurisdiction"], closes, ids))
+    if placed != set(issued):
+        raise InvalidScenarioError("A past question is on no paper")
+    if len({paper.id for paper in papers}) != len(papers):
+        raise InvalidScenarioError("A past paper id appears twice")
+
+    return CityHistory(tuple(questions), tuple(papers), topics, switch)
 
 
 def read_viewer(

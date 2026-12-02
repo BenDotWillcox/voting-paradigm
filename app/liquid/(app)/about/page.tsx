@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { ago, percent, span } from "@/components/liquid/people";
 import { getDelegationScenario } from "@/lib/delegation-api";
+import type { DelegationScenario } from "@/types/delegation";
 
 export const metadata: Metadata = { title: "About · Liquid democracy" };
 
@@ -49,20 +51,14 @@ export default async function LiquidAboutPage() {
 
       <section className="space-y-2">
         <h3 className="text-lg font-semibold">What is made up</h3>
-        <p className="text-muted-foreground">
-          Everything about the city. The network is synthetic and seeded
-          {scenario ? ` (seed ${scenario.seed})` : ""}: three districts of 80 residents, 20
-          people outside the city who can still be delegates, and you. Names are invented. A
-          third of people keep every decision; the rest hand three to seven categories to a
-          well-known person or a neighbour. Those behaviours and their shares are assumptions
-          chosen to make delegation visible. The measures are invented too. How each person
-          votes comes from a toy model: a position on three issues, a lean for each district
-          and a pull from living near a measure&apos;s site. Not everyone votes on everything;
-          each person has a seeded chance of filling in a question, so a vote that ends with
-          someone who did not vote is an abstention. Your account starts with eight
-          delegations and a year of history so there is something to look at. None of it says
-          how real voters would behave.
-        </p>
+        {scenario ? (
+          <MadeUp scenario={scenario} />
+        ) : (
+          <p className="text-muted-foreground">
+            Everything about the city: its people, its measures and how each person votes.
+            None of it says how real voters would behave.
+          </p>
+        )}
       </section>
 
       <section className="space-y-2">
@@ -96,5 +92,65 @@ export default async function LiquidAboutPage() {
         </p>
       </section>
     </article>
+  );
+}
+
+/** The city's made-up parts, with every number read from the scenario. */
+function MadeUp({ scenario }: { scenario: DelegationScenario }) {
+  const history = scenario.history;
+  const districts = scenario.jurisdictions.filter((place) => place.area !== null);
+  const residents = scenario.persons.filter(
+    (person) => person.home !== null && person.id !== scenario.viewer
+  );
+  const sizes = new Set(
+    districts.map((place) => residents.filter((person) => person.home === place.id).length)
+  );
+  const outsiders = scenario.persons.filter((person) => person.home === null).length;
+  const years = Math.round((history.switch_day - history.first_closed_day) / 365);
+  const earliest = Math.min(0, ...scenario.viewer_changes.map((change) => change.day));
+
+  return (
+    <>
+      <p className="text-muted-foreground">
+        Everything about the city. The network is synthetic and seeded (seed {scenario.seed}):{" "}
+        {sizes.size === 1
+          ? `${districts.length} districts of ${[...sizes][0]} residents`
+          : `${residents.length} residents in ${districts.length} districts`}
+        , {outsiders} people outside the city who can still be delegates, and you. Names are
+        invented. The measures are invented too. How each person votes comes from a toy model:
+        a position on three issues, a lean for each district and a pull from living near a
+        measure&apos;s site. Not everyone votes on everything; each person has a seeded chance
+        of filling in a question, so a vote that ends with someone who did not vote is an
+        abstention. Anyone handed a category by at least {history.trusted_by} people votes{" "}
+        {percent(history.delegate_turnout)} of the time.
+      </p>
+      <p className="text-muted-foreground">
+        Before delegation, {scenario.city} voted on every question directly:{" "}
+        {history.questions} questions on {history.papers} papers over about {years} years,
+        until {ago(-history.switch_day)}. Those ballots are each resident&apos;s record. When
+        the city switched, {history.kept_everything} of its {residents.length} residents kept
+        every decision. Each of the other {history.choosing} considered handing over between{" "}
+        {history.fewest_considered} and {history.most_considered} categories, and for each
+        chose the resident whose past votes on that topic agreed with theirs most, by the
+        study&apos;s rule: the lower end of an 80% credible interval for agreement, a missed
+        vote counting against. A topic with fewer than {history.own_record} past questions of
+        its own is judged on the broad topic it sits inside. A category was handed over only
+        when the best match reached an acceptance level, set as in the study at the strictest
+        that leaves at most {percent(history.overhead_cap)} of those residents&apos; past
+        decisions with them: {history.acceptance.toFixed(2)} here
+        {history.feasible ? "" : ", where no level reached that bound"}. Of{" "}
+        {history.considered} categories considered, {history.delegated} were handed over
+        {history.refused > 0 &&
+          `; ${history.refused} more would have closed a loop and were refused`}
+        . People outside the city have no record, so no resident chose them.
+      </p>
+      <p className="text-muted-foreground">
+        The share who keep every decision and the number of categories each person considers
+        are assumptions chosen to make delegation visible. Your account starts with{" "}
+        {scenario.viewer_delegations.length} delegations made over the last{" "}
+        {span(-earliest)} so there is something to look at. None of it says
+        how real voters would behave.
+      </p>
+    </>
   );
 }

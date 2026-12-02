@@ -1473,6 +1473,185 @@ regenerated city; H3, the recommendations, the scorecard and the preset
 scenarios. H2's paid run waits for Ben's approval. H1 is built (see "Built
 in slice H1").
 
+#### H2 in detail (decided with Ben, 2026-12-01)
+
+**The categories are 34 topics, not 50.** Twenty of the pool's 50 entries
+are other wordings of a topic and share its matches. Of the 34 topics:
+- **12 are broad:** taxes; the city budget and spending; the environment and
+  conservation; public schools and education; housing and land use;
+  transportation and roads; policing and public safety; public health and
+  health care; wages and working conditions; how elections are run; parks
+  and recreation; and water and sewer systems.
+- **The rest are narrow or niche:**
+  - narrow subtopics nested in a broad one, such as ranked choice voting,
+    bike lanes, rent control and the minimum wage;
+  - small standalone ones: libraries, the fire department and ambulance
+    service, noise rules and nightlife, animal shelters, and broadband;
+  - one decoy outside the city's business, "the well-being of tree frogs in
+    the Amazon".
+
+**The target: 20 past questions for every broad topic.** A topic counts a
+question when the router puts any of its wordings at or above the
+threshold. That is about 200 new questions, since a question touches about
+1.5 broad topics. Narrow and niche topics get the handful a real city
+would. (The earlier "about 290" counted each wording as its own category.)
+
+**Choosing a delegate for a narrow category.** A resident ranks candidates
+by the category's own record when at least 10 past questions match it.
+Otherwise they use the record of the broad topic it is nested in (from the
+scenario's nesting). A niche topic with no parent and a short record uses
+its own; few people will clear the acceptance level on it, which is
+realistic.
+
+**The history is a direct-voting era.**
+- The city voted directly for its first years, then switched to liquid
+  delegation shortly before the earliest closed paper (day -330).
+- A resident's record is their own ballots on the past questions issued to
+  them, cast at their own rate of voting. A candidate's agreement with them
+  is counted on the questions both voted on, as in the study. This is also
+  the cold start the story describes in part 2.
+- Profiles list the past questions as "voted" or "did not vote", marked as
+  before delegation began. They are not ballot papers anyone can open.
+- People outside the city cast no ballots on city papers, so they have no
+  record and nobody chooses them by history. They remain only where an
+  authored delegation names them; the build checks for any.
+
+**Each past question carries** a title, kind, one-line summary, options
+(yes and no unless stated) and the support numbers (appeal, lean on the
+three issue dimensions, and a site where it has one). That is what the
+router reads and what everyone's sincere ballot needs; there is no official
+wording, fiscal note or arguments. They live in a new hand-written file,
+`delegation/data/history_v1.json`, grouped into dated papers (city-wide or
+one district's) over about four years.
+
+**Writing and judging them:**
+1. Claude drafts the questions topic by topic in batches of about 25, as
+   plausible measures for the invented city of Port Alder.
+   - Ben reviews each batch's text only, for realism and neutrality
+     (decided 2026-12-01).
+   - Claude owns the support numbers, which decide how the simulated
+     residents split. Each question that raises taxes or spending carries
+     `"fiscal": "raises"`, and each that cuts them `"cuts"`. A test checks
+     that the first lean toward public spending and the second against it.
+2. `python scripts/build_delegation_scenario.py plan` lists the judgments
+   needed: one request per question against the pool, and one against the
+   other wordings, so about 400 requests. The first collection, 690
+   requests, cost about $0.015, so this is about a cent.
+3. `collect --live` records them, only with Ben's approval. The key stays in
+   the main checkout's `.env.local` and is never copied into a worktree.
+   Either Ben runs the command, or he approves one run with the key passed
+   in the environment for that command alone.
+4. The build reports each broad topic's count. Any short of 20 gets a
+   top-up batch, which needs a second approved run.
+
+**The city, chosen from that history:**
+- Who delegates at all, and which categories each resident considers, stay
+  as `delegation/simulate.py` draws them now. Only the choice of delegate
+  changes, from random to by record.
+- For each category a resident considers, they rank candidates with the
+  study's Beta-binomial lower bound (`lower_bound` in
+  `delegation/comparison/choice.py`, imported, not changed). They hand the
+  category over when the best candidate clears an acceptance level
+  calibrated as in the study: the strictest level that keeps overhead on
+  the history within the cap.
+- Everyone chooses at once, and loops are left to the loop rule.
+- The viewer's starting delegations, and the residents who hand the viewer
+  a category, stay authored.
+
+**Outputs and checks:**
+- `scenario_v4.json` (schema v4), built byte-for-byte deterministically from
+  `measures_v3.json`, `history_v1.json` and the recorded judgments.
+- The shares the About page quotes, measured again.
+- Tests:
+  - every broad topic has at least 20 past questions at the threshold;
+  - every past paper is dated before the switch;
+  - every delegation in the regenerated city clears the acceptance level on
+    its record, or its fallback record;
+  - the build is deterministic;
+  - the invariants in `delegation/tests/test_invariants.py` still hold.
+
+#### The history, written and judged (2026-12-01 to 2026-12-02)
+
+- **260 past questions in ten batches**, each batch's text approved by Ben.
+  Batches 1–6 (175 questions) covered the twelve broad topics two at a
+  time. Batches 7–10 were top-ups written after the first router run.
+- **Three approved router runs:** 350 requests, then 162, then 8. Every
+  past question is judged against the pool and every other wording.
+- **The router reads topics narrowly.** At 0.7 a question matched 1.23
+  broad topics on average, not the 1.5 assumed. After the first run eight
+  broad topics were short, by 43 questions in all. Questions next to a topic
+  were often not counted for it: hiring rules and contract arbitration
+  under wages, and council size or term limits under how elections are run.
+  The top-ups were written plainly about one topic each.
+- **Coverage now:** every broad topic has at least 20 (budget 45, housing
+  32, environment and transport 27, taxes, water, schools, safety, health
+  and labor 24, elections 23, parks 22). Every narrow topic has fewer than
+  10 of its own, so all fall back to their broad parent. The standalone
+  niche topics have a handful each: libraries and broadband 3, nightlife
+  and animal shelters 2. 22 past questions match no category.
+- **The recorded judgments are gzipped**
+  (`delegation/data/recorded_v3/judgments.jsonl.gz`, 0.67 MB instead of
+  about 4 MB), so rebuilds stay free without committing megabytes of text.
+  The store rewrites a gzipped file whole on `save()`, byte-identical for
+  the same records. The scenario's hash is of the text inside.
+- **Then the city (2026-12-02), below.**
+
+#### The city chosen from the history (2026-12-02)
+
+Decided with Ben while building:
+- **Candidates are anyone in the city**, as in the study. The old split
+  between residents who trust a well-known person and those who trust a
+  neighbour is gone; the share who keep everything (30% as drawn) and the
+  three to seven categories each considers stay.
+- **No well-known label.** Everyone's past turnout is their own draw
+  between 0.25 and 0.75. Anyone handed a category by three or more people
+  still votes at 0.96 on the current papers. Profiles and suggestions show
+  who chose a person instead.
+
+Built:
+- **Dated papers.** The city switched on day -340, the day the viewer's
+  account opened. `date_papers` deals the 260 questions in a seeded order to
+  16 quarterly rounds closing from day -1735 to day -370, each round with a
+  city-wide paper and one per district that had questions: 34 papers.
+- **Choice by record** (`delegation/record.py`). The study's agreement and
+  tie key are imported unchanged. Past ballots are cast at each resident's
+  own turnout, sincerely, on the questions issued to their district.
+- **Overhead is counted in past decisions, as the study's is.** A first
+  version counted every considered (resident, category) pair equally and
+  could not reach the cap: 14.8% at the loosest level, because pairs on
+  near-empty records (the tree-frog decoy, libraries, nightlife) all stayed.
+  The study weights each category by its history questions, so the build
+  now counts, for each considered pair, the category's own past questions
+  issued to that resident. A narrow category falls back to its broad
+  parent's record for choosing, but its own questions are what it decides.
+- **The result:** acceptance level 0.4325, overhead 9.99% (cap 10%). Of 837
+  categories considered by 170 residents, 590 were handed over; 70 residents
+  keep everything.
+- **Loops are refused, not left to the loop rule.** The app's network does
+  not allow a same-category loop (`graph.add_delegation`), so everyone's
+  choice is entered strongest match first and the weaker side of a loop
+  keeps the category: 3 pairs. The calibration counts those refusals, so its
+  overhead is the network's (a test checks this).
+- **`scenario_v4.json`** carries the history: the switch day, the papers,
+  and each past question as written with the pool categories it counts for
+  at the threshold. The per-question judgments stay in the gzipped record.
+- **API and app.** `GET /scenario` reports the calibration under `history`;
+  `GET /people/{id}` lists a resident's past votes (voted or did not vote,
+  yes or no) under `past`, empty for the viewer and outsiders. Profiles have
+  a "Before delegation" tab. Person search suggests the people chosen by
+  the most others ("chosen by N") instead of well-known people. The About
+  page's "What is made up" is rewritten with every number from the API.
+- **Checks:** every broad topic has at least 20 past questions; every past
+  paper closes before the switch and the switch comes before every
+  delegation; papers follow the seeded rule; every simulated delegation
+  clears the acceptance level on its record, or its parent's when its own
+  is short; refused pairs would have closed a loop; no simulated delegation
+  names an outsider (only the viewer's authored delegate does); unit tests
+  for records, choice and calibration. The test residents in the API tests
+  were re-picked, since the regenerated city draws different keepers.
+- **The viewer has no past record yet.** H3 authors the viewer's sincere
+  history votes for the recommendations.
+
 ## Built in slice B (2026-11-19)
 
 - **The illustrative city is primary city 1**, recomputed at every level with
@@ -1890,10 +2069,6 @@ draft outline without changes.
 
 ## Still open
 
-- **The history's size** (slice H2): how many past questions every
-  category should reach. Each measure matches about 3.5 categories at the
-  router's threshold, so 10 per category takes roughly 150 new measures,
-  and the study's 20 roughly 290. About 100 gives a median near 7.
 - **The video's hosting:** R2 with the browser's player is tried first;
   Ben decides once the video is recorded.
 - **Ben's descriptions** of the animations and diagrams still without one
@@ -1906,6 +2081,17 @@ draft outline without changes.
   behind each *new here* is done.
 - **The wrong-ballot table:** whether it becomes a slider. It is on the study
   page only.
+
+Settled 2026-12-01 (Ben), for slice H2 (see "H2 in detail"):
+- ~~The history's size~~: 20 past questions per broad topic, about 200 in
+  all. Narrow topics fall back to their broad topic's record when their own
+  is short.
+- ~~What the past papers were~~: a direct-voting era before the switch to
+  delegation.
+- ~~How much each past question carries~~: title, kind, summary, options
+  and support numbers, with no full ballot packet.
+- ~~What Ben reviews~~: the text of each batch only; Claude owns the
+  support numbers, checked for direction by a test.
 
 Settled 2026-11-23 (Ben), for slice H:
 - ~~The remedies in the app~~: none. No representative as default, backup

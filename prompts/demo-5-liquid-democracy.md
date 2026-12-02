@@ -2284,16 +2284,21 @@ delegation/
   data/measures_v3.json  hand-written: the city, every measure with
                  its wording, fiscal note and arguments, the support
                  numbers, the viewer's account and its past          [built]
+  history.py     the city's direct-voting past questions and their
+                 dated papers                                        [built]
+  record.py      choosing delegates by agreement on that history,
+                 with the study's lower bound                        [built]
+  data/history_v1.json   hand-written past questions             [built]
   data/recorded_v3/      judgments for measures reworded since the
-                 evaluation                                          [built]
-  data/scenario_v3.json  built from the two above plus the pool,
+                 evaluation and for the past questions (gzipped)     [built]
+  data/scenario_v4.json  built from the three above plus the pool,
                  the nesting and the evaluation's judgments          [built]
 api/
   routers/delegation.py     HTTP only                                [built]
   schemas/delegation.py     Pydantic request and response models     [built]
   services/delegation.py    orchestration                            [built]
 scripts/
-  build_delegation_scenario.py  builds scenario_v3.json; `plan` and
+  build_delegation_scenario.py  builds scenario_v4.json; `plan` and
                  `build` use no network, `collect --live` asks Jev
                  about reworded measures                             [built]
 eval/
@@ -2382,12 +2387,16 @@ Built in `delegation/simulate.py`; the scenario's settings are in
   and makes no claim about real voters.
 - A delegating person hands over three to seven pool categories, with broad
   categories three times as likely as narrow ones.
-- Three delegation behaviours: keep every decision (30% of the population as
-  drawn), trust one of eight well-known people for the category (42%), trust
-  someone in your own district (28%). The delegate is drawn at random from
-  those, without regard to agreement. Every delegation goes through the
-  creation check.
-- Measured 2026-11-14 on the 47 closed questions: 17% of votes were decided
+- Since H2 (2026-12-02), two behaviours: keep every decision (30% of
+  residents as drawn, and everyone outside the city), or choose delegates by
+  record. A resident who delegates ranks every other resident by agreement
+  on the city's direct-voting history in the category, with the study's
+  lower bound, and hands it over when the best clears the calibrated
+  acceptance level (see `prompts/demo-5-walkthrough.md`, "The city chosen
+  from the history"). Before H2 there were three: keep every decision, trust
+  one of eight well-known people, or trust someone in your own district,
+  with the delegate drawn at random from those.
+- Measured 2026-11-14 on the 47 closed questions, before H2: 17% of votes were decided
   by someone else, the heaviest resolver held 20% of one question, counted
   turnout rose from 56.3% to 60.9%, and 252 of 1,569 delegated votes (16%)
   ended with a resolver who did not vote.
@@ -2615,7 +2624,7 @@ Steps for the revised vision (2026-11-14), each its own PR:
 - **Recorded judgments.** Each (model id, state, question) is hashed and its
   first response stored, append-only. The question includes the category
   text. Judgments for the curated ballots against the curated category pool
-  are committed in `delegation/data/scenario_v3.json`, so that part of the
+  are committed in `delegation/data/scenario_v4.json`, so that part of the
   public demo replays without a key. A category the viewer writes is judged
   live, which needs the key and the `DELEGATION_LIVE_JUDGMENTS` switch.
 - **Resolution reads only recorded judgments.** A run is deterministic given

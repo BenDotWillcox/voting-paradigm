@@ -26,6 +26,7 @@ export type DelegationCategory = z.infer<typeof categorySchema>;
 export type DelegationScenario = z.infer<typeof scenarioResponseSchema>;
 export type DelegationPerson = DelegationScenario["persons"][number];
 export type DelegationBallotPaper = DelegationScenario["ballot_papers"][number];
+export type CityHistory = DelegationScenario["history"];
 export type DelegationQuestion = DelegationBallotPaper["questions"][number];
 
 export type ValidateDelegationRequest = z.infer<typeof validateDelegationRequestSchema>;
@@ -42,6 +43,7 @@ export type VoteReceipt = NonNullable<QuestionResult["receipt"]>;
 
 export type PersonProfile = z.infer<typeof profileResponseSchema>;
 export type HistoryEntry = PersonProfile["history"][number];
+export type PastVote = PersonProfile["past"][number];
 export type DelegationChange = PersonProfile["changes"][number];
 
 export type CityResults = z.infer<typeof cityResponseSchema>;

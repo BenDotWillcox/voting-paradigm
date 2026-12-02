@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 """Build the curated scenario for the liquid democracy demo.
 
-Writes delegation/data/scenario_v3.json from two sources:
+Writes delegation/data/scenario_v4.json from three sources:
 
 - delegation/data/measures_v3.json, hand-written: the city, the ballot
   papers, every measure with its official wording, fiscal note and
   arguments, the support numbers for the toy population, and the viewer's
   account and its past
+- delegation/data/history_v1.json, hand-written: the past questions from
+  the city's years of direct voting
 - recorded judgments: the category pool and its nesting from the router
   evaluation (eval/benchmarks/delegation_router_v1/), and one yes/no
-  judgment for every measure against every category
+  judgment for every measure and every past question against every category
+
+A past question needs the same judgments as a measure: one against every
+pool category and one against every other wording. The scenario does not
+keep those numbers; it lists, for each past question, the pool categories
+whose topic the router puts it under at the threshold (the category itself
+or any other wording of it). `build` dates the past questions into papers
+(delegation.history.date_papers) and refuses to run while a past question
+is not fully judged.
 
 The measures file also lists other wordings some residents use for a pool
 category. Each is a category of its own and needs the same judgments: one
@@ -21,8 +31,9 @@ wording that is not fully judged is left out of the scenario.
 A judgment belongs to the exact title, summary and option names the decision
 model was shown. A measure whose wording is unchanged since the evaluation
 reuses the evaluation's recorded answers. A measure that was reworded needs
-new ones, recorded in delegation/data/recorded_v3/judgments.jsonl by the
-`collect` command. Until they are collected, `build` uses the answers
+new ones, recorded in delegation/data/recorded_v3/judgments.jsonl.gz by the
+`collect` command. That file is gzipped because the past questions' judgments
+made it several megabytes; its hash in the scenario is of the lines inside. Until they are collected, `build` uses the answers
 recorded for the question's earlier wording and lists the question under
 "provisional" in the scenario file; `build --strict` refuses to do that.
 
@@ -40,6 +51,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import sys
@@ -63,6 +75,12 @@ from delegation import (  # noqa: E402
     normalize_category_text,
 )
 from delegation.grouping import derive_groups  # noqa: E402
+from delegation.history import (  # noqa: E402
+    HISTORY_PATH,
+    SWITCH_DAY,
+    date_papers,
+    load_history,
+)
 from delegation.jev import JEV_MODEL  # noqa: E402
 from delegation.scenario import (  # noqa: E402
     DATA,
@@ -71,6 +89,7 @@ from delegation.scenario import (  # noqa: E402
     MEASURES_SCHEMA,
     SCENARIO_PATH,
     SCENARIO_SCHEMA,
+    SCENARIO_SIMULATION,
     Measure,
     label_for,
     read_measure,
@@ -83,7 +102,7 @@ from eval.delegation_router import (  # noqa: E402
 
 BENCHMARK = ROOT / "eval" / "benchmarks" / "delegation_router_v1"
 # Judgments for measures reworded since the evaluation
-RECORDED = DATA / "recorded_v3" / "judgments.jsonl"
+RECORDED = DATA / "recorded_v3" / "judgments.jsonl.gz"
 # Containment judgments that involve a wording outside the evaluation's pool
 RECORDED_NESTING = DATA / "recorded_v3" / "nesting.jsonl"
 ENV_FILE = ROOT / ".env.local"
@@ -177,6 +196,7 @@ def build(strict: bool = False) -> dict[str, Any]:
     groups = derive_groups(
         [category.id for category in categories], contained, config.nesting_threshold
     )
+    history = _history(categories, wording_of)
 
     return {
         "schema": SCENARIO_SCHEMA,
@@ -194,6 +214,7 @@ def build(strict: bool = False) -> dict[str, Any]:
             "recorded_nesting_sha256": (
                 _sha256(RECORDED_NESTING) if RECORDED_NESTING.exists() else None
             ),
+            "history_sha256": _sha256(HISTORY_PATH),
         },
         "provisional": sorted(question.id for question in missing),
         "city": raw["city"],
@@ -231,6 +252,7 @@ def build(strict: bool = False) -> dict[str, Any]:
             }
             for paper in raw["ballot_papers"]
         ],
+        "history": history,
         "judgments": {
             question.id: {
                 category.id: judgments[(question.id, category.id)]
@@ -238,6 +260,57 @@ def build(strict: bool = False) -> dict[str, Any]:
             }
             for question in questions
         },
+    }
+
+
+def _history(
+    categories: Sequence[Category], wording_of: dict[str, str]
+) -> dict[str, Any]:
+    """
+    The city's direct-voting years: the dated papers, and each past question
+    as written with the pool categories it counts for.
+    """
+    past = load_history()
+    questions = [entry.question for entry in past]
+    report = gather_judgments(
+        questions, categories, JudgmentStore(RECORDED), model=JEV_MODEL
+    )
+    if report.missing:
+        raise SystemExit(
+            f"{len(report.missing)} judgments of past questions are not recorded; "
+            "run collect"
+        )
+    written: dict[str, dict[str, Any]] = {
+        measure["id"]: {"batch": batch["id"], **measure}
+        for batch in json.loads(HISTORY_PATH.read_text(encoding="utf-8"))["batches"]
+        for measure in batch["measures"]
+    }
+    papers = date_papers(past, SCENARIO_SIMULATION.seed)
+    return {
+        "switch_day": SWITCH_DAY,
+        "papers": [
+            {
+                "id": paper.id,
+                "jurisdiction": paper.jurisdiction,
+                "closes_in_days": paper.closes,
+                "questions": list(paper.questions),
+            }
+            for paper in papers
+        ],
+        "questions": [
+            written[question.id]
+            | {
+                "topics": sorted(
+                    {
+                        wording_of.get(category.id, category.id)
+                        for category in categories
+                        if report.judgments[(question.id, category.id)]
+                        >= DEFAULT_THRESHOLD
+                    }
+                )
+            }
+            for question in questions
+        ],
     }
 
 
@@ -330,7 +403,11 @@ def scenario_bytes(strict: bool = False) -> bytes:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    """The hash of a file's text; for a gzipped file, of the text inside."""
+    data = path.read_bytes()
+    if path.suffix == ".gz":
+        data = gzip.decompress(data)
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 # The most containment pairs sent in one request
@@ -343,8 +420,11 @@ class _Wanted:
     def __init__(self) -> None:
         raw = _source()
         self.pool = [entry.category for entry in load_fixture().categories]
-        self.questions = [measure.question for measure in _measures(raw)]
-        # Measures reworded since the evaluation, against the pool
+        # The current measures, then the city's past questions
+        self.past = [past.question for past in load_history()]
+        self.questions = [measure.question for measure in _measures(raw)] + self.past
+        # Measures reworded since the evaluation, and past questions not yet
+        # judged, against the pool
         _, self.reworded = _judged(self.questions, self.pool)
         # Every measure against the other wordings
         self.wordings = [
@@ -388,9 +468,15 @@ class _Wanted:
 
 def plan() -> int:
     wanted = _Wanted()
-    print(f"Measures not judged as now worded: {len(wanted.reworded)}")
-    for question in wanted.reworded:
+    past = {question.id for question in wanted.past}
+    measures = [question for question in wanted.reworded if question.id not in past]
+    print(f"Measures not judged as now worded: {len(measures)}")
+    for question in measures:
         print(f"  {question.id}  {question.title}")
+    print(
+        f"Past questions not judged against the pool: "
+        f"{len(wanted.reworded) - len(measures)} of {len(wanted.past)}"
+    )
     print(
         f"Other wordings: {len(wanted.wordings)}; "
         f"{wanted.wording_judgments} judgments against measures missing, "
@@ -418,6 +504,7 @@ def collect() -> int:
     if not key:
         raise SystemExit("No API key: set TYPESAFE_API_KEY or add it to .env.local")
     source = JevSource(key)
+    store = JudgmentStore(RECORDED)
     fetched = 0
     missing = 0
     failures: list[str] = []
@@ -431,7 +518,7 @@ def collect() -> int:
             report = gather_judgments(
                 questions,
                 categories,
-                JudgmentStore(RECORDED),
+                store,
                 model=JEV_MODEL,
                 source=source,
             )
@@ -450,6 +537,8 @@ def collect() -> int:
             missing += len(nested.missing)
             failures += nested.failures
     finally:
+        # The gzipped store writes what was gathered only when saved
+        store.save()
         source.close()
     print(
         f"Recorded {fetched} judgments in {source.requests} requests; "

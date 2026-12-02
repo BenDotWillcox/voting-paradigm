@@ -10,6 +10,8 @@ export type Directory = {
   categoryText: Map<string, string>;
   /** Wordings of the same category, counted together. */
   groups: CategoryGroups;
+  /** How many people hand each person at least one category. */
+  chosenBy: Map<string, number>;
 };
 
 export function buildDirectory(scenario: DelegationScenario): Directory {
@@ -20,7 +22,16 @@ export function buildDirectory(scenario: DelegationScenario): Directory {
     jurisdictions: new Map(scenario.jurisdictions.map((place) => [place.id, place.name])),
     categoryText: new Map(scenario.categories.map((category) => [category.id, category.text])),
     groups: buildCategoryGroups(scenario),
+    chosenBy: countChosenBy(scenario),
   };
+}
+
+function countChosenBy(scenario: DelegationScenario): Map<string, number> {
+  const from = new Map<string, Set<string>>();
+  for (const { delegator, delegate } of scenario.delegations) {
+    from.set(delegate, (from.get(delegate) ?? new Set<string>()).add(delegator));
+  }
+  return new Map([...from.entries()].map(([person, people]) => [person, people.size]));
 }
 
 /** "You" for the viewer, otherwise the person's name. */
@@ -77,11 +88,14 @@ export function percent(share: number, digits = 0): string {
   return `${(share * 100).toFixed(digits)}%`;
 }
 
-function span(days: number): string {
+/** A span of days as people say it: "3 days", "5 weeks", "11 months", "4 years". */
+export function span(days: number): string {
   if (days === 1) return "1 day";
   if (days < 14) return `${days} days`;
   if (days < 60) return `${Math.round(days / 7)} weeks`;
-  return `${Math.round(days / 30)} months`;
+  if (days < 548) return `${Math.round(days / 30)} months`;
+  // The direct-voting years before delegation reach back further
+  return `${Math.round(days / 365)} years`;
 }
 
 /** "Closes in 3 days" or "Closed 2 months ago", from a paper's day offset. */

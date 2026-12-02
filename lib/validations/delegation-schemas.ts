@@ -131,11 +131,32 @@ const personSchema = z.object({
   home: z.string().nullable(),
   residences: z.array(z.string()),
   behaviour: z.string().nullable(),
-  well_known_for: z.array(z.string()),
   location: z.array(z.number()).nullable(),
 });
 
 const statusSchema = z.enum(["open", "closed"]);
+
+/** The city's direct-voting years, and how residents chose delegates from them. */
+const cityHistorySchema = z.object({
+  switch_day: z.number(),
+  first_closed_day: z.number(),
+  questions: z.number(),
+  papers: z.number(),
+  kept_everything: z.number(),
+  choosing: z.number(),
+  fewest_considered: z.number(),
+  most_considered: z.number(),
+  considered: z.number(),
+  delegated: z.number(),
+  refused: z.number(),
+  acceptance: z.number(),
+  overhead: z.number(),
+  overhead_cap: z.number(),
+  feasible: z.boolean(),
+  own_record: z.number(),
+  trusted_by: z.number(),
+  delegate_turnout: z.number(),
+});
 
 export const scenarioResponseSchema = z.object({
   scenario: z.string(),
@@ -180,6 +201,7 @@ export const scenarioResponseSchema = z.object({
       questions: z.array(questionSchema),
     })
   ),
+  history: cityHistorySchema,
 });
 
 // ---------------------------------------------------------------------------
@@ -358,6 +380,20 @@ export const profileResponseSchema = z.object({
       votes_for_others: z.number(),
       share: z.number(),
       winners: z.array(z.string()),
+    })
+  ),
+  // Their own ballots before delegation began; empty for the viewer and outsiders
+  past: z.array(
+    z.object({
+      paper: z.string(),
+      jurisdiction: z.string(),
+      closed_days_ago: z.number(),
+      question_id: z.string(),
+      kind: z.string(),
+      title: z.string(),
+      summary: z.string(),
+      voted: z.boolean(),
+      choice: z.enum(["yes", "no"]).nullable(),
     })
   ),
   changes: z.array(
