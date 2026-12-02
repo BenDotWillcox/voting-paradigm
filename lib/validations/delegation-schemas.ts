@@ -28,6 +28,9 @@ const viewerDelegationsSchema = z
 
 const thresholdSchema = z.number().min(0).max(1);
 
+/** A seeded starting state that shows one break (`delegation/presets.py`). */
+export const presetIdSchema = z.enum(["delegate-stops-voting", "never-voted", "loop-back"]);
+
 /** One vote: a single option, every option in order, or the approved options. */
 export const choiceSchema = z.array(z.string().max(80)).max(12);
 const ballotTypeSchema = z.enum(["single_choice", "ranked", "approval"]);
@@ -86,6 +89,7 @@ export const resolveBallotPaperRequestSchema = z.object({
   viewer_votes: z.record(z.string().max(80), choiceSchema),
   threshold: thresholdSchema,
   tiebreak_seed: z.number().int().min(0).max(2 ** 31 - 1),
+  preset: presetIdSchema.nullable(),
 });
 
 // ---------------------------------------------------------------------------
@@ -202,6 +206,25 @@ export const scenarioResponseSchema = z.object({
     })
   ),
   history: cityHistorySchema,
+  presets: z.array(
+    z.object({
+      id: presetIdSchema,
+      delegations: z.array(viewerDelegationSchema),
+      record: z.boolean(),
+      silent: z.string().nullable(),
+      silent_yours: z.number().nullable(),
+      silent_others: z.number().nullable(),
+      loop: z
+        .object({
+          ballot_paper: z.string(),
+          question_id: z.string(),
+          title: z.string(),
+          loop: z.array(z.string()),
+          categories: z.array(z.string()),
+        })
+        .nullable(),
+    })
+  ),
 });
 
 // ---------------------------------------------------------------------------
@@ -343,6 +366,11 @@ export const resolveBallotPaperResponseSchema = z.object({
 
 export const personIdSchema = z.string().min(1).max(40);
 
+export const profileRequestSchema = z.object({
+  person: personIdSchema,
+  preset: presetIdSchema.nullable(),
+});
+
 export const profileResponseSchema = z.object({
   person: personSchema,
   stats: z.object({
@@ -382,7 +410,7 @@ export const profileResponseSchema = z.object({
       winners: z.array(z.string()),
     })
   ),
-  // Their own ballots before delegation began; empty for the viewer and outsiders
+  // Their own ballots before delegation began; empty for outsiders
   past: z.array(
     z.object({
       paper: z.string(),
@@ -629,4 +657,77 @@ export const cityVoteResponseSchema = z.object({
       by_option: z.record(z.string(), z.number()),
     })
   ),
+});
+
+// ---------------------------------------------------------------------------
+// POST /recommendations
+// ---------------------------------------------------------------------------
+
+export const recommendationsRequestSchema = z.object({
+  category: categoryTextSchema,
+  person: personRefSchema.nullable(),
+  preset: presetIdSchema.nullable(),
+  limit: z.number().int().min(1).max(20),
+});
+
+const matchSchema = z.object({
+  person: z.string(),
+  agreed: z.number(),
+  votes: z.number(),
+  lower: z.number(),
+  clears: z.boolean(),
+});
+
+export const recommendationsResponseSchema = z.object({
+  category: z.string(),
+  record: z
+    .object({
+      topic: z.string(),
+      source: z.string(),
+      own_questions: z.number(),
+      questions: z.number(),
+      your_votes: z.number(),
+    })
+    .nullable(),
+  acceptance: z.number(),
+  matches: z.array(matchSchema),
+  chosen: matchSchema.nullable(),
+  chosen_rank: z.number().nullable(),
+});
+
+// ---------------------------------------------------------------------------
+// POST /scorecard
+// ---------------------------------------------------------------------------
+
+export const scorecardRequestSchema = z.object({
+  delegations: viewerDelegationsSchema,
+  threshold: thresholdSchema,
+  preset: presetIdSchema.nullable(),
+});
+
+export const scorecardResponseSchema = z.object({
+  questions: z.number(),
+  threshold: z.number(),
+  unjudged_categories: z.array(z.string()),
+  rows: z.array(
+    z.object({
+      arrangement: z.enum(["own", "representative", "proxy"]),
+      matched: z.number(),
+      contrary: z.number(),
+      not_cast: z.number(),
+      decided: z.number(),
+      fidelity: z.number(),
+      overhead: z.number(),
+    })
+  ),
+  election: z.object({
+    district: z.string(),
+    candidates: z.array(z.object({ person: z.string(), votes: z.number() })),
+    eligible: z.number(),
+    turnout: z.number(),
+    elected: z.string(),
+    viewer_voted_for: z.string(),
+    office_rate: z.number(),
+  }),
+  proxy: matchSchema.nullable(),
 });

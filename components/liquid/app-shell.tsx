@@ -34,6 +34,7 @@ import {
   searchPeople,
 } from "./people";
 import { PersonAvatar, PersonLine } from "./person-bits";
+import { PresetBanner, PresetItems, PresetMenu } from "./presets";
 import { choiceShort, findQuestion, outcomeLabel } from "./ballots";
 import { delegateIsLate, needsViewer } from "./votes";
 
@@ -195,6 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               full ? "min-h-full" : "min-h-screen",
             )}
           >
+            <PresetBanner />
             {children}
           </div>
         </div>
@@ -313,6 +315,7 @@ function SideMenu({ open }: { open: boolean }) {
           )}
           {full ? "Exit full screen" : "View in full screen"}
         </button>
+        <PresetMenu className={link(false)} />
         <button
           type="button"
           className={link(false)}
@@ -427,7 +430,7 @@ function Notifications() {
   useEffect(() => {
     if (!open || recent !== null) return;
     let stale = false;
-    void getPersonProfileAction(directory.viewer).then((result) => {
+    void getPersonProfileAction({ person: directory.viewer, preset: null }).then((result) => {
       if (stale) return;
       setRecent(
         (result.data?.history ?? [])
@@ -642,6 +645,10 @@ function AccountMenu() {
               />
               Reset demo
             </button>
+            <div className="mt-1 border-t pt-1">
+              <p className="liquid-label px-2 py-1">Scenarios</p>
+              <PresetItems onPick={() => setOpen(false)} />
+            </div>
           </div>
         </div>
       )}

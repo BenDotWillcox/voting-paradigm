@@ -11,7 +11,7 @@ async function loadProfile(username: string): Promise<PersonProfile | null> {
   try {
     const scenario = await getDelegationScenario();
     const person = scenario.persons.find((entry) => entry.username === username);
-    return person ? await getPersonProfile(person.id) : null;
+    return person ? await getPersonProfile({ person: person.id, preset: null }) : null;
   } catch (error) {
     console.error("Error loading a liquid democracy profile:", error);
     return null;

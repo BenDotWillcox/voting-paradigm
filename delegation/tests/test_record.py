@@ -15,6 +15,7 @@ from delegation.record import (
     _calibrate,
     category_records,
     choose_by_record,
+    recommend,
 )
 
 from .helpers import past_question
@@ -187,3 +188,56 @@ class TestCalibrate:
     def test_edge_cases(self) -> None:
         assert _calibrate([], [], [], 0, 0.1) == (1.0, 0.0, True)
         assert _calibrate([0.5], [3], [False], 3, 1.0) == (1.0, 1.0, True)
+
+
+class TestRecommend:
+    """Ranking residents for someone outside them, as residents rank their delegates."""
+
+    VOTES = _votes(
+        {
+            "same": [YES, YES, NO, NO],
+            "mostly": [YES, YES, NO, YES],
+            "absent": [NOT_CAST, NOT_CAST, NO, NO],
+            "opposite": [NO, NO, YES, YES],
+        }
+    )
+    OWN = np.array([YES, YES, NO, NO], dtype=np.int8)
+
+    def test_ranks_by_agreement_with_absence_as_a_miss(self) -> None:
+        ranked = recommend(self.VOTES, self.OWN, self.VOTES.questions, seed=1)
+        assert [m.person for m in ranked] == ["same", "mostly", "absent", "opposite"]
+        assert [(m.agreed, m.votes) for m in ranked] == [(4, 4), (3, 4), (2, 4), (0, 4)]
+        assert [m.lower for m in ranked] == sorted((m.lower for m in ranked), reverse=True)
+
+    def test_counts_only_the_records_questions_and_own_ballots(self) -> None:
+        own = np.array([YES, NOT_CAST, NO, NO], dtype=np.int8)
+        ranked = recommend(self.VOTES, own, ("q0", "q1", "q3"), seed=1)
+        # q1 was not voted on, so two trials: q0 and q3
+        assert {m.votes for m in ranked} == {2}
+        assert ranked[0].person == "same" and ranked[0].agreed == 2
+
+    def test_a_limit_keeps_the_best(self) -> None:
+        ranked = recommend(self.VOTES, self.OWN, self.VOTES.questions, seed=1, limit=2)
+        assert [m.person for m in ranked] == ["same", "mostly"]
+
+    def test_nobody_without_a_ballot_in_the_record(self) -> None:
+        own = np.array([NOT_CAST, NOT_CAST, NO, NO], dtype=np.int8)
+        assert recommend(self.VOTES, own, ("q0", "q1"), seed=1) == []
+        nothing = np.full(4, NOT_CAST, dtype=np.int8)
+        assert recommend(self.VOTES, nothing, self.VOTES.questions, seed=1) == []
+
+    def test_a_ballot_per_past_question_is_needed(self) -> None:
+        with pytest.raises(ValueError):
+            recommend(self.VOTES, self.OWN[:3], self.VOTES.questions, seed=1)
+
+    def test_ties_follow_the_seeded_key(self) -> None:
+        tied = _votes({"a": [YES, NO], "b": [YES, NO], "c": [YES, NO]})
+        own = np.array([YES, NO], dtype=np.int8)
+        orders = {
+            tuple(m.person for m in recommend(tied, own, tied.questions, seed=seed))
+            for seed in range(20)
+        }
+        assert len(orders) > 1
+        assert recommend(tied, own, tied.questions, seed=3) == recommend(
+            tied, own, tied.questions, seed=3
+        )

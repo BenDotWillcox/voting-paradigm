@@ -38,6 +38,11 @@ changed):
     network's. (The study leaves such loops to the loop rule instead; the
     app's network does not allow them.)
 
+Someone outside the simulated residents (the viewer) is ranked the same
+way against them (`recommend`): for a category's record when they hand it
+over, or for every past question when they choose one proxy for
+everything.
+
 Limits: one seeded toy history, and the record mixes political agreement with
 attendance, as the study's does.
 """
@@ -47,6 +52,8 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from .comparison.choice import Agreement, agreement, tie_key
 from .comparison.population import NO, NOT_CAST, YES, BoolArray, FloatArray, VoteArray
@@ -68,10 +75,12 @@ __all__ = [
     "NOT_CAST",
     "YES",
     "CategoryRecord",
+    "Match",
     "PastVotes",
     "RecordChoice",
     "category_records",
     "choose_by_record",
+    "recommend",
 ]
 
 
@@ -315,6 +324,67 @@ def choose_by_record(
         agreements=agreements,
         ties=ties,
     )
+
+
+@dataclass(frozen=True)
+class Match:
+    """One resident's agreement with someone's past ballots on a record."""
+
+    person: PersonId
+    # Past questions in the record on which they cast the same ballot
+    agreed: int
+    # The ranked person's own ballots in the record: a resident's absence
+    # counts as a miss, so this is the same for every resident
+    votes: int
+    # Lower end of the 80% central credible interval for agreement
+    lower: float
+
+
+def recommend(
+    votes: PastVotes,
+    own: VoteArray,
+    questions: Sequence[QuestionId],
+    seed: int,
+    limit: int | None = None,
+) -> list[Match]:
+    """
+    The residents whose past ballots agree most with one person's own, as
+    a delegating resident ranks them (`RecordChoice.ranked`).
+
+    Args:
+        votes: The residents' past ballots
+        own: The person's ballots, one per past question in `votes`' order
+            (YES, NO or NOT_CAST); they are not one of the residents
+        questions: The record: the past questions agreement is counted on
+        seed: Seeds the tie key between equally ranked residents
+        limit: At most this many, best first
+
+    Returns:
+        Best first: lower bound, then posterior mean, then a seeded tie key.
+        Empty when the person cast no ballot in the record, since nothing
+        then tells the residents apart.
+    """
+    if own.shape != (len(votes.questions),):
+        raise ValueError("own needs one ballot per past question")
+    column = {question: col for col, question in enumerate(votes.questions)}
+    columns = [column[q] for q in questions]
+    # The person is row 0, ahead of every resident
+    stacked = np.vstack([own[None, columns], votes.votes[:, columns]]).astype(np.int8)
+    a = agreement(stacked)
+    if int(a.trials[0].max(initial=0)) == 0:
+        return []
+    ranked = a.ranking(0, tie_key(seed, len(votes.people) + 1))
+    if limit is not None:
+        ranked = ranked[:limit]
+    return [
+        Match(
+            person=votes.people[int(c) - 1],
+            agreed=int(a.matches[0, int(c)]),
+            votes=int(a.trials[0, int(c)]),
+            lower=float(a.lower[0, int(c)]),
+        )
+        for c in ranked
+    ]
 
 
 def _calibrate(

@@ -4,10 +4,16 @@ import type {
   categoryJudgmentsRequestSchema,
   categoryJudgmentsResponseSchema,
   categorySchema,
+  presetIdSchema,
+  profileRequestSchema,
   profileResponseSchema,
+  recommendationsRequestSchema,
+  recommendationsResponseSchema,
   resolveBallotPaperRequestSchema,
   resolveBallotPaperResponseSchema,
   scenarioResponseSchema,
+  scorecardRequestSchema,
+  scorecardResponseSchema,
   backtestRequestSchema,
   cityVoteResponseSchema,
   backtestResponseSchema,
@@ -27,6 +33,9 @@ export type DelegationScenario = z.infer<typeof scenarioResponseSchema>;
 export type DelegationPerson = DelegationScenario["persons"][number];
 export type DelegationBallotPaper = DelegationScenario["ballot_papers"][number];
 export type CityHistory = DelegationScenario["history"];
+/** A seeded starting state that shows one break without fixing it. */
+export type PresetId = z.infer<typeof presetIdSchema>;
+export type DelegationPreset = DelegationScenario["presets"][number];
 export type DelegationQuestion = DelegationBallotPaper["questions"][number];
 
 export type ValidateDelegationRequest = z.infer<typeof validateDelegationRequestSchema>;
@@ -41,6 +50,7 @@ export type QuestionResult = ResolveBallotPaperResponse["questions"][number];
 export type QuestionTally = QuestionResult["delegated"];
 export type VoteReceipt = NonNullable<QuestionResult["receipt"]>;
 
+export type ProfileRequest = z.infer<typeof profileRequestSchema>;
 export type PersonProfile = z.infer<typeof profileResponseSchema>;
 export type HistoryEntry = PersonProfile["history"][number];
 export type PastVote = PersonProfile["past"][number];
@@ -58,3 +68,13 @@ export type DelegationBacktest = z.infer<typeof backtestResponseSchema>;
 
 /** One closed question, resident by resident, for the city map. */
 export type CityVote = z.infer<typeof cityVoteResponseSchema>;
+
+export type RecommendationsRequest = z.infer<typeof recommendationsRequestSchema>;
+/** The residents whose past votes in a category agree most with the viewer's. */
+export type DelegateRecommendations = z.infer<typeof recommendationsResponseSchema>;
+export type RecordMatch = DelegateRecommendations["matches"][number];
+
+export type ScorecardRequest = z.infer<typeof scorecardRequestSchema>;
+/** The viewer's fidelity and overhead on the closed questions, three ways. */
+export type Scorecard = z.infer<typeof scorecardResponseSchema>;
+export type ScorecardRow = Scorecard["rows"][number];

@@ -6,6 +6,8 @@ import {
   cityVoteResponseSchema,
   categoryJudgmentsResponseSchema,
   profileResponseSchema,
+  recommendationsResponseSchema,
+  scorecardResponseSchema,
   resolveBallotPaperResponseSchema,
   scenarioResponseSchema,
   backtestResponseSchema,
@@ -23,6 +25,11 @@ import type {
   MeasureTrace,
   TraceMeasureRequest,
   PersonProfile,
+  ProfileRequest,
+  RecommendationsRequest,
+  DelegateRecommendations,
+  Scorecard,
+  ScorecardRequest,
   ResolveBallotPaperRequest,
   ResolveBallotPaperResponse,
   ValidateDelegationRequest,
@@ -107,9 +114,10 @@ export const getDelegationScenario = cache((): Promise<DelegationScenario> => {
   return call("/scenario", scenarioResponseSchema);
 });
 
-/** One person's profile, read from the closed ballot papers. */
-export function getPersonProfile(personId: string): Promise<PersonProfile> {
-  return call(`/people/${encodeURIComponent(personId)}`, profileResponseSchema);
+/** One person's profile, read from the closed ballot papers and the history. */
+export function getPersonProfile({ person, preset }: ProfileRequest): Promise<PersonProfile> {
+  const query = preset ? `?preset=${encodeURIComponent(preset)}` : "";
+  return call(`/people/${encodeURIComponent(person)}${query}`, profileResponseSchema);
 }
 
 /** Run the creation checks on one proposed delegation. */
@@ -156,4 +164,16 @@ export function backtestDelegations(request: BacktestRequest): Promise<Delegatio
 /** One closed question, resident by resident: whose ballot counted for whom. */
 export function getCityVote(questionId: string): Promise<CityVote> {
   return call(`/city/votes/${encodeURIComponent(questionId)}`, cityVoteResponseSchema);
+}
+
+/** The residents whose past votes in a category agree most with the viewer's. */
+export function recommendDelegates(
+  request: RecommendationsRequest
+): Promise<DelegateRecommendations> {
+  return call("/recommendations", recommendationsResponseSchema, request);
+}
+
+/** The viewer's fidelity and overhead on the closed questions, three ways. */
+export function getScorecard(request: ScorecardRequest): Promise<Scorecard> {
+  return call("/scorecard", scorecardResponseSchema, request, 30000);
 }

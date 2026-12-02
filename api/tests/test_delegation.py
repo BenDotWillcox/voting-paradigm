@@ -16,8 +16,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.schemas.delegation import KeptLiteral, OutcomeLiteral
+from api.schemas.delegation import KeptLiteral, OutcomeLiteral, PresetLiteral
 from api.services import delegation as service
+from delegation.presets import PRESETS
 from delegation import (
     Category,
     CategoryId,
@@ -39,6 +40,8 @@ PEOPLE_URL = "/api/delegation/people"
 CITY_URL = "/api/delegation/city"
 TRACE_URL = "/api/delegation/trace"
 BACKTEST_URL = "/api/delegation/backtest"
+RECOMMEND_URL = "/api/delegation/recommendations"
+SCORECARD_URL = "/api/delegation/scorecard"
 
 VIEWER = "you"
 # Open ballot papers, and two that have closed
@@ -790,6 +793,7 @@ class TestLiveSwitch:
 def test_schema_literals_match_the_domain() -> None:
     assert set(get_args(OutcomeLiteral)) == {outcome.value for outcome in RouteOutcome}
     assert set(get_args(KeptLiteral)) == {reason.value for reason in KeepReason}
+    assert set(get_args(PresetLiteral)) == set(PRESETS)
 
 
 def test_routes_are_documented() -> None:
@@ -805,6 +809,8 @@ def test_routes_are_documented() -> None:
         TRACE_URL,
         BACKTEST_URL,
         CITY_URL + "/votes/{question_id}",
+        RECOMMEND_URL,
+        SCORECARD_URL,
     }
     for path in paths:
         for operation in schema["paths"][path].values():
@@ -934,10 +940,8 @@ class TestProfile:
         assert any(entry["voted"] for entry in past)
         assert any(not entry["voted"] for entry in past)
 
-    def test_the_viewer_and_outsiders_have_no_past_votes(
-        self, client: TestClient
-    ) -> None:
-        assert self.profile(client, VIEWER)["past"] == []
+    def test_outsiders_have_no_past_votes(self, client: TestClient) -> None:
+        # The viewer's authored record is checked in TestViewerRecord
         assert self.profile(client, "out-16")["past"] == []
 
     def test_profiles_never_change(self, client: TestClient) -> None:
@@ -1729,3 +1733,204 @@ class TestCityMap:
         response = client.get(f"{CITY_URL}/votes/{question_id}")
         assert response.status_code == 422
         assert "closed question" in response.json()["detail"]
+
+
+def post(client: TestClient, url: str, **body: Any) -> dict[str, Any]:
+    response = client.post(url, json=body)
+    assert response.status_code == 200, response.text
+    result: dict[str, Any] = response.json()
+    return result
+
+
+def presets(client: TestClient) -> dict[str, dict[str, Any]]:
+    return {entry["id"]: entry for entry in client.get(SCENARIO_URL).json()["presets"]}
+
+
+class TestPresets:
+    """Starting states that each show one break (delegation/presets.py)."""
+
+    def test_all_three_are_offered(self, client: TestClient) -> None:
+        assert set(presets(client)) == set(PRESETS)
+
+    def test_the_silent_delegate_is_one_of_the_viewers(self, client: TestClient) -> None:
+        scenario = client.get(SCENARIO_URL).json()
+        stops = presets(client)["delegate-stops-voting"]
+        assert stops["delegations"] == scenario["viewer_delegations"]
+        assert stops["silent"] in {d["delegate"] for d in scenario["viewer_delegations"]}
+        assert stops["silent_yours"] > 0 and stops["silent_others"] >= 0
+
+    def test_the_silent_delegate_casts_nothing_on_open_papers(
+        self, client: TestClient
+    ) -> None:
+        stops = presets(client)["delegate-stops-voting"]
+        silent = stops["silent"]
+        held = 0
+        for paper in (GENERAL, ADVISORY):
+            usual = resolve(client, paper, viewer_delegations=stops["delegations"])
+            quiet = resolve(
+                client, paper, viewer_delegations=stops["delegations"], preset=stops["id"]
+            )
+            for before, after in zip(usual["questions"], quiet["questions"], strict=True):
+                assert after["cast_so_far"] <= before["cast_so_far"]
+                receipt = after["receipt"]
+                if receipt and receipt["resolver"] == silent:
+                    held += 1
+                    assert receipt["choice"] is None
+                    assert receipt["resolver_votes_in_days"] is None
+        assert held == stops["silent_yours"]
+
+    def test_a_closed_paper_is_the_same_under_a_preset(self, client: TestClient) -> None:
+        usual = resolve(client, CLOSED_GENERAL)
+        assert resolve(client, CLOSED_GENERAL, preset="delegate-stops-voting") == usual
+
+    def test_never_voted_starts_with_no_delegations(self, client: TestClient) -> None:
+        never = presets(client)["never-voted"]
+        assert never["delegations"] == [] and never["record"] is False
+
+    def test_the_loop_comes_back_to_the_viewer(self, client: TestClient) -> None:
+        loop = presets(client)["loop-back"]
+        found = loop["loop"]
+        assert found["loop"][0] == VIEWER and len(found["loop"]) >= 3
+        assert len(found["categories"]) == len(found["loop"])
+        # Different categories, so the creation check allowed it
+        assert len(set(found["categories"])) == len(found["categories"])
+        result = question(
+            resolve(client, found["ballot_paper"], viewer_delegations=loop["delegations"]),
+            found["question_id"],
+        )
+        receipt = result["receipt"]
+        assert receipt["resolver"] == VIEWER
+        assert receipt["kept_because"] == KeepReason.LOOP.value
+        assert set(receipt["loop"]) == set(found["loop"])
+        # With the usual starting delegations the question leaves the viewer
+        start = client.get(SCENARIO_URL).json()["viewer_delegations"]
+        usual = question(
+            resolve(client, found["ballot_paper"], viewer_delegations=start),
+            found["question_id"],
+        )
+        assert usual["receipt"]["resolver"] != VIEWER
+
+    def test_an_unknown_preset_is_refused(self, client: TestClient) -> None:
+        response = client.post(RESOLVE_URL, json={"ballot_paper": GENERAL, "preset": "x"})
+        assert response.status_code == 422
+
+
+class TestViewerRecord:
+    def test_the_viewer_voted_on_every_past_question_issued(
+        self, client: TestClient
+    ) -> None:
+        past = client.get(f"{PEOPLE_URL}/{VIEWER}").json()["past"]
+        assert past and all(entry["voted"] for entry in past)
+        jurisdictions = {entry["jurisdiction"] for entry in past}
+        assert jurisdictions == {"city", "district-1"}
+
+    def test_never_voted_keeps_the_questions_and_drops_the_votes(
+        self, client: TestClient
+    ) -> None:
+        usual = client.get(f"{PEOPLE_URL}/{VIEWER}").json()["past"]
+        never = client.get(f"{PEOPLE_URL}/{VIEWER}?preset=never-voted").json()["past"]
+        assert [e["question_id"] for e in never] == [e["question_id"] for e in usual]
+        assert not any(entry["voted"] for entry in never)
+
+    def test_a_residents_past_ignores_the_preset(self, client: TestClient) -> None:
+        url = f"{PEOPLE_URL}/{KEEPER}"
+        assert client.get(url).json() == client.get(f"{url}?preset=never-voted").json()
+
+
+class TestRecommendations:
+    def test_best_first_by_lower_bound(self, client: TestClient) -> None:
+        body = post(client, RECOMMEND_URL, category=TRANSPORT, limit=10)
+        record = body["record"]
+        assert record["topic"] == TRANSPORT and record["your_votes"] > 0
+        matches = body["matches"]
+        assert len(matches) == 10
+        assert [m["lower"] for m in matches] == sorted(
+            (m["lower"] for m in matches), reverse=True
+        )
+        for match in matches:
+            assert match["votes"] == record["your_votes"]
+            assert 0 <= match["agreed"] <= match["votes"]
+            assert match["clears"] == (match["lower"] >= body["acceptance"])
+            assert match["person"] != VIEWER and not match["person"].startswith("out-")
+
+    def test_a_short_record_uses_its_broad_category(self, client: TestClient) -> None:
+        record = post(client, RECOMMEND_URL, category=BIKE_LANES)["record"]
+        assert record["topic"] == BIKE_LANES and record["source"] == TRANSPORT
+        assert record["own_questions"] < 10
+
+    def test_the_chosen_person_is_reported_wherever_they_rank(
+        self, client: TestClient
+    ) -> None:
+        full = post(client, RECOMMEND_URL, category=TRANSPORT, limit=20)["matches"]
+        last = full[-1]
+        body = post(client, RECOMMEND_URL, category=TRANSPORT, person=last["person"], limit=3)
+        assert body["chosen"] == last and body["chosen_rank"] == 20
+        outsider = post(client, RECOMMEND_URL, category=TRANSPORT, person="out-01")
+        assert outsider["chosen"] is None and outsider["chosen_rank"] is None
+
+    def test_nobody_without_a_record(self, client: TestClient) -> None:
+        body = post(client, RECOMMEND_URL, category=TRANSPORT, preset="never-voted")
+        assert body["record"]["your_votes"] == 0 and body["matches"] == []
+
+    def test_a_new_wording_has_no_record(self, client: TestClient) -> None:
+        body = post(client, RECOMMEND_URL, category=WRITTEN)
+        assert body["record"] is None and body["matches"] == []
+
+
+class TestScorecard:
+    def card(self, client: TestClient, delegations: list[dict[str, str]], **extra: Any) -> dict[str, Any]:
+        return post(client, SCORECARD_URL, delegations=delegations, **extra)
+
+    def rows(self, body: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        return {row["arrangement"]: row for row in body["rows"]}
+
+    def test_each_row_adds_up(self, client: TestClient) -> None:
+        start = client.get(SCENARIO_URL).json()["viewer_delegations"]
+        body = self.card(client, start)
+        assert body["questions"] == 40
+        for row in body["rows"]:
+            assert row["matched"] + row["contrary"] + row["not_cast"] == body["questions"]
+            assert row["fidelity"] == pytest.approx(row["matched"] / body["questions"], abs=1e-4)
+            assert row["overhead"] == pytest.approx(row["decided"] / body["questions"], abs=1e-4)
+
+    def test_a_representative_decides_everything(self, client: TestClient) -> None:
+        body = self.card(client, [])
+        rep = self.rows(body)["representative"]
+        assert rep["decided"] == 0
+        election = body["election"]
+        assert election["district"] == "district-1"
+        assert election["elected"] in {c["person"] for c in election["candidates"]}
+        assert sum(c["votes"] for c in election["candidates"]) == election["turnout"]
+        assert election["turnout"] <= election["eligible"]
+        assert election["office_rate"] == pytest.approx(0.96)
+
+    def test_keeping_everything_decides_everything(self, client: TestClient) -> None:
+        own = self.rows(self.card(client, []))["own"]
+        assert own["decided"] == 40 and own["contrary"] == 0
+        # The two closed questions the viewer missed
+        assert own["not_cast"] == 2
+
+    def test_the_proxy_agrees_most_across_the_whole_history(
+        self, client: TestClient
+    ) -> None:
+        proxy = self.card(client, [])["proxy"]
+        assert proxy is not None
+        best = post(client, RECOMMEND_URL, category=TRANSPORT, person=proxy["person"])
+        assert best["chosen"] is not None
+        # Across every past question, nobody beats them
+        assert proxy["votes"] > best["record"]["your_votes"]
+
+    def test_without_a_record_there_is_no_proxy(self, client: TestClient) -> None:
+        body = self.card(client, [], preset="never-voted")
+        rows = self.rows(body)
+        assert body["proxy"] is None
+        assert {k: v for k, v in rows["proxy"].items() if k != "arrangement"} == {
+            k: v for k, v in rows["own"].items() if k != "arrangement"
+        }
+
+    def test_only_the_own_row_follows_the_delegations(self, client: TestClient) -> None:
+        start = client.get(SCENARIO_URL).json()["viewer_delegations"]
+        before, after = self.rows(self.card(client, start)), self.rows(self.card(client, []))
+        assert before["own"] != after["own"]
+        assert before["representative"] == after["representative"]
+        assert before["proxy"] == after["proxy"]
