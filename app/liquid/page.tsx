@@ -48,11 +48,21 @@ export const metadata: Metadata = {
 /** The published repository, for the benchmarks and the design doc. */
 const REPOSITORY = "https://github.com/BenDotWillcox/voting-paradigm/tree/main";
 
-/** The story's three parts after the opening, for the row that skips to them. */
-const PARTS = [
-  { id: "breaks", label: "Where the machinery breaks" },
-  { id: "struggles", label: "Where it's still hard" },
-  { id: "build", label: "What we'd build" },
+/**
+ * The questions the video closes on, for the row that skips to their answers. In the order the page
+ * answers them; each names a section and gives no result.
+ */
+const QUESTIONS = [
+  { id: "breaks", question: "What about voter turnout?" },
+  { id: "lost-vote", question: "What happens to my vote if my delegate doesn't vote?" },
+  { id: "loops", question: "What if I delegate an issue to someone who delegates that same issue to me?" },
+  { id: "strict-categories", question: "What are the categories we can delegate on?" },
+  { id: "initial-history", question: "How do we actually delegate?" },
+  {
+    id: "how-much-turnout",
+    question:
+      "Does it actually work? Do we actually see fidelity increase, and how much of an overhead cost are we talking about?",
+  },
 ] as const;
 
 /** A small heading inside a part. */
@@ -186,20 +196,26 @@ export default async function LiquidStoryPage() {
               </p>
               {video ? <ExplainerVideo video={video} /> : null}
               <nav aria-label="Skip ahead" className="mt-8 text-sm text-story-ink-2 [&_a]:underline [&_a]:underline-offset-4">
-                <p>
-                  <span className="font-medium text-story-ink">Already know liquid democracy? Skip to:</span>{" "}
-                  {PARTS.map((part, index) => (
-                    <React.Fragment key={part.id}>
-                      {index > 0 ? <span aria-hidden="true"> · </span> : null}
-                      <a href={`#${part.id}`} className="hover:text-story-ink">
-                        {part.label}
+                <p className="font-medium text-story-ink">Already know liquid democracy? Skip to a question:</p>
+                <ol className="mt-2 space-y-1.5">
+                  {QUESTIONS.map((item) => (
+                    <li key={item.id}>
+                      <a href={`#${item.id}`} className="hover:text-story-ink">
+                        {item.question}
                       </a>
-                    </React.Fragment>
+                    </li>
                   ))}
-                  <span aria-hidden="true"> · </span>
+                </ol>
+                <p className="mt-3">
+                  Or skip to{" "}
+                  <a href="#build" className="hover:text-story-ink">
+                    what we&apos;d build
+                  </a>{" "}
+                  or{" "}
                   <a href="#app" className="hover:text-story-ink">
-                    The app
+                    the app
                   </a>
+                  .
                 </p>
                 <p className="mt-2">
                   <Link href={STUDY_HREF}>Read the full study</Link>
@@ -591,7 +607,7 @@ export default async function LiquidStoryPage() {
                 questions under topics, building the history people choose by, and getting enough people to vote.
                 Each comes with the answer we would build and the bar it must clear.
               </p>
-              <Beat>Strict categories</Beat>
+              <Beat id="strict-categories">Strict categories</Beat>
               <p>
                 Real questions do not arrive tagged, and one question can touch several topics. Filing them is a
                 judgment, and it can go wrong either way: a false delegation sends a vote to someone it was not meant
@@ -614,7 +630,7 @@ export default async function LiquidStoryPage() {
             </LiquidFigure>
 
             <LiquidText>
-              <Beat>The initial history</Beat>
+              <Beat id="initial-history">The initial history</Beat>
               <p>
                 Choosing by record needs a record. The simulated residents line up every other resident&apos;s past
                 votes on a topic against their own and count the agreements. Candidates are ranked by a cautious
@@ -647,7 +663,9 @@ export default async function LiquidStoryPage() {
               </Fix>
             </LiquidText>
             <LiquidText>
-              <Beat className="pt-0">Turnout: how much is enough</Beat>
+              <Beat id="how-much-turnout" className="pt-0">
+                Turnout: how much is enough
+              </Beat>
               <p>
                 This is the question the study was built to answer. Liquid delegation overtakes the district
                 representative near turnout {dec(threshold.crossing, 2)}; the 95% range for where it crosses runs from{" "}

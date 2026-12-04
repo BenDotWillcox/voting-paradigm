@@ -152,9 +152,19 @@ it.
 **The opening.**
 - The title, the question and two sentences, then the video with its
   chapters listed under it.
-- Then one row: "Already know liquid democracy? Skip to: where it breaks ·
-  what's still hard · what we'd build · the app", with the link to the full
-  study. The row names sections and gives no result.
+- Then the skip row: "Already know liquid democracy? Skip to a question:",
+  then the questions Ben's video closes on, each linking to the section that
+  answers it, in the order the page answers them (revised 2026-12-03; it was
+  a row of part names). After them, links to what we'd build, the app and
+  the full study. The questions name sections and give no result.
+  1. "What about voter turnout?" (`#breaks`)
+  2. "What happens to my vote if my delegate doesn't vote?" (`#lost-vote`)
+  3. "What if I delegate an issue to someone who delegates that same issue
+     to me?" (`#loops`)
+  4. "What are the categories we can delegate on?" (`#strict-categories`)
+  5. "How do we actually delegate?" (`#initial-history`)
+  6. "Does it actually work? Do we actually see fidelity increase, and how
+     much of an overhead cost are we talking about?" (`#how-much-turnout`)
 - **"Prefer reading?"** holds parts 1 and 2 as built, with their numbers and
   animations, in a section closed by default. They become the video's
   readable version, so nothing built is lost. This is an exception to "no
