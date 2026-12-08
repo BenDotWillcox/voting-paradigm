@@ -52,7 +52,13 @@ from delegation.model import (
     values,
 )
 from delegation.model.city import City
-from delegation.model.measures import RECORD_BINS, delivered_agreement, record_bin
+from delegation.model.measures import (
+    RECORD_BINS,
+    Spread,
+    delivered_agreement,
+    record_bin,
+    spreads,
+)
 from delegation.model.perfect import attendance
 
 STRUCTURAL = PopulationConfig(
@@ -540,3 +546,26 @@ def test_difference_is_taken_city_by_city() -> None:
     assert d.mean == pytest.approx((0.1 + 0.0 + 0.2) / 3)
     with pytest.raises(ValueError):
         difference([0.1], [0.1, 0.2])
+
+
+def _same(a: Spread, b: Spread) -> bool:
+    """Equal field by field, NaN equal to NaN."""
+    return all(
+        (isinstance(x, float) and math.isnan(x) and isinstance(y, float) and math.isnan(y))
+        or x == y
+        for x, y in zip(dataclasses.astuple(a), dataclasses.astuple(b), strict=True)
+    )
+
+
+@pytest.mark.parametrize("cities", [1, 2, 48, 200])
+def test_spreads_give_exactly_what_spread_gives(cities: int) -> None:
+    rng = np.random.default_rng(cities)
+    data = rng.random((cities, 7))
+    data[:, 1] = math.nan  # not applicable anywhere
+    if cities > 1:
+        data[0, 2] = math.nan  # not applicable in one city
+    data[:, 3] = 0.25  # the same everywhere
+    together = spreads(data)
+    assert len(together) == 7
+    for column, summary in enumerate(together):
+        assert _same(summary, spread(list(data[:, column])))

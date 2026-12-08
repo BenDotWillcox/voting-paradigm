@@ -253,6 +253,26 @@ the card leaves the detail to the build:
     never the 200 primary cities; the sweeps' 48 positions are primary
     cities 1 to 48.
 
+Items 23 and 24 were settled while building slice 4 (2026-12-08), before any
+run:
+
+23. **What the summaries compare.** Every measure of every arrangement at
+    every level: the mean over cities, the uncertainty of that mean, and the
+    middle 95% of cities. Ten differences, city by city, on stand-in
+    fidelity, fidelity, no ballot, against, outcome agreement, overhead and
+    concentration: arrangements 4 and 5 each against 3; 4 against 5; what
+    the fallback contributes (4 against 4's choices with 5's fallback) and
+    how skipped votes count when choosing (those choices against 5); the
+    perfect-information choice against the choice by record, under each
+    fallback; and 3 against 2, 3 against 1, and 4 against 1. Each sweep
+    point against its baseline, city by city at the same positions: every
+    arrangement on those measures plus reach, bundling, lost votes, loops,
+    the low end and the published check, and the change in each of the ten
+    differences.
+24. **The smoke run** runs every point on two development cities (seeds
+    3,000,001 and 3,000,002), full size and at every level, so it checks
+    and times every point.
+
 ## Code layout
 
 - `delegation/model/` (new): `city.py` (the city, the start, interest-driven
@@ -302,6 +322,14 @@ Timing one city suggests each level of the dial takes seconds, not the tens
 of seconds v1 took. With 20 sweep points, the main run should take well
 under an hour and the sweeps a few hours at most on 14 workers. The smoke run
 will measure it. Runs go in the background and resume if interrupted.
+
+Measured by the smoke run (2026-12-08): a city at all eleven levels takes
+about 25 seconds with 14 workers busy (14 alone), 75 seconds at 1,000
+residents, and about 6 minutes when candidates are also judged by their other
+topics. So the main run takes about 6 minutes and the sweeps about 50, run
+one after the other so the sweeps' summaries can read the main run. No
+tracked file is edited while a run is going: the summaries that end a run
+must come from the code it ran.
 
 ## Where Ben's review is needed
 

@@ -437,6 +437,14 @@ questions:
   other topics pulls a pair's agreement over all other topics towards the
   topic's typical agreement, then the topic estimate towards that; a falsely
   kept question gets the representative's ballot under both 4 and 5.
+- **Judging per topic stays, and the essay says what it costs (2026-12-08).**
+  The smoke run, on two development cities, suggested that judging
+  candidates by their other topics too raises stand-in fidelity and gathers
+  each resident's delegations on fewer people. Ben kept the per-topic rule:
+  the principle holds even at some lost fidelity. The judging sweep is
+  therefore one that reaches the essay, which states the design decision, why
+  it was made and what it gives up, with the judging sweep's numbers from the
+  runs (fidelity and bundling).
 
 ## Open decisions
 

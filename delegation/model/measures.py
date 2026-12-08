@@ -51,6 +51,7 @@ from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
+import numpy.typing as npt
 from scipy.stats import t as student_t
 
 from ..comparison.choice import KEEP
@@ -496,6 +497,38 @@ def spread(city_values: Sequence[float]) -> Spread:
         half = math.nan
     low, high = np.percentile(defined, [2.5, 97.5])
     return Spread(n, missing, mean, mean - half, mean + half, float(low), float(high))
+
+
+def spreads(columns: npt.ArrayLike) -> list[Spread]:
+    """
+    `spread` of every column of a [city, measure] array, with exactly the
+    same numbers, for the summaries' speed: columns defined in every city
+    are summarised together, each reduced along its own contiguous row as
+    `spread` reduces it; the rest one by one.
+    """
+    data = np.ascontiguousarray(np.asarray(columns, dtype=np.float64).T)
+    if data.ndim != 2:
+        raise ValueError("a [city, measure] array is needed")
+    measures, n = data.shape
+    out: list[Spread] = []
+    full = np.asarray(~np.isnan(data).any(axis=1))
+    rows = np.ascontiguousarray(data[full])
+    if rows.size:
+        mean = rows.mean(axis=1)
+        if n > 1:
+            half = student_t.ppf(0.975, n - 1) * rows.std(axis=1, ddof=1) / math.sqrt(n)
+        else:
+            half = np.full(rows.shape[0], math.nan)
+        low, high = np.percentile(rows, [2.5, 97.5], axis=1)
+    j = 0
+    for i in range(measures):
+        if not full[i]:
+            out.append(spread(data[i]))
+            continue
+        m, h = float(mean[j]), float(half[j])
+        out.append(Spread(n, 0, m, m - h, m + h, float(low[j]), float(high[j])))
+        j += 1
+    return out
 
 
 def difference(first: Sequence[float], second: Sequence[float]) -> Spread:
