@@ -53,7 +53,7 @@ from .estimates import (
 )
 from .perfect import Agreement, choose_perfectly
 from .resolve import NOBODY, Resolution, resolve
-from .routing import exact_routes
+from .routing import Router, exact_routes
 
 FULL_TURNOUT: Final = "full_turnout"
 DIRECT: Final = "direct"
@@ -162,7 +162,7 @@ def liquid(
     fallback: str,
     *,
     choice: Choice | None = None,
-    routes: IntArray | None = None,
+    router: Router | None = None,
     arrangement: str | None = None,
 ) -> Result:
     """
@@ -175,12 +175,13 @@ def liquid(
         choice: The delegations; by default chosen by record under the same
             fallback. Passing another fallback's choice separates the two
             ways 4 and 5 differ
-        routes: The routing; exact by default
+        router: Router errors, applied to these delegations; exact routing
+            by default
         arrangement: The result's name; the card's name for the fallback by
             default
     """
     choice = choice or choose_by_record(city, fallback)
-    routes = exact_routes(city) if routes is None else routes
+    routes = exact_routes(city) if router is None else router.routes(city, choice.delegate)
     resolution = resolve(city, choice.delegate, routes, fallback)
     if arrangement is None:
         arrangement = (
@@ -189,23 +190,46 @@ def liquid(
     return Result(arrangement, resolution, _winners(city.population, resolution.counted), choice)
 
 
-def run_arrangements(city: City, *, routes: IntArray | None = None) -> Mapping[str, Result]:
+def run_arrangements(
+    city: City,
+    *,
+    router: Router | None = None,
+    choices: Mapping[str, Choice] | None = None,
+) -> Mapping[str, Result]:
     """
     The full-turnout reference and arrangements 1 to 5, in that order.
-    `routes` is the routing of the liquid arrangements; exact by default.
+
+    Args:
+        city: The city
+        router: Router errors for the liquid arrangements; exact routing by
+            default
+        choices: The delegations of arrangements 4 and 5, by fallback; chosen
+            by record on the topic's record alone by default
     """
+    choices = choices or {}
     return {
         FULL_TURNOUT: full_turnout(city),
         DIRECT: direct(city),
         REPRESENTATIVE: representative(city),
         REPRESENTATIVE_WITH_DIRECT: representative_with_direct(city),
-        REPRESENTATIVE_FALLBACK: liquid(city, FALLBACK_REPRESENTATIVE, routes=routes),
-        ABSTENTION_FALLBACK: liquid(city, FALLBACK_ABSTENTION, routes=routes),
+        REPRESENTATIVE_FALLBACK: liquid(
+            city,
+            FALLBACK_REPRESENTATIVE,
+            choice=choices.get(FALLBACK_REPRESENTATIVE),
+            router=router,
+        ),
+        ABSTENTION_FALLBACK: liquid(
+            city, FALLBACK_ABSTENTION, choice=choices.get(FALLBACK_ABSTENTION), router=router
+        ),
     }
 
 
 def run_model(
-    city: City, agreement: Agreement, *, routes: IntArray | None = None
+    city: City,
+    agreement: Agreement,
+    *,
+    router: Router | None = None,
+    choices: Mapping[str, Choice] | None = None,
 ) -> Mapping[str, Result]:
     """
     Everything one level of the dial needs: the full-turnout reference,
@@ -216,14 +240,18 @@ def run_model(
         city: The city at one level of the dial
         agreement: The city's agreement on new questions (`perfect`), the
             same at every level
-        routes: The routing of the liquid arrangements; exact by default
+        router: Router errors for every liquid result; exact routing by
+            default
+        choices: The delegations of arrangements 4 and 5 by fallback, for a
+            sweep that judges candidates another way; by record on the
+            topic's record alone by default
     """
-    results = dict(run_arrangements(city, routes=routes))
+    results = dict(run_arrangements(city, router=router, choices=choices))
     results[SWAPPED_FALLBACK] = liquid(
         city,
         FALLBACK_ABSTENTION,
         choice=results[REPRESENTATIVE_FALLBACK].choice,
-        routes=routes,
+        router=router,
         arrangement=SWAPPED_FALLBACK,
     )
     for fallback, name in (
@@ -234,7 +262,7 @@ def run_model(
             city,
             fallback,
             choice=choose_perfectly(city, agreement, fallback),
-            routes=routes,
+            router=router,
             arrangement=name,
         )
     return results

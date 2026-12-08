@@ -427,7 +427,8 @@ def values(m: ArrangementMeasures) -> dict[str, float]:
             float((distinct * np.arange(distinct.shape[1])[None, :]).sum()), delegators
         )
         with np.errstate(divide="ignore", invalid="ignore"):
-            shares = np.where(held[:, None] > 0, np.arange(top.shape[1])[None, :] / held[:, None], 0)
+            to_top = np.arange(top.shape[1])[None, :] / held[:, None]
+            shares = np.where(held[:, None] > 0, to_top, 0)
         out["bundling_top_share"] = _share(float((top * shares).sum()), delegators)
     if m.versus is not None:
         table = np.asarray(m.versus.table)

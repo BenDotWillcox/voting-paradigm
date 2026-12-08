@@ -225,6 +225,34 @@ card's revisions.
 16. **Trust margin per resident.** Each resident's margin is a seeded draw,
     even between 0 and 10 points, the same at every level of the dial.
 
+Items 17 to 22 were settled while building slices 2 and 3 (2026-12-08), where
+the card leaves the detail to the build:
+
+17. **Everyone voting.** As v1's everyone-votes setting: every resident's
+    turnout rate is exactly 1, so the district election is also held with
+    everyone voting, and representatives attend every question. Nothing else
+    about the city changes.
+18. **The perfect-information choice uses the same rule in full:** the same
+    trust margin as the choice by record, and only willing candidates. A
+    resident with no record of their own on a topic chooses too, since
+    perfect knowledge does not need one.
+19. **A related topic for a misdirected vote** is drawn in proportion to how
+    closely views behind two typical questions of the two topics (each
+    topic's average question in the CES fit) move together: the absolute
+    correlation of their latent utilities at the fit's scale.
+20. **Judging by other topics, in detail.** Level one pulls a pair's
+    agreement over all the other topics together towards the topic's typical
+    agreement (the same typical agreement the main run pulls towards); level
+    two pulls the topic estimate towards that. The rule is otherwise
+    unchanged: a resident still needs a vote of their own on the topic to
+    rank candidates, and the representative is judged the same way.
+21. **A falsely kept question** gets the representative's ballot under both
+    arrangements 4 and 5, like a topic the resident kept. A vote passing
+    through a delegate follows that delegate's routing, errors included.
+22. **Checks before the runs use development cities** (seeds from 3,000,001),
+    never the 200 primary cities; the sweeps' 48 positions are primary
+    cities 1 to 48.
+
 ## Code layout
 
 - `delegation/model/` (new): `city.py` (the city, the start, interest-driven

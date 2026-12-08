@@ -28,7 +28,12 @@ Model card (prompts/demo-5-model.md), "Arrangements":
   - Per topic only, by choice. A candidate is judged on a topic by that
     topic's record alone: judging someone on one topic by their other
     topics rewards general agreement and nudges people towards one
-    all-purpose delegate. A sweep point judges by other topics too.
+    all-purpose delegate. A sweep point judges by other topics too, in two
+    levels (`corrected_two_level`): a pair's agreement on the other topics
+    is pulled towards the topic's typical agreement, and the topic estimate
+    is then pulled towards that. Both strengths maximise the marginal
+    likelihood over every pair, and the representative's estimate gets the
+    same treatment.
   - The rule. A resident delegates a topic to the candidate with the highest
     corrected estimate, if it beats their representative's corrected
     estimate by more than their trust margin (0 in the main run); otherwise
@@ -66,6 +71,12 @@ FALLBACKS: Final = (FALLBACK_REPRESENTATIVE, FALLBACK_ABSTENTION)
 
 # Search range for a prior's strength, in pseudo-questions (as in v1)
 STRENGTH_BOUNDS: Final = (0.1, 10_000.0)
+
+# How candidates are judged: on the topic's record alone (the main run), or
+# also by their record on the other topics (a sweep point)
+JUDGED_BY_TOPIC: Final = "topic"
+JUDGED_BY_ALL_TOPICS: Final = "two_level"
+JUDGING: Final = (JUDGED_BY_TOPIC, JUDGED_BY_ALL_TOPICS)
 
 
 @dataclass(frozen=True, eq=False)
@@ -180,7 +191,14 @@ def fit_prior(matches: np.ndarray, trials: np.ndarray) -> BetaPrior:
 
 @dataclass(frozen=True, eq=False)
 class Corrected:
-    """Corrected estimates for one topic."""
+    """
+    Corrected estimates for one topic. Judged on the topic alone, each prior
+    is the topic's typical agreement and its strength. Judged in two levels,
+    the `*_other` priors pull a pair's agreement on the other topics towards
+    the topic's typical agreement, and the main priors' strengths pull the
+    topic estimate towards that (their means are the topic's typical
+    agreement, for reference).
+    """
 
     # [resident, candidate]; -inf where the candidate cannot be chosen
     candidates: FloatArray
@@ -188,6 +206,8 @@ class Corrected:
     representative: FloatArray
     candidate_prior: BetaPrior
     representative_prior: BetaPrior
+    candidate_other: BetaPrior | None = None
+    representative_other: BetaPrior | None = None
 
 
 def candidate_mask(city: City) -> BoolArray:
@@ -225,6 +245,111 @@ def corrected(counts: DeliveredCounts, city: City) -> tuple[Corrected, ...]:
                 representative=representative_prior.posterior_mean(counts.representative[:, k], n),
                 candidate_prior=candidate_prior,
                 representative_prior=representative_prior,
+            )
+        )
+    return tuple(result)
+
+
+def fit_strength(matches: np.ndarray, trials: np.ndarray, means: np.ndarray | float) -> float:
+    """
+    The strength of a beta prior with the given mean for each pair (one
+    mean for every pair, or one each), maximising the beta-binomial marginal
+    likelihood of every pair's counts, treated as independent (a composite
+    likelihood, as in `fit_prior`). Pairs with no trials are left out; with
+    none left, the strength is the top of the search range.
+    """
+    m = np.asarray(matches, dtype=np.float64).ravel()
+    n = np.asarray(trials, dtype=np.float64).ravel()
+    mu = np.broadcast_to(np.asarray(means, dtype=np.float64), np.shape(matches)).ravel()
+    if not (m.shape == n.shape == mu.shape):
+        raise ValueError("matches, trials and means must have the same shape")
+    if ((mu <= 0.0) | (mu >= 1.0)).any():
+        raise ValueError("means must be strictly between 0 and 1")
+    informative = n > 0
+    m, n, mu = m[informative], n[informative], mu[informative]
+    if n.size == 0:
+        return STRENGTH_BOUNDS[1]
+
+    def negative_log_marginal(log_strength: float) -> float:
+        strength = float(np.exp(log_strength))
+        a, b = strength * mu, strength * (1.0 - mu)
+        return -float((betaln(m + a, n - m + b) - betaln(a, b)).sum())
+
+    low, high = np.log(STRENGTH_BOUNDS[0]), np.log(STRENGTH_BOUNDS[1])
+    fit = minimize_scalar(negative_log_marginal, bounds=(low, high), method="bounded")
+    return float(np.exp(fit.x))
+
+
+def _two_level(
+    matches: np.ndarray,
+    trials: np.ndarray,
+    other_matches: np.ndarray,
+    other_trials: np.ndarray,
+    rank: BoolArray,
+    typical: float,
+) -> tuple[FloatArray, BetaPrior, BetaPrior]:
+    """
+    One kind of pair on one topic: the other-topic agreement pulled towards
+    the topic's typical agreement, then the topic estimate pulled towards
+    that. `rank` marks the pairs the strengths are fitted on (pairs open to
+    choice, with the chooser's own votes on the topic, for the second level;
+    with any votes on the other topics, for the first).
+    """
+    if not 0.0 < typical < 1.0:
+        # Everyone agrees, or nobody does: every estimate is the typical one
+        flat = np.full(np.shape(matches), typical, dtype=np.float64)
+        fixed = BetaPrior(typical, STRENGTH_BOUNDS[1], 0)
+        return flat, fixed, fixed
+    open_to_choice = np.asarray(rank, dtype=np.bool_)
+    rank_other = open_to_choice & (other_trials > 0)
+    first = fit_strength(other_matches[rank_other], other_trials[rank_other], typical)
+    other = (other_matches + first * typical) / (other_trials + first)
+    rank_topic = open_to_choice & (trials > 0)
+    second = fit_strength(matches[rank_topic], trials[rank_topic], other[rank_topic])
+    estimate = (matches + second * other) / (trials + second)
+    return (
+        np.asarray(estimate, dtype=np.float64),
+        BetaPrior(typical, second, int(rank_topic.sum())),
+        BetaPrior(typical, first, int(rank_other.sum())),
+    )
+
+
+def corrected_two_level(counts: DeliveredCounts, city: City) -> tuple[Corrected, ...]:
+    """
+    Per-topic estimates judged by every topic (the sweep point): in two
+    levels, as the module docstring says. The topic's typical agreement is
+    the one-level prior's mean, fitted on the same pairs.
+    """
+    allowed = candidate_mask(city)
+    choosers = ~city.serves
+    all_matches = np.sum(np.stack(counts.matches), axis=0)
+    all_trials = counts.trials.sum(axis=1)
+    all_represented = counts.representative.sum(axis=1)
+    result: list[Corrected] = []
+    for k in range(city.topics):
+        n = counts.trials[:, k]
+        m = counts.matches[k]
+        pairs = allowed & (n > 0)[:, None]
+        trials = np.broadcast_to(n[:, None], m.shape)
+        typical = fit_prior(m[pairs], trials[pairs]).mean
+        other_trials = np.broadcast_to((all_trials - n)[:, None], m.shape)
+        estimate, candidate_prior, candidate_other = _two_level(
+            m, trials, all_matches - m, other_trials, allowed, typical
+        )
+        own = choosers & (n > 0)
+        r = counts.representative[:, k]
+        rep_typical = fit_prior(r[own], n[own]).mean
+        rep_estimate, representative_prior, representative_other = _two_level(
+            r, n, all_represented - r, all_trials - n, choosers, rep_typical
+        )
+        result.append(
+            Corrected(
+                candidates=np.where(allowed, estimate, -np.inf),
+                representative=rep_estimate,
+                candidate_prior=candidate_prior,
+                representative_prior=representative_prior,
+                candidate_other=candidate_other,
+                representative_other=representative_other,
             )
         )
     return tuple(result)
@@ -293,7 +418,14 @@ def choose(city: City, counts: DeliveredCounts, estimates: tuple[Corrected, ...]
     )
 
 
-def choose_by_record(city: City, fallback: str) -> Choice:
-    """The main run's choice under one fallback: count, correct, choose."""
+def choose_by_record(city: City, fallback: str, judging: str = JUDGED_BY_TOPIC) -> Choice:
+    """
+    The choice under one fallback: count, correct, choose. Candidates are
+    judged on the topic's record alone (the main run) or in two levels.
+    """
+    if judging not in JUDGING:
+        raise ValueError(f"judging must be one of {JUDGING}")
     counts = delivered_counts(city, fallback)
+    if judging == JUDGED_BY_ALL_TOPICS:
+        return choose(city, counts, corrected_two_level(counts, city))
     return choose(city, counts, corrected(counts, city))

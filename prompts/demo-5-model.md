@@ -428,6 +428,15 @@ questions:
 - **Adversarial router test (2026-12-08).** Planned after the model runs, as
   its own small router test; described under follow-up questions. Like every
   paid run, it needs Ben's approval.
+- **Details settled while building (2026-12-08).** Recorded in full in the
+  build plan, items 17 to 22: everyone voting is v1's everyone-votes setting;
+  the perfect-information choice applies the same trust margin, chooses among
+  willing candidates only, and lets residents with no record choose; a
+  related topic for a misdirected vote is weighted by how closely views on
+  the two topics' typical questions move together in the CES fit; judging by
+  other topics pulls a pair's agreement over all other topics towards the
+  topic's typical agreement, then the topic estimate towards that; a falsely
+  kept question gets the representative's ballot under both 4 and 5.
 
 ## Open decisions
 
