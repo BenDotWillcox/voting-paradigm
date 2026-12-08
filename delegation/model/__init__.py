@@ -13,10 +13,14 @@ seeds. What is new here:
   estimates     what a candidate and a representative would have delivered,
                 corrected for luck, and the rule of beating your
                 representative
+  perfect       the perfect-information choice, a benchmark for choosing by
+                record
   routing       which topic a question is routed under for each person
   resolve       chains in which whoever votes keeps the decision, loops, and
                 the two fallbacks
-  arrangements  the five arrangements of the card
+  arrangements  the five arrangements of the card, the benchmark, and
+                arrangement 4's delegations with 5's fallback
+  measures      the card's measures, and their summaries across cities
 """
 
 from __future__ import annotations
@@ -26,9 +30,12 @@ from .arrangements import (
     ARRANGEMENTS,
     DIRECT,
     FULL_TURNOUT,
+    PERFECT_ABSTENTION_FALLBACK,
+    PERFECT_REPRESENTATIVE_FALLBACK,
     REPRESENTATIVE,
     REPRESENTATIVE_FALLBACK,
     REPRESENTATIVE_WITH_DIRECT,
+    SWAPPED_FALLBACK,
     Result,
     direct,
     full_turnout,
@@ -36,6 +43,7 @@ from .arrangements import (
     representative,
     representative_with_direct,
     run_arrangements,
+    run_model,
 )
 from .city import OFFICE_RATE, City, build_city, topic_rates
 from .estimates import (
@@ -46,6 +54,7 @@ from .estimates import (
     Choice,
     Corrected,
     DeliveredCounts,
+    best_candidates,
     candidate_mask,
     choose,
     choose_by_record,
@@ -53,13 +62,42 @@ from .estimates import (
     delivered_counts,
     fit_prior,
 )
+from .measures import (
+    BIN_LABELS,
+    RECORD_BINS,
+    ArrangementMeasures,
+    Bundling,
+    Calibration,
+    Spread,
+    Tally,
+    Versus,
+    difference,
+    measure,
+    measure_all,
+    record_lengths,
+    spread,
+    values,
+)
+from .perfect import (
+    PERFECT_QUESTIONS_PER_TOPIC,
+    Agreement,
+    choose_perfectly,
+    expected_delivery,
+    perfect_agreement,
+    perfect_questions,
+)
 from .resolve import NOBODY, Resolution, next_hops, resolve
 from .routing import KEEP_ROUTE, exact_routes
 
 __all__ = [
     "ABSTENTION_FALLBACK",
     "ARRANGEMENTS",
+    "Agreement",
+    "ArrangementMeasures",
+    "BIN_LABELS",
     "BetaPrior",
+    "Bundling",
+    "Calibration",
     "Choice",
     "City",
     "Corrected",
@@ -72,26 +110,46 @@ __all__ = [
     "KEEP_ROUTE",
     "NOBODY",
     "OFFICE_RATE",
+    "PERFECT_ABSTENTION_FALLBACK",
+    "PERFECT_QUESTIONS_PER_TOPIC",
+    "PERFECT_REPRESENTATIVE_FALLBACK",
+    "RECORD_BINS",
     "REPRESENTATIVE",
     "REPRESENTATIVE_FALLBACK",
     "REPRESENTATIVE_WITH_DIRECT",
     "Resolution",
     "Result",
+    "SWAPPED_FALLBACK",
+    "Spread",
+    "Tally",
+    "Versus",
+    "best_candidates",
     "build_city",
     "candidate_mask",
     "choose",
     "choose_by_record",
+    "choose_perfectly",
     "corrected",
     "delivered_counts",
+    "difference",
     "direct",
     "exact_routes",
+    "expected_delivery",
     "fit_prior",
     "full_turnout",
     "liquid",
+    "measure",
+    "measure_all",
     "next_hops",
+    "perfect_agreement",
+    "perfect_questions",
+    "record_lengths",
     "representative",
     "representative_with_direct",
     "resolve",
     "run_arrangements",
+    "run_model",
+    "spread",
     "topic_rates",
+    "values",
 ]

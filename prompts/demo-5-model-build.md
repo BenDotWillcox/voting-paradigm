@@ -248,10 +248,16 @@ card's revisions.
 - With nobody delegating, 3, 4 and 5 are identical; arrangement 4's
   delegations with 5's fallback differ from 4 only on votes whose chain found
   nobody who voted.
-- The correction recovers a known pull on simulated counts, and on simulated
-  cities the corrected estimate of chosen delegates matches what they deliver
-  on average; the two-level form reduces to the one-level form when the
-  other-topic strength is zero.
+- The correction recovers a known pull on simulated counts, and on a
+  development city it removes most of the chosen delegates' head start (how
+  far their raw record exceeds what they deliver). It does not remove all of
+  it: chosen delegates still look a few points better than they deliver, more
+  under arrangement 5 than under 4. That remainder is the card's published
+  check, so it is reported, not tested away (found in the slice 1 and 2
+  checks, 2026-12-08). The two-level form reduces to the one-level form
+  when the other-topic strength is zero.
+- The perfect-information choice delivers what it expects to within a few
+  points on a development city.
 - Interest-driven turnout keeps every resident's overall rate; at strength 0
   it gives v1's ballots exactly.
 - Router error at zero rates is exact routing; over many draws the error

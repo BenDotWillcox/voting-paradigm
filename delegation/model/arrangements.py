@@ -16,6 +16,15 @@ The five arrangements of the model card, and the full-turnout reference.
   5  Liquid democracy, abstention fallback: skipped past questions count as
      misses; a delegated vote nobody casts gets no ballot.
 
+Three more results split what 4 and 5 show (model card, "Measures"):
+
+  - The perfect-information choice under each fallback: the same rules,
+    with delegates chosen from perfect knowledge of views and voting rates
+    (`perfect`).
+  - What the fallback contributes: arrangement 4's delegations counted with
+    arrangement 5's fallback. Against 4 it isolates the fallback; against 5,
+    how a candidate's skipped votes count when choosing.
+
 Arrangements 2 to 5 share the same casting: residents at their own rate,
 representatives at the office-holder rate. Winners are counted as v1 counted
 them, by plurality through `voting/` with one seeded tie-break per question,
@@ -42,6 +51,7 @@ from .estimates import (
     Choice,
     choose_by_record,
 )
+from .perfect import Agreement, choose_perfectly
 from .resolve import NOBODY, Resolution, resolve
 from .routing import exact_routes
 
@@ -51,6 +61,10 @@ REPRESENTATIVE: Final = "representative"
 REPRESENTATIVE_WITH_DIRECT: Final = "representative_with_direct"
 REPRESENTATIVE_FALLBACK: Final = "liquid_representative_fallback"
 ABSTENTION_FALLBACK: Final = "liquid_abstention_fallback"
+# The benchmark and the split (model card, "Measures")
+PERFECT_REPRESENTATIVE_FALLBACK: Final = "perfect_representative_fallback"
+PERFECT_ABSTENTION_FALLBACK: Final = "perfect_abstention_fallback"
+SWAPPED_FALLBACK: Final = "representative_choices_abstention_fallback"
 # The card's numbering
 ARRANGEMENTS: Final = {
     1: DIRECT,
@@ -94,6 +108,7 @@ def _plain(
         with_representative=np.asarray(others, dtype=np.bool_),
         looped=none,
         reached=reached,
+        on_loop=none,
         loops=np.zeros(count, dtype=np.int64),
     )
     return Result(arrangement, resolution, _winners(city.population, resolution.counted))
@@ -174,13 +189,52 @@ def liquid(
     return Result(arrangement, resolution, _winners(city.population, resolution.counted), choice)
 
 
-def run_arrangements(city: City) -> Mapping[str, Result]:
-    """The full-turnout reference and arrangements 1 to 5, in that order."""
+def run_arrangements(city: City, *, routes: IntArray | None = None) -> Mapping[str, Result]:
+    """
+    The full-turnout reference and arrangements 1 to 5, in that order.
+    `routes` is the routing of the liquid arrangements; exact by default.
+    """
     return {
         FULL_TURNOUT: full_turnout(city),
         DIRECT: direct(city),
         REPRESENTATIVE: representative(city),
         REPRESENTATIVE_WITH_DIRECT: representative_with_direct(city),
-        REPRESENTATIVE_FALLBACK: liquid(city, FALLBACK_REPRESENTATIVE),
-        ABSTENTION_FALLBACK: liquid(city, FALLBACK_ABSTENTION),
+        REPRESENTATIVE_FALLBACK: liquid(city, FALLBACK_REPRESENTATIVE, routes=routes),
+        ABSTENTION_FALLBACK: liquid(city, FALLBACK_ABSTENTION, routes=routes),
     }
+
+
+def run_model(
+    city: City, agreement: Agreement, *, routes: IntArray | None = None
+) -> Mapping[str, Result]:
+    """
+    Everything one level of the dial needs: the full-turnout reference,
+    arrangements 1 to 5, arrangement 4's delegations with 5's fallback, and
+    the perfect-information choice under each fallback.
+
+    Args:
+        city: The city at one level of the dial
+        agreement: The city's agreement on new questions (`perfect`), the
+            same at every level
+        routes: The routing of the liquid arrangements; exact by default
+    """
+    results = dict(run_arrangements(city, routes=routes))
+    results[SWAPPED_FALLBACK] = liquid(
+        city,
+        FALLBACK_ABSTENTION,
+        choice=results[REPRESENTATIVE_FALLBACK].choice,
+        routes=routes,
+        arrangement=SWAPPED_FALLBACK,
+    )
+    for fallback, name in (
+        (FALLBACK_REPRESENTATIVE, PERFECT_REPRESENTATIVE_FALLBACK),
+        (FALLBACK_ABSTENTION, PERFECT_ABSTENTION_FALLBACK),
+    ):
+        results[name] = liquid(
+            city,
+            fallback,
+            choice=choose_perfectly(city, agreement, fallback),
+            routes=routes,
+            arrangement=name,
+        )
+    return results

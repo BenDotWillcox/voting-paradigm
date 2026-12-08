@@ -74,6 +74,8 @@ class Resolution:
     # Overhead: someone else's vote reached the resident, along a chain or
     # by the representative fallback
     reached: BoolArray
+    # The resident is on a loop of people who did not vote
+    on_loop: BoolArray
     # Loops among people who did not vote, per question
     loops: IntArray
 
@@ -168,5 +170,6 @@ def resolve(
         with_representative=np.asarray(with_representative, dtype=np.bool_),
         looped=np.asarray(looped, dtype=np.bool_),
         reached=reached,
+        on_loop=on_loop,
         loops=loops,
     )

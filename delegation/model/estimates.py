@@ -251,6 +251,18 @@ class Choice:
         return np.asarray(self.delegate != KEEP, dtype=np.bool_)
 
 
+def best_candidates(scores: FloatArray, ties: FloatArray) -> tuple[FloatArray, IntArray]:
+    """
+    Each row's highest score and the candidate holding it. Equal scores tie
+    exactly; v1's seeded tie key (`ties`, [resident, candidate]), then the
+    index, settles them.
+    """
+    top = scores.max(axis=1)
+    tied = scores == top[:, None]
+    key = np.where(tied, ties, np.inf)
+    return np.asarray(top, dtype=np.float64), np.asarray(np.argmin(key, axis=1), dtype=np.int64)
+
+
 def choose(city: City, counts: DeliveredCounts, estimates: tuple[Corrected, ...]) -> Choice:
     """
     Apply the rule of beating your representative to corrected estimates
@@ -265,13 +277,8 @@ def choose(city: City, counts: DeliveredCounts, estimates: tuple[Corrected, ...]
     representative_estimate = np.empty((people, city.topics), dtype=np.float64)
     choosers = ~city.serves
     for k, estimate in enumerate(estimates):
-        scores = estimate.candidates
-        top = scores.max(axis=1)
+        top, best = best_candidates(estimate.candidates, ties)
         ranked = choosers & (counts.trials[:, k] > 0) & np.isfinite(top)
-        # Equal estimates tie exactly; the tie key, then the index, settles them
-        tied = scores == top[:, None]
-        key = np.where(tied, ties, np.inf)
-        best = np.argmin(key, axis=1)
         best_estimate[ranked, k] = top[ranked]
         representative_estimate[:, k] = estimate.representative
         beats = ranked & (top > estimate.representative + city.margin)
