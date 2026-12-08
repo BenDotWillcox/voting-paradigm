@@ -1,0 +1,277 @@
+# Demo 5 model: build plan
+
+**Status:** approved by Ben, 2026-12-08, with changes: the five readings
+below were approved, and Ben's further decisions and an outside review he
+accepted were added to the model card (`prompts/demo-5-model.md`, Revisions
+1-10). Nothing is built or run.
+
+This plan builds exactly what the model card describes. Where the card leaves
+a detail to the build, the detail is settled below and recorded in the card,
+dated. If any item below reads as a change to the card, it goes to the card's
+Revisions section first, with Ben's agreement.
+
+## What can be reused from v1
+
+v1's comparison code (`delegation/comparison/`) stays exactly as it ran. The
+new code imports these parts of it without changing them:
+
+- **The city.** `beliefs.simulate_belief_city` and the CES fit, and the
+  structural one-factor population (`population.simulate_population`) for the
+  belief-structure sweep. Run on v1's 200 primary seeds, the cities come out
+  byte for byte as v1's: the same residents, views, past questions, scored
+  questions and turnout draws. A test checks this.
+- **The election.** `arrangements.elect_representatives`, so each district
+  elects the same representative as in v1.
+- **The tie key.** The seeded order v1 uses to break ties between equally
+  ranked candidates.
+- **Counting the winner.** The same plurality count through `voting/`, with
+  the same tie-break seed per question, so outcome agreement is comparable
+  with v1.
+- **Loops.** The resolution rule of the account app (`graph.resolve_question`)
+  is the reference the new resolution is tested against.
+
+What is new: the start (representatives' records), the choice rule (beat
+your representative, corrected for luck), your own vote counting first, the
+two fallbacks, the perfect-information choice, the new measures and the five
+new sweep families.
+
+## Build slices
+
+Ben reviews text, not numbers. Each slice's code is shown to him before it is
+committed; the numbers are checked here and reported to him in plain words.
+
+1. **The model's arrangements.** The start, the choice rule with the
+   correction for luck, chains and fallbacks, and the five arrangements. Done
+   when the tests below pass, `mypy --strict` is clean, and one development
+   city behaves as the card says (checked here, reported in plain words).
+2. **The measures.** Every measure in the card: stand-in fidelity and the
+   rest, the perfect-information choice, what the fallback contributes,
+   bundling, the measures against arrangement 3, and per-city differences.
+   Checked on development cities only (never the 200 cities, so nothing is
+   seen early).
+3. **The sweeps.** Twenty sweep points in nine families: the four carried
+   over from v1 (record length, how unevenly people vote, belief structure,
+   city size) and five new ones (interest-driven turnout, router error,
+   trust margin, how candidates are judged, who is willing to serve). All
+   twenty are declared in code before any run.
+4. **The runner and the runs.** Resumable, one file per city, bound to one
+   commit, as v1's was. A smoke run on development seeds first, checked here
+   and summarised for Ben in plain words. Ben gives the go-ahead to start the
+   main run (200 cities) and the sweeps (48 cities each), which then run in
+   the background from committed code.
+5. **Publishing.** `eval/benchmarks/delegation_model_v1/`: summaries, CSVs,
+   a README and a hash manifest committed; city records Git-ignored and kept
+   local, with their hashes in the manifest. A `verify` command rebuilds the
+   summaries from the city records where they are present.
+6. **Story data.** `scripts/build_liquid_story.py` writes a new
+   `public/data/liquid-story/model.json` from the published summaries. The
+   existing story files stay byte for byte the same (only the story's hash
+   manifest gains the new entry), and no page reads the new file yet: the
+   essay session decides what the page shows.
+
+## Settled details
+
+Items 1 to 5 were the plan's "needs your yes" points; Ben approved all five
+on 2026-12-08. Items 6 onwards were in the plan he approved or come from the
+card's revisions.
+
+1. **Correcting for luck (approved; card, Arrangements).** For each resident
+   and topic, each estimate starts as a share: of the past questions on that
+   topic you voted on, how many the person's ballot matched yours. Under
+   arrangement 4 a question the candidate skipped counts as your
+   representative's ballot; under 5 it counts as a miss. The share is pulled
+   towards what is typical: a candidate's towards how often two residents
+   agree on that topic, your representative's towards how often residents
+   agree with their own representative on that topic. How far it pulls is
+   estimated from the whole city's records: with 40 of your votes on a topic
+   it pulls a little, with 3 a lot. A candidate who matched you on 3 of 3
+   looks perfect, but after the pull is worth little more than a typical
+   resident. You delegate to the candidate with the highest corrected
+   estimate if it beats your representative's corrected estimate.
+   - *Technically:* a beta-binomial model per topic, one for candidate pairs
+     and one for resident-representative pairs, fitted separately for
+     arrangements 4 and 5; mean the pooled match share, strength by maximum
+     marginal (composite) likelihood; posterior means compared.
+   - *Per topic only, by choice.* Judging someone on one topic by their other
+     topics rewards general agreement and nudges people towards one
+     all-purpose delegate, re-bundling issues the way party sorting does.
+     Item 12 adds the comparison point.
+   - *Published check:* for the delegates chosen, the corrected estimate
+     beside the agreement they deliver on the scored questions.
+
+2. **Interest-driven turnout: two strengths (approved; card, Sweeps).** No
+   usable source was found. Swiss registers record whether a citizen voted
+   on a ballot day, which carries several measures on different topics
+   (Sciarini and colleagues 2016; Dermont 2016); surveys ask how important a
+   proposal was, one ballot day at a time (Goldberg and Sciarini 2021;
+   Foellmi, Heim and Schmid 2025). So two strengths are swept. Someone who
+   votes on half of all questions casts about 37% (moderate) or 44% (strong)
+   of their votes on their two favourite topics of eight, against 25% with no
+   interest; for someone who votes on a fifth, about 48% or 64%. Each
+   resident's interest in each topic is a seeded draw, independent of their
+   views; their rate on a topic rises with it on the logit scale (spread 1.0
+   or 2.0), their overall rate held exactly. The same turnout draws are
+   reused, so only which questions a resident votes on moves.
+
+3. **Where a delegated vote goes (approved; card, Arrangements).** Whoever
+   votes keeps the decision, as in the account app. Your vote passes from
+   your delegate to their delegate and stops at the first person who votes.
+   It fails if it reaches someone who kept the topic and did not vote, or
+   goes round a loop of people none of whom voted. Then arrangement 4 counts
+   your own representative's ballot (none if they are absent too), and 5
+   counts nothing. Example: you delegate housing to Ana, who delegated it to
+   Ben; on a housing question you skip, Ana's ballot counts if she votes,
+   Ben's if she skips and he votes, and if both skip your representative's
+   ballot counts under 4 and none under 5. Tested against the app's own
+   `graph.resolve_question`.
+
+4. **The dial (approved; card, Scenarios).** v1's ten levels (10% to 90%,
+   with 45% kept so comparisons with v1 there stay paired), plus everyone
+   voting, where representatives also vote on every question and stand-in
+   fidelity is not applicable.
+
+5. **The 95% intervals (approved; card, Scenarios).** The middle 95% of city
+   values, from the 2.5th to the 97.5th percentile, with the uncertainty of
+   each average reported beside it, labelled as such. Differences between
+   arrangements are also reported city by city: the middle 95% of the
+   per-city differences.
+
+6. **Who can be a delegate.** Anyone willing to serve (everyone in the main
+   run) except you and your own representative; delegating to your
+   representative is the same as keeping the topic with them. A
+   representative never delegates: their bar is themself. A resident with no
+   vote of their own on a topic keeps it with their representative, because
+   they have nothing to rank candidates by.
+
+7. **Representatives' past votes (card, The start and Decided).**
+   Representatives take part in past questions at the office-holder rate
+   (0.96). Whether a representative attended a past question is read from
+   that question's existing seeded draw, as v1 read representatives'
+   attendance on scored questions. A representative's record as a possible
+   delegate is that office record.
+
+8. **Router error: what the measured rates apply to (card, Sweeps).** All 21
+   of the router test's false keeps happened when the voter held a category
+   the question belonged to (21 of 309 such cases), and all 4 false
+   delegations when they held none (4 of 235). So a false keep is drawn only
+   on a topic you delegated (the vote stays with your representative), and a
+   false delegation only on a topic you kept while delegating some other
+   topic (the vote goes to that topic's delegate). 15 of the test's 68
+   questions had a misjudged question-category pair, and 12 of them caused
+   errors among its sample voters; so each scored question is confusing with
+   probability 15/68, and on confusing questions the rates are divided by
+   15/68, which keeps the measured averages (31% false keeps and 8% false
+   delegations on a confusing question; at three times the averages, 92% and
+   23%). Each person's routing applies to every vote passing through them. A
+   misdirected vote goes to one of your other delegated topics, in proportion
+   to how closely views on the two topics move together in the CES fit (the
+   related point) or with equal chance (the random point). Which questions
+   are confusing, and every error draw, are seeded per city and the same
+   across the dial and the arrangements.
+
+9. **The perfect-information choice (card, Measures; Revision 1).** Everyone,
+   delegates further along a chain included, chooses with perfect knowledge
+   of views and voting rates: on 1,000 new questions per topic drawn from the
+   same model (never the scored ones), the chance that a candidate's ballot
+   matches yours, times how often they vote, plus, under arrangement 4, your
+   representative's contribution when they skip. Delegate only if that beats
+   what your representative delivers. Computed for arrangements 4 and 5,
+   under every sweep's conditions, and scored on the same questions with the
+   same chains and fallbacks. It is a benchmark, not a ceiling.
+
+10. **What the fallback contributes (card, Measures; Revision 2).**
+    Arrangement 4's delegations counted with arrangement 5's fallback: the
+    same people chosen, but a vote whose chain finds nobody who voted counts
+    for nothing. Against 4 it isolates the fallback; against 5, how skipped
+    votes count when choosing.
+
+11. **Measures against arrangement 3 (card, Measures; Revision 5).** On the
+    questions a resident does not vote on and whose topic they delegated:
+    the full table of what arrangement 3 counted for them (a matching ballot,
+    a ballot against them, or none) against what the liquid arrangement
+    counts, from which "against turned into matching" and the reverse are
+    read; and, per resident and delegated topic, whether stand-in fidelity
+    falls. Both are broken down by the resident's own past votes on that
+    topic: 1 to 4, 5 to 9, 10 to 24, and 25 or more. The share of residents
+    whose stand-in fidelity falls over all their questions is reported too.
+    Computed for arrangements 4 and 5 and the perfect-information choice.
+
+12. **How candidates are judged: the comparison point (card, Sweeps;
+    Revision 8).** Two levels: a pair's agreement on the other topics is
+    pulled towards the topic's typical agreement, and the topic estimate is
+    then pulled towards that. Both strengths are estimated from the city's
+    records (each by maximum marginal likelihood over every pair, as in item
+    1), and the representative's estimate gets the same treatment.
+
+13. **Bundling (card, Measures; Revision 8).** Per resident who delegates:
+    how many different people their delegated topics go to, and the share of
+    their delegated topics going to their most-used delegate.
+
+14. **Who is willing to serve: the sweep point (card, Sweeps; Revision 4).**
+    A fifth of residents, a seeded draw that is the same at every level of
+    the dial, publish their records and can be chosen. The draw covers
+    representatives too: a representative outside it still serves as
+    representative but cannot be chosen as anyone's delegate. Typical
+    agreement for the correction is estimated over the willing candidates
+    only, and the perfect-information choice also chooses among them.
+
+15. **Overhead (card, Measures; Revision 3).** Two parts per resident and
+    question, reported apart and together: your vote, passed on through
+    people who did not vote, comes back to you (a loop); and someone else's
+    vote reaches you before anyone on its chain has voted, so you could
+    decide it. The card now says only that the fallback spares you acting on
+    a given question.
+
+16. **Trust margin per resident.** Each resident's margin is a seeded draw,
+    even between 0 and 10 points, the same at every level of the dial.
+
+## Code layout
+
+- `delegation/model/` (new): `city.py` (the city, the start, interest-driven
+  turnout, who is willing to serve), `estimates.py` (delivered agreement, the
+  correction in both forms, the choice rule), `perfect.py` (the
+  perfect-information choice), `routing.py` (exact routing and router
+  errors), `resolve.py` (chains, loops, fallbacks), `arrangements.py`,
+  `measures.py`, `scenarios.py` (the dial and the 20 declared sweep points),
+  `runner.py`.
+- `scripts/run_liquid_model.py`: `smoke`, `main`, `sweeps`, `analyse`.
+- `eval/delegation_model.py`: `publish` and `verify`.
+- Tests in `delegation/tests/test_model_*.py` and
+  `eval/tests/test_delegation_model.py`.
+
+## Tests
+
+- The 200 cities are byte for byte v1's.
+- Resolution agrees with `graph.resolve_question` on random networks and
+  turnout.
+- Your own ballot counts whenever you vote, in arrangements 1, 3, 4 and 5.
+- With nobody delegating, 3, 4 and 5 are identical; arrangement 4's
+  delegations with 5's fallback differ from 4 only on votes whose chain found
+  nobody who voted.
+- The correction recovers a known pull on simulated counts, and on simulated
+  cities the corrected estimate of chosen delegates matches what they deliver
+  on average; the two-level form reduces to the one-level form when the
+  other-topic strength is zero.
+- Interest-driven turnout keeps every resident's overall rate; at strength 0
+  it gives v1's ballots exactly.
+- Router error at zero rates is exact routing; over many draws the error
+  rates match the targets, and errors fall only on confusing questions.
+- With everyone willing to serve, the willing point's code gives the main
+  run's choices exactly; with a fifth, nobody outside it is ever chosen.
+- The perfect-information choice never uses a scored question.
+- The runner resumes, refuses a dirty checkout for main and sweep runs, and
+  rebuilds its summaries byte for byte.
+
+## Compute
+
+Timing one city suggests each level of the dial takes seconds, not the tens
+of seconds v1 took. With 20 sweep points, the main run should take well
+under an hour and the sweeps a few hours at most on 14 workers. The smoke run
+will measure it. Runs go in the background and resume if interrupted.
+
+## Where Ben's review is needed
+
+1. The code of each slice, before it is committed.
+2. The go-ahead to start the main and sweep runs, after a plain-words summary
+   of the smoke run.
+3. The published outputs and the PR.
