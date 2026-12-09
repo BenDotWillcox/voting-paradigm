@@ -2,7 +2,8 @@
 """Build the static data for the liquid-democracy walkthrough (/liquid).
 
 Reads only committed files: the frozen benchmark's summaries in
-eval/benchmarks/delegation_frontier_v1/ and the illustrative city that
+eval/benchmarks/delegation_frontier_v1/, the model benchmark's in
+eval/benchmarks/delegation_model_v1/, and the illustrative city that
 scripts/build_liquid_example_city.py writes. Writes to
 public/data/liquid-story/:
 
@@ -24,6 +25,11 @@ public/data/liquid-story/:
                  the fallback study (eval/benchmarks/delegation_fallback_v1),
                  and the personal agent's bars (proposal arithmetic on the
                  frozen shares)
+- model.json     the liquid democracy model (prompts/demo-5-model.md): every
+                 summary its benchmark committed
+                 (eval/benchmarks/delegation_model_v1), the main run and each
+                 sweep point with its change against its baseline, as one
+                 array per field across the dial. No page reads it yet
 - manifest.json  SHA-256 of every input and output, city.json included
 
 Every number the page quotes is read from these files, never typed into the
@@ -56,6 +62,14 @@ FALLBACK: Final = ROOT / "eval" / "benchmarks" / "delegation_fallback_v1"
 FALLBACK_INPUTS: Final = ("measures.csv", "levels.csv", "hypothesis.json", "manifest.json")
 # What the story reads of liquid with the default at each level
 FALLBACK_FIELDS: Final = ("fidelity", "contrary_share", "none_share", "overhead", "loop_share", "empty_record_fidelity")
+MODEL: Final = ROOT / "eval" / "benchmarks" / "delegation_model_v1"
+# The model benchmark's committed summaries; its city records and sweeps
+# report stay local, so the story never needs them
+MODEL_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json")
+# One summary over cities, as the benchmark gives it: how many cities it is
+# defined on, the mean with the uncertainty of that mean (a 95% t-interval),
+# and the middle 95% of city values
+MODEL_FIELDS: Final = ("cities", "mean", "mean_low", "mean_high", "low", "high")
 OUT: Final = ROOT / "public" / "data" / "liquid-story"
 CITY: Final = OUT / "city.json"
 ARTIFACT_VERSION: Final = 1
@@ -448,6 +462,85 @@ def _exploratory(grid: list[float], frozen: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _model_cell(field: str, raw: str) -> int | float | None:
+    if field == "cities":
+        return int(raw)
+    return _optional(raw)
+
+
+def _model_tree(
+    rows: list[dict[str, str]], levels: list[str], prefix: str = ""
+) -> dict[str, dict[str, dict[str, dict[str, list[int | float | None]]]]]:
+    """
+    Summaries as section, name, measure and field, each field one array over
+    the dial (`levels`), from CSV rows that carry `prefix` + field. Every
+    summary must be given at every level exactly once.
+    """
+    index = {label: i for i, label in enumerate(levels)}
+    tree: dict[str, dict[str, dict[str, dict[str, list[int | float | None]]]]] = {}
+    seen: dict[tuple[str, str, str], set[str]] = {}
+    for row in rows:
+        key = (row["section"], row["name"], row["measure"])
+        if row["level"] in seen.setdefault(key, set()):
+            raise ValueError(f"{key} is given twice at {row['level']}")
+        seen[key].add(row["level"])
+        section, name, measure = key
+        summary = tree.setdefault(section, {}).setdefault(name, {}).setdefault(
+            measure, {field: [None] * len(levels) for field in MODEL_FIELDS}
+        )
+        for field in MODEL_FIELDS:
+            summary[field][index[row["level"]]] = _model_cell(field, row[prefix + field])
+    incomplete = [key for key, given in seen.items() if given != set(levels)]
+    if incomplete:
+        raise ValueError(f"{incomplete[0]} is not given at every level")
+    return tree
+
+
+def _model() -> dict[str, Any]:
+    """
+    The liquid democracy model's runs (prompts/demo-5-model.md), labelled
+    "model": every summary of the main run, and each sweep point's own
+    summaries and its change against its baseline (point minus baseline,
+    city by city at the same positions), as the benchmark committed them.
+    """
+    manifest = json.loads((MODEL / "manifest.json").read_text(encoding="utf-8"))
+    run = manifest["main"]
+    declared = run["declared"]
+    levels: list[str] = declared["dial"]
+    points = _rows(MODEL / "points.csv")
+    if points[0]["point"] != "main" or manifest["sweeps"]["commit"] != run["commit"]:
+        raise ValueError("the model benchmark's main and sweep runs do not match")
+    sweep_rows: dict[str, list[dict[str, str]]] = {}
+    for row in _rows(MODEL / "sweeps.csv"):
+        sweep_rows.setdefault(row["point"], []).append(row)
+    if list(sweep_rows) != [p["point"] for p in points[1:]]:
+        raise ValueError("sweeps.csv does not hold exactly the points of points.csv")
+    return {
+        "label": "model",
+        "source": "eval/benchmarks/delegation_model_v1",
+        "run_commit": run["commit"],
+        "cities": int(points[0]["cities"]),
+        "levels": levels,
+        "quoted_level": declared["quoted_level"],
+        "fields": list(MODEL_FIELDS),
+        # Each declared difference as (first, second): first minus second
+        "contrasts": declared["contrasts"],
+        "main": _model_tree(_rows(MODEL / "main.csv"), levels),
+        "sweeps": [
+            {
+                "point": p["point"],
+                "family": p["family"],
+                "label": p["label"],
+                "baseline": p["baseline"],
+                "cities": int(p["paired_cities"]),
+                "own": _model_tree(sweep_rows[p["point"]], levels, "own_"),
+                "gap": _model_tree(sweep_rows[p["point"]], levels, "gap_"),
+            }
+            for p in points[1:]
+        ],
+    }
+
+
 def build_artifacts() -> dict[str, Any]:
     protocol = json.loads((FRONTIER / "manifest.json").read_text(encoding="utf-8"))["primary"]
     rows = [r for r in _rows(FRONTIER / "measures.csv") if r["point"] == PRIMARY]
@@ -494,6 +587,7 @@ def build_artifacts() -> dict[str, Any]:
             "router": _router(),
         },
         "exploratory.json": _exploratory(grid, levels),
+        "model.json": _model(),
     }
 
 
@@ -528,6 +622,10 @@ def manifest(outputs: dict[str, bytes]) -> dict[str, Any]:
             **{
                 f"eval/benchmarks/delegation_fallback_v1/{name}": sha256((FALLBACK / name).read_bytes())
                 for name in FALLBACK_INPUTS
+            },
+            **{
+                f"eval/benchmarks/delegation_model_v1/{name}": sha256((MODEL / name).read_bytes())
+                for name in MODEL_INPUTS
             },
         },
         "outputs": {name: sha256(body) for name, body in outputs.items()},

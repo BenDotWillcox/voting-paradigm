@@ -1,0 +1,55 @@
+{
+  "beliefs_sha256": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86",
+  "benchmark_id": "delegation_model_v1",
+  "environment": {
+    "numpy": "2.4.6",
+    "python": "3.11.3",
+    "scipy": "1.17.1"
+  },
+  "generator": "python -m eval.delegation_model publish",
+  "inference_provider_calls": 0,
+  "levels": [
+    "0.1",
+    "0.2",
+    "0.3",
+    "0.4",
+    "0.45",
+    "0.5",
+    "0.6",
+    "0.7",
+    "0.8",
+    "0.9",
+    "everyone"
+  ],
+  "local_files": [
+    "main_cities.jsonl.gz",
+    "sweeps_cities.jsonl.gz",
+    "sweeps_report.json.gz"
+  ],
+  "outputs": {
+    "main.csv": "8f680b7e1dc1e53034c4eea63587f29c446764de81fb2f0d65581be891d66801",
+    "main_cities.jsonl.gz": "0480cc0ad7ebb72d1dd292c9e18970f1eb7d119fbcd09b96d6b86e167fff4cab",
+    "main_report.json.gz": "d411d7cb396897839eee51b7c183aa0389c1399ea4b9bcea095ef3278368ebc1",
+    "manifest.json": "5a24ad5e4cd98a71149371f685408bc69fd47f3fd4bd1f96bc48451e7633fc89",
+    "points.csv": "3e6c868157ea22c48e2a6eb20109779b8f7007924d8f1cf669552b45cd44e6f8",
+    "sweeps.csv": "8120bd9d0ddcb8d91ec9ea4c3906e469f62851c84a61d0c9897fb989f4bb3a36",
+    "sweeps_cities.jsonl.gz": "866463bd7097ae41089375e97dbe73d460cadea237a4c4fadd869d49eb8b08a9",
+    "sweeps_report.json.gz": "c56154653e861ec53c01471e64571c465ce2f96f9ce49b76d0565ba9892f2c8c"
+  },
+  "participant_data": false,
+  "run_commit": "d823f3b34dfcd0b9f73f4a4cec94b06d4954609a",
+  "runner_version": 1,
+  "runs": {
+    "main": {
+      "cities": 200,
+      "points": 1
+    },
+    "sweeps": {
+      "cities": 960,
+      "points": 20
+    }
+  },
+  "source_sha256_lf_normalized": {
+    "eval/delegation_model.py": "bdf37deb869c5a5295b0d6a8ad8d61529f6a1cb8a2624ae60464392b91087783"
+  }
+}

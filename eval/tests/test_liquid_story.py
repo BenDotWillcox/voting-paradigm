@@ -10,6 +10,8 @@ The liquid walkthrough's static data (public/data/liquid-story/).
 - The everyone-votes reference point (exploratory) is its benchmark's
   summaries, and the city's everyone-votes setting recomputes byte for byte
   and, where that benchmark's city records are present, equals its record.
+- model.json is the model benchmark's committed summaries, every value of
+  main.csv and sweeps.csv in its place.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ ARTIFACTS = ROOT / "public" / "data" / "liquid-story"
 FRONTIER = ROOT / "eval" / "benchmarks" / "delegation_frontier_v1"
 EVERYONE = ROOT / "eval" / "benchmarks" / "delegation_everyone_votes_v1"
 FALLBACK = ROOT / "eval" / "benchmarks" / "delegation_fallback_v1"
+MODEL = ROOT / "eval" / "benchmarks" / "delegation_model_v1"
 CODES = set("MNmcn")
 
 
@@ -65,6 +68,11 @@ def results() -> dict[str, Any]:
 @pytest.fixture(scope="module")
 def exploratory() -> dict[str, Any]:
     return dict(json.loads((ARTIFACTS / "exploratory.json").read_text(encoding="utf-8")))
+
+
+@pytest.fixture(scope="module")
+def model() -> dict[str, Any]:
+    return dict(json.loads((ARTIFACTS / "model.json").read_text(encoding="utf-8")))
 
 
 @pytest.fixture(scope="module")
@@ -244,6 +252,54 @@ class TestExploratory:
         assert steps == pytest.approx(d["h1"], abs=5e-6)
         lead = everyone["measures"]["liquid"]["fidelity"] - everyone["measures"]["representative"]["fidelity"]
         assert d["h1"] == pytest.approx(lead, abs=2e-6)
+
+
+class TestModel:
+    """model.json: the liquid democracy model's runs (prompts/demo-5-model.md)."""
+
+    @staticmethod
+    def _cell(field: str, raw: str) -> int | float | None:
+        if field == "cities":
+            return int(raw)
+        return None if raw == "" else float(raw)
+
+    def test_it_is_labelled_and_bound_to_the_runs(self, model: dict[str, Any]) -> None:
+        manifest = json.loads((MODEL / "manifest.json").read_text(encoding="utf-8"))
+        assert model["label"] == "model"
+        assert model["run_commit"] == manifest["main"]["commit"] == manifest["sweeps"]["commit"]
+        assert model["levels"] == manifest["main"]["declared"]["dial"]
+        assert model["quoted_level"] == "0.5" and model["cities"] == 200
+        assert model["contrasts"] == manifest["main"]["declared"]["contrasts"]
+
+    def test_every_main_summary_is_in_its_place(self, model: dict[str, Any]) -> None:
+        index = {label: i for i, label in enumerate(model["levels"])}
+        with (MODEL / "main.csv").open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        for row in rows:
+            summary = model["main"][row["section"]][row["name"]][row["measure"]]
+            for field in model["fields"]:
+                assert summary[field][index[row["level"]]] == self._cell(field, row[field]), row
+        series = sum(len(m) for section in model["main"].values() for m in section.values())
+        assert series * len(model["levels"]) == len(rows)
+
+    def test_every_sweep_summary_is_in_its_place(self, model: dict[str, Any]) -> None:
+        index = {label: i for i, label in enumerate(model["levels"])}
+        with (MODEL / "points.csv").open(encoding="utf-8", newline="") as handle:
+            points = list(csv.DictReader(handle))[1:]
+        assert [p["point"] for p in model["sweeps"]] == [p["point"] for p in points]
+        sweeps = {p["point"]: p for p in model["sweeps"]}
+        with (MODEL / "sweeps.csv").open(encoding="utf-8", newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        for row in rows:
+            point = sweeps[row["point"]]
+            for side in ("own", "gap"):
+                summary = point[side][row["section"]][row["name"]][row["measure"]]
+                for field in model["fields"]:
+                    value = self._cell(field, row[f"{side}_{field}"])
+                    assert summary[field][index[row["level"]]] == value, (side, row)
+        for p, meta in zip(model["sweeps"], points, strict=True):
+            assert (p["family"], p["label"], p["baseline"]) == (meta["family"], meta["label"], meta["baseline"])
+            assert p["cities"] == 48
 
 
 class TestCity:

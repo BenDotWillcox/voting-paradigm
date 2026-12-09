@@ -1,6 +1,7 @@
 # Demo 5: the liquid democracy model (model card)
 
-**Status:** approved by Ben, 2026-12-08 (drafted 2026-12-07). Nothing has run.
+**Status:** approved by Ben, 2026-12-08 (drafted 2026-12-07), and revised
+the same day (see Revisions). Nothing has run.
 This card is now fixed: the runs below are the only source of numbers for
 `/liquid`, and any later change is a dated revision at the end of this file.
 
@@ -48,6 +49,11 @@ and everything built on it carry over.
   filed by a decision model; its routing errors are a sweep (below).
 - **Your own ballot always matches you.** A delegate who knows more than you is
   not modelled.
+- **Who can be chosen.** Only residents willing to serve publish their voting
+  records and can be chosen as delegates. Every resident sees their own record
+  and judges candidates against it; the record of anyone not willing to serve
+  stays private to them. In the main run every resident is willing to serve;
+  a sweep point makes it a fifth of them.
 
 ## The start
 
@@ -55,8 +61,9 @@ The city starts as representative democracy with direct voting: on any past
 question a resident may vote themself, and their ballot replaces their
 representative's for them. Those direct votes are the record. Because turnout
 is the same under every arrangement, they are the same ballots as v1's
-direct-democracy history. The representatives vote on every past question, so
-each resident also has a record of agreement with their own representative.
+direct-democracy history. The representatives take part in past questions at
+the office-holder rate (0.96), so each resident also has a record of agreement
+with their own representative.
 
 ## Arrangements
 
@@ -66,7 +73,7 @@ each resident also has a record of agreement with their own representative.
 | 2 | Representative democracy: your representative's ballot, always | Reference: the status quo, and v1's comparator |
 | 3 | Representative democracy with direct voting: your ballot when you vote, your representative's otherwise | The base every liquid arrangement builds on |
 | 4 | Liquid democracy, representative fallback | The design the essay argues for |
-| 5 | Liquid democracy, abstention fallback | Differs from 4 in one rule only |
+| 5 | Liquid democracy, abstention fallback | Differs from 4 in two ways: the fallback, and how a candidate's skipped votes count when choosing |
 
 Rules shared by 4 and 5:
 
@@ -89,11 +96,42 @@ Rules shared by 4 and 5:
   what is typical: candidates towards how well residents agree with each other
   on that topic, the representative towards how well residents agree with
   their own representative. How strongly to shrink is estimated from the
-  city's own records (empirical Bayes). v1 already borrowed strength across a
-  pair's other topics and ranked candidates by the low end of an 80% interval
-  (`choice.py`); this replaces or extends that, settled when it is built and
-  recorded here. Trust in someone familiar is behaviour and goes in the
-  trust-margin sweep.
+  city's own records (empirical Bayes). Trust in someone familiar is
+  behaviour and goes in the trust-margin sweep.
+
+  *The method (settled 2026-12-08).* For each resident and topic, an estimate
+  starts as a share: of the past questions on that topic the resident voted
+  on, how many the person's ballot matched theirs (counting a candidate's
+  skipped questions as the arrangement says, below). It is then pulled
+  towards the typical share: a candidate's towards how often two residents
+  agree on that topic, the representative's towards how often residents agree
+  with their own representative on that topic. The more residents' agreement
+  genuinely varies on a topic, the less it pulls; the fewer of the resident's
+  own votes it rests on, the more it pulls. Technically: one beta-binomial
+  model per topic for candidate pairs and one for resident-representative
+  pairs, fitted separately for arrangements 4 and 5; its mean is the pooled
+  match share and its strength maximises the marginal likelihood of every
+  pair's counts (a composite likelihood, since pairs share questions). The
+  posterior means are compared. A resident delegates to the candidate with
+  the highest corrected estimate if it beats their representative's corrected
+  estimate (plus the trust margin, 0 in the main run). A resident with no vote
+  of their own on a topic keeps it with their representative, since they have
+  nothing to rank candidates by. This replaces v1's rule, which ranked
+  candidates by the low end of an 80% interval and borrowed strength from a
+  pair's other topics (`choice.py`). The results report, for the delegates
+  chosen, the corrected estimate beside the agreement they deliver on the
+  scored questions, to check that the correction works.
+
+  *Judged per topic only, by choice.* The main run judges a candidate on a
+  topic by their record on that topic alone, with no borrowing from other
+  topics. This is deliberate, not a limit of records: judging someone on one
+  topic by how they vote on others rewards general agreement and nudges people
+  towards one all-purpose delegate. That re-bundles issues the way party
+  sorting does (Cohen 2003; Lenz 2012; to be verified before citing), and
+  unbundling is the point of liquid democracy. A sweep point judges candidates
+  by their other topics as well, and a bundling measure shows the trade-off:
+  fidelity lost on thin topics under per-topic judging, against re-bundling
+  under the other rule.
 - **A candidate's skipped votes.** v1 counted a past question the candidate
   skipped as a disagreement, because a delegation would not have represented
   you there. Under 4 your representative votes when your delegate skips, so
@@ -101,38 +139,64 @@ Rules shared by 4 and 5:
   counts as a disagreement. A candidate's estimate is then what delegating to
   them would have delivered under that arrangement, and someone who rarely
   votes is worth little more than your representative.
-- **Chains and loops.** Delegation is transitive. On a loop, each member
-  decides directly.
+- **Chains and loops.** Delegation is transitive, and whoever votes keeps the
+  decision: a delegated vote passes from your delegate to theirs and stops at
+  the first person who votes, whose ballot counts for you. On a loop, each
+  member decides directly. (Settled 2026-12-08: this is the account app's
+  rule, `graph.resolve_question` with the people who vote keeping the
+  decision.)
 - **Delegates vote at their own rate.**
 
-The one difference: when nobody casts a delegated vote (your delegate, and
-anyone they passed it on to, did not vote, or a loop's members did not vote),
-under 4 your representative's ballot counts, and under 5 nothing does.
+The two arrangements differ in two ways. The first is the fallback: when
+nobody casts a delegated vote (your delegate, and anyone they passed it on to,
+did not vote, or a loop's members did not vote), under 4 your own
+representative's ballot counts, or no ballot if your representative is absent
+too, and under 5 nothing does. The second is how a candidate's skipped votes
+count when choosing (above), so the two arrangements can choose different
+delegates.
 
 ## Measures
 
 - **Stand-in fidelity (lead measure).** On the questions a resident does not
   vote on, the share where the ballot counted for them matches what they would
   have chosen. This is where the arrangements differ, since on every other
-  question everyone's own ballot counts. Under direct democracy it is 0.
-- **Best possible stand-in.** Stand-in fidelity when residents choose with
-  perfect knowledge: per topic, the candidate who would deliver the most
-  agreement given everyone's true views and voting rates, under the same rule
-  of beating the representative. The choice is made on a large separate set of
-  questions, so it is not fitted to the scored ones. Three numbers then split
-  the result: the best possible stand-in, the stand-in found by record, and the
-  representative. The gap between the first two is the cost of finding
-  delegates from records; any better way of finding people can at most close
-  it.
+  question everyone's own ballot counts, except under arrangement 2, where
+  the representative's always does. Under direct democracy it is 0. With
+  everyone voting there are no such questions, so it is reported as not
+  applicable.
+- **Perfect-information choice.** Stand-in fidelity when everyone chooses
+  with perfect knowledge of everyone's views and voting rates, delegates
+  further along a chain included: per topic, the candidate who would deliver
+  the most agreement, under the same rule of beating the representative. The
+  choice is made on a large separate set of questions, so it is not fitted to
+  the scored ones. Three numbers then split the result: the
+  perfect-information choice, the choice by record, and the representative.
+  The gap between the first two shows what finding delegates from records
+  costs. It is a benchmark, not a ceiling: the choice rule credits your
+  representative when a delegate skips, though the vote really goes to the
+  delegate's own delegate (the history has no chains to learn from), and
+  another rule could change everyone's onward choices.
+- **What the fallback contributes.** Arrangement 4's delegations counted
+  with arrangement 5's fallback. Against 4 this isolates the fallback itself;
+  against 5, how skipped votes count when choosing.
 - **Fidelity.** The same over all questions.
 - **No ballot and against.** Shares of questions with no ballot counted, and
   with a ballot against the resident.
 - **Delegation reach.** The share of resident-topics delegated to someone.
+- **Bundling.** How many different people each resident's delegated topics go
+  to, and the share of their delegated topics that go to their most-used
+  delegate.
+- **Against representative democracy with direct voting (arrangement 3).** On
+  the questions a resident does not vote on, how often delegation turns a
+  ballot against them into one that matches them, and the reverse; and the
+  share of residents whose stand-in fidelity falls. Both are broken down by
+  the length of the resident's record on the topic they delegated.
 - **Overhead, described.** The questions that come to you to decide: a loop
   that comes back to you, and others' votes that reach you. With a
-  representative fallback, nothing is left undone if you do nothing, so
-  overhead stops being a burden. That is a property of the design, and the
-  essay can say so.
+  representative fallback, a question you do nothing about still gets a
+  ballot while your representative attends, so the fallback spares you acting
+  on any given question. It does not spare you the effort of choosing,
+  watching and keeping delegates, which the model does not measure.
 - **Concentration.** The largest single decider's share of a question's
   votes, on average and in a city's worst question.
 - **Lost delegated votes** (arrangement 5) and **loop share**.
@@ -144,9 +208,16 @@ under 4 your representative's ballot counts, and under 5 nothing does.
 
 Fixed now, before any run:
 
-- The dial: every level from 10% to 90%, plus everyone voting.
+- The dial: every level from 10% to 90%, plus everyone voting. (Settled
+  2026-12-08: v1's ten levels, 45% included so comparisons with v1 there stay
+  paired; with everyone voting, representatives vote on every question too.)
 - All 200 cities for averages, with 95% intervals across cities reported as
-  the spread of the model's cities, not as a test.
+  the spread of the model's cities, not as a test. (Settled 2026-12-08: the
+  middle 95% of city values, from the 2.5th to the 97.5th percentile; the
+  uncertainty of each average is reported beside it, labelled as such.)
+- Differences between arrangements city by city: every arrangement runs on
+  the same cities, so each difference is also reported as the middle 95% of
+  the per-city differences.
 - One example city (city 1) for the figures that follow a resident or a vote.
 - Text quotes 50% turnout where it names one level.
 
@@ -154,7 +225,7 @@ Fixed now, before any run:
 
 Each changes one assumption, runs on 48 cities across the whole dial, and is
 reported as curves. The first four reuse v1's sweep families and values; the
-last three are new.
+last five are new. There are 20 sweep points in all.
 
 | Sweep | Values (main run in bold) | What it shows |
 |---|---|---|
@@ -165,14 +236,16 @@ last three are new.
 | Interest-driven turnout | **none**, residents vote mostly on the topics they care about | Whether choosing by record still works when you delegate where your own record is thinnest |
 | Router error | **exact**, the router test's rates at 70% with misdirected votes going to a related topic, the same with a random topic, three times those rates with a related topic | Whether the routing errors of categories in people's own words erase the gain |
 | Trust margin | candidate must beat the representative by **0**, 5 or 10 points, and one point where each resident has their own margin | How much better a stranger must look before people leave someone they know |
+| How candidates are judged | **on the topic's record only**, also by their record on other topics | What judging by general agreement gains on thin topics, against how much it re-bundles delegations |
+| Who is willing to serve | **everyone**, a fifth of residents chosen at random | Whether delegation still works when few residents publish their records, and how concentrated it becomes |
 
 **City size.** v1 called this sweep "districts": a city has 2, 5 or 10
 districts of 100 residents, each electing one representative. Delegates can be
 anyone in the city and every question is city-wide, so what changes is how
 many people you can choose a delegate from (199, 499 or 999), not anything
 about districts. More candidates make a close match likelier to exist, and also
-make the best-looking one likelier to look good by luck; the best-possible
-stand-in separates the two.
+make the best-looking one likelier to look good by luck; the
+perfect-information choice separates the two.
 
 **Interest-driven turnout.** Each resident gets a level of interest in each
 topic and is more likely to vote on the topics they care about, with their
@@ -184,6 +257,17 @@ that would need a further assumption. How strongly interest drives turnout
 comes from data if a source is found; otherwise two strengths are swept and
 both reported.
 
+*Settled 2026-12-08: two strengths.* No usable source was found. Swiss
+registers record whether a citizen voted on a ballot day, which carries
+several measures on different topics, and surveys ask how important a
+proposal was one ballot day at a time; none gives how much one person's
+turnout varies between topics. Each resident's interest in each topic is a
+seeded draw, independent of their views, and raises their rate on that topic
+on the logit scale with a spread of 1.0 (moderate) or 2.0 (strong), their
+overall rate held exactly. Someone who votes on half of all questions then
+casts about 37% (moderate) or 44% (strong) of their votes on their two
+favourite topics of eight, against 25% with no interest.
+
 **Router error** stands in for categories in people's own words. The model's
 views come in eight topics, so it cannot hold the categories people would
 write; it borrows the router test's error rates instead, measured on 30
@@ -192,12 +276,21 @@ mistakes are drawn: a delegable question kept with the representative (false
 keep), and a question sent to your delegate for a different topic (false
 delegation).
 
-- **Errors fall on particular questions.** In the router test every error came
-  from 15 of its 68 questions; the other 53 were routed correctly for every
-  voter. So each model question is confusing or not, in the router test's
-  proportion, and errors are drawn only on confusing ones, at rates that keep
-  the measured averages. A confusing question then misleads many residents at
-  once, which matters for outcomes, rather than spreading errors evenly.
+- **Errors fall on particular questions.** In the router test, 15 of its 68
+  questions had a misjudged question-category pair, and 12 of them caused
+  errors among the test's sample voters; the other 53 had every pair judged
+  correctly, so they route correctly for any voter. So each model question is
+  confusing or not, in the router test's proportion (15 of 68), and errors are
+  drawn only on confusing ones, at rates that keep the measured averages. A
+  confusing question then misleads many residents at once, which matters for
+  outcomes, rather than spreading errors evenly.
+- **Each rate applies where it was measured** (settled 2026-12-08). In the
+  router test all 21 false keeps happened when the voter held a category the
+  question belonged to (21 of 309 such cases), and all 4 false delegations
+  when they held none (4 of 235). So a false keep is drawn only on a topic you
+  delegated, and a false delegation only on a topic you kept with your
+  representative while delegating some other topic. Each person's routing
+  applies to every vote that passes through them, as in the app.
 - **Where a misdirected vote goes is bracketed.** It is decided by someone you
   chose for another topic, so it costs less when the two topics are related,
   because views on related topics move together. Too few false delegations
@@ -214,6 +307,21 @@ the categories real people write (see follow-up questions).
 **Trust margin** is behaviour, not evidence: it applies after the correction
 for luck. The per-resident point draws each resident's margin evenly between
 0 and 10 points. That spread is not grounded in data, so it is a single point.
+
+**How candidates are judged.** The main run judges a candidate on a topic by
+that topic's record alone (see "Judged per topic only, by choice"). This point
+judges them by their other topics as well, in two levels: the topic estimate
+is pulled towards the pair's agreement on the other topics, which is itself
+pulled towards the topic's typical agreement. Both strengths are estimated
+from the city's records, and the representative's estimate gets the same
+treatment. With the bundling measure it shows the trade-off between fidelity
+on thin topics and delegations gathered on one all-purpose delegate.
+
+**Who is willing to serve.** A fifth of residents, chosen at random and the
+same at every level of the dial, publish their records and can be chosen; the
+rest still judge candidates against their own records and can delegate.
+Choice by record and the perfect-information choice both choose among the
+willing only. Fidelity and concentration are the measures to read.
 
 ## What the model cannot tell
 
@@ -232,6 +340,7 @@ These need real people, and the essay lists them as open:
   set of delegates would aim at close questions and at delegates who vote
   differently, so the effect could be larger than any sweep point.
 - Turnout that depends on opinion.
+- The effort of choosing, watching and keeping delegates.
 - Deliberation and the other work representatives do.
 
 ## Follow-up questions
@@ -240,8 +349,9 @@ Ideas the model raises but does not test. The essay may pose them as open
 questions:
 
 - **Better ways to find a stand-in.** Longer records, delegate statements,
-  endorsements, friends and colleagues, recommendations. The best-possible
-  stand-in bounds what any of them could add. A ranking by your own visible
+  endorsements, friends and colleagues, recommendations. The
+  perfect-information choice is a benchmark for what they could add, not a
+  ceiling. A ranking by your own visible
   record can be checked by anyone; opaque or steerable rankings could nudge
   people, and even the order of a list can.
 - **Routing with categories real people write.** Any category list we write
@@ -273,10 +383,10 @@ questions:
 - Outputs go to a new `eval/benchmarks/delegation_model_v1/`: summaries, CSVs
   and hashes are committed; city records stay local.
 - Compute: v1's primary run was about an hour for 200 cities, and its 19
-  sweep points about five hours. The sweeps above have 17 or 18 points,
-  depending on whether a source fixes how strongly interest drives turnout,
-  and the best-possible stand-in adds a large separate set of questions per
-  city.
+  sweep points about five hours. The sweeps above have 20 points, and the
+  perfect-information choice adds a large separate set of questions per city.
+  Timing one city suggests each level of the dial takes seconds, far less
+  than in v1; the smoke run measures it.
 - `scripts/build_liquid_story.py` reads the new outputs. v1's data stays for
   `/liquid/study`.
 - The essay's Part 1 is rebuilt on the model. v1's verdict box and "Why the
@@ -286,11 +396,15 @@ questions:
 
 - **Cities (2026-12-07).** v1's 200 primary cities and seeds. With no verdict
   there is no test to have tuned to them, and comparisons with v1 are paired.
-  The representatives' votes on past questions are new seeded draws.
+  The representatives' votes on past questions are new seeded draws. (Settled
+  2026-12-08: whether a representative attended a past question is read from
+  that question's existing seeded draw at the office-holder rate, as v1 read
+  representatives' attendance on scored questions.)
 - **No backup delegate (2026-12-07).** Ranked delegation stays out, so the
   model changes as few things at once as possible.
-- **Best possible stand-in (2026-12-08).** Reported beside the stand-in found
-  by record and the representative.
+- **Perfect-information choice (2026-12-08; renamed from "best possible
+  stand-in", see Revisions).** Reported beside the choice by record and the
+  representative.
 - **New sweep points (2026-12-08).** Interest-driven turnout, and a trust
   margin that differs between residents.
 - **District-only questions (2026-12-08).** Left for later; noted under
@@ -299,11 +413,14 @@ questions:
   for what they show, whether it favours liquid democracy or cuts against it.
   Every sweep is published on the study page.
 - **Correcting for luck (2026-12-08).** Empirical-Bayes shrinkage before
-  comparing a candidate with the representative (see Arrangements).
+  comparing a candidate with the representative (see Arrangements). The
+  method was settled the same day: a beta-binomial per topic, per topic only
+  (see Arrangements).
 - **A candidate's skipped votes (2026-12-08).** Count as the representative's
   ballot under arrangement 4 and as a disagreement under 5 (see Arrangements).
 - **Interest strength (2026-12-08).** From data if a source is found;
-  otherwise two strengths, both reported.
+  otherwise two strengths, both reported. No usable source was found, so two
+  strengths are swept (see Sweeps).
 - **Router errors (2026-12-08).** The router sweep as written under Sweeps. A
   second router collection on the model's eight topics was dropped: eight
   fixed topics are the fixed-list design, where the city can file each
@@ -311,6 +428,23 @@ questions:
 - **Adversarial router test (2026-12-08).** Planned after the model runs, as
   its own small router test; described under follow-up questions. Like every
   paid run, it needs Ben's approval.
+- **Details settled while building (2026-12-08).** Recorded in full in the
+  build plan, items 17 to 22: everyone voting is v1's everyone-votes setting;
+  the perfect-information choice applies the same trust margin, chooses among
+  willing candidates only, and lets residents with no record choose; a
+  related topic for a misdirected vote is weighted by how closely views on
+  the two topics' typical questions move together in the CES fit; judging by
+  other topics pulls a pair's agreement over all other topics towards the
+  topic's typical agreement, then the topic estimate towards that; a falsely
+  kept question gets the representative's ballot under both 4 and 5.
+- **Judging per topic stays, and the essay says what it costs (2026-12-08).**
+  The smoke run, on two development cities, suggested that judging
+  candidates by their other topics too raises stand-in fidelity and gathers
+  each resident's delegations on fewer people. Ben kept the per-topic rule:
+  the principle holds even at some lost fidelity. The judging sweep is
+  therefore one that reaches the essay, which states the design decision, why
+  it was made and what it gives up, with the judging sweep's numbers from the
+  runs (fidelity and bundling).
 
 ## Open decisions
 
@@ -318,4 +452,62 @@ None.
 
 ## Revisions
 
-None yet. Any change after approval is recorded here, dated, with its reason.
+Any change after approval is recorded here, dated, with its reason, and the
+body text above is updated to match.
+
+**2026-12-08, from an outside review Ben accepted:**
+
+1. **"Best possible stand-in" is renamed the perfect-information choice,**
+   and everyone, delegates further along a chain included, chooses with
+   perfect knowledge of views and voting rates under the same rule. The claim
+   that any better way of finding people can at most close the gap is
+   dropped: it is a benchmark, not a ceiling. Reason: when a delegate skips,
+   the vote really goes to their own delegate, but the choice rule credits
+   the representative (the history has no chains to learn from), and another
+   rule could change everyone's onward choices.
+2. **Arrangements 4 and 5 differ in two ways,** the fallback and how a
+   candidate's skipped votes count when choosing, not in one rule only. A
+   decomposition is added: arrangement 4's delegations counted with
+   arrangement 5's fallback, which isolates what the fallback itself
+   contributes. Reason: the two rules move together between 4 and 5, so
+   comparing them alone cannot say which one made the difference.
+3. **Representatives attend past questions at the office-holder rate
+   (0.96),** not on every past question. A failed chain falls back to the
+   resident's own representative, and if that representative is absent too
+   there is no ballot. The overhead claim is narrowed: the fallback spares
+   you acting on a given question. The effort of choosing, watching and
+   keeping delegates is added to what the model cannot tell. Reason: the old
+   wording contradicted the office-holder rate and claimed more for the
+   fallback than the model shows.
+4. **Who can be chosen is stated:** only residents willing to serve publish
+   their records and can be chosen; a resident's own record is private to
+   them. A sweep point has a fifth of residents, chosen at random, willing to
+   serve, and reports fidelity and concentration. Reason: the card assumed
+   every record public without saying so.
+5. **Measures against arrangement 3 are added:** how often delegation turns
+   a ballot against a resident into one that matches them, and the reverse,
+   and the share of residents whose stand-in fidelity falls, both broken down
+   by the length of the resident's record on the topic they delegated.
+   Reason: averages can hide residents whom delegation makes worse off.
+6. **Small fixes:** stand-in fidelity is not applicable with everyone voting,
+   and the statement that everyone's own ballot counts whenever they vote
+   excepts arrangement 2. Reason: precision.
+7. **The router sentence is tightened:** 15 of the router test's 68 questions
+   had a misjudged question-category pair, and 12 of them caused errors among
+   its sample voters. Reason: checked against the recorded judgments.
+
+**2026-12-08, Ben's decisions on the build plan
+(`prompts/demo-5-model-build.md`):**
+
+8. **Candidates are judged per topic only, by choice,** with the reason
+   recorded under Arrangements. A sweep point judges them by their record on
+   other topics as well, and a bundling measure is added. Reason: judging
+   someone on one topic by their other topics rewards general agreement and
+   re-bundles issues, which liquid democracy sets out to undo; the sweep
+   point and the measure show what that choice costs and what it prevents.
+9. **Differences between arrangements are also reported city by city,** as
+   the middle 95% of per-city differences. Reason: every arrangement runs on
+   the same cities, so the per-city differences show how consistently one
+   arrangement differs from another.
+10. **The sweeps grow from 18 to 20 points** (items 4 and 8), and the compute
+    note is updated.
