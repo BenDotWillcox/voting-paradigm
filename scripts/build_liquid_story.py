@@ -30,7 +30,8 @@ public/data/liquid-story/:
                  (eval/benchmarks/delegation_model_v1), the main run and each
                  sweep point with its change against its baseline, as one
                  array per field across the dial. No page reads it yet
-- manifest.json  SHA-256 of every input and output, city.json included
+- manifest.json  SHA-256 of every input and output, city.json and
+                 model-city.json included
 
 Every number the page quotes is read from these files, never typed into the
 page. Deterministic: the same inputs give byte-identical outputs.
@@ -72,6 +73,8 @@ MODEL_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json")
 MODEL_FIELDS: Final = ("cities", "mean", "mean_low", "mean_high", "low", "high")
 OUT: Final = ROOT / "public" / "data" / "liquid-story"
 CITY: Final = OUT / "city.json"
+# The model's example city (scripts/build_liquid_model_city.py)
+MODEL_CITY: Final = OUT / "model-city.json"
 ARTIFACT_VERSION: Final = 1
 PRIMARY: Final = "primary: primary settings"
 # The page's arrangements, in its order
@@ -631,13 +634,19 @@ def manifest(outputs: dict[str, bytes]) -> dict[str, Any]:
         "outputs": {name: sha256(body) for name, body in outputs.items()},
         # Written by scripts/build_liquid_example_city.py, which recomputes
         # it with the frozen code; pinned here
-        "city": {"city.json": sha256(CITY.read_bytes())},
+        "city": {
+            "city.json": sha256(CITY.read_bytes()),
+            "model-city.json": sha256(MODEL_CITY.read_bytes()),
+        },
     }
 
 
 def main() -> int:
     if not CITY.exists():
         print(f"{CITY} is missing: run scripts/build_liquid_example_city.py first")
+        return 1
+    if not MODEL_CITY.exists():
+        print(f"{MODEL_CITY} is missing: run scripts/build_liquid_model_city.py first")
         return 1
     OUT.mkdir(parents=True, exist_ok=True)
     outputs = {name: dumps(payload).encode("utf-8") for name, payload in build_artifacts().items()}
