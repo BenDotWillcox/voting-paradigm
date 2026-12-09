@@ -4,8 +4,9 @@
 below were approved, and Ben's further decisions and an outside review he
 accepted were added to the model card (`prompts/demo-5-model.md`, Revisions
 1-10). Slices 1 to 4 are built, the main and sweep runs were made on
-2026-12-08 from commit `d823f3b`, and slice 5 publishes them in
-`eval/benchmarks/delegation_model_v1/`.
+2026-12-08 from commit `d823f3b`, slice 5 publishes them in
+`eval/benchmarks/delegation_model_v1/`, and slice 6 writes the story's
+`public/data/liquid-story/model.json`.
 
 This plan builds exactly what the model card describes. Where the card leaves
 a detail to the build, the detail is settled below and recorded in the card,
@@ -289,6 +290,18 @@ Item 25 was settled while building slice 5 (2026-12-08), after the runs:
     arrangement at every point. `verify` rebuilds the CSVs from the reports
     and both reports from the city records where they are present. The
     README's numbers are held to the CSVs by tests.
+
+Item 26 was settled while building slice 6 (2026-12-08):
+
+26. **What model.json holds.** Every summary the benchmark committed, and
+    nothing else: the main run's `main.csv` and each sweep point's own
+    summaries and its change against its baseline from `sweeps.csv`, with
+    the points' families, labels and baselines, the dial, the quoted level
+    and the declared differences. Each summary keeps all six fields (cities
+    it is defined on, mean, the uncertainty of the mean, the middle 95% of
+    cities), one array per field across the dial. It is about 1 MB, like
+    the larger files under `public/data/`; the page that reads it takes
+    only what it draws. A test checks every value against the CSVs.
 
 ## Code layout
 
