@@ -1,0 +1,22 @@
+point,family,label,baseline,cities,expected_cities,complete,paired_cities
+main,main,main run,,200,200,true,
+record_length.10_per_topic,record_length,10 per topic,main,48,48,true,48
+record_length.20_per_topic,record_length,20 per topic,main,48,48,true,48
+record_length.100_per_topic,record_length,100 per topic,main,48,48,true,48
+turnout_spread.logit_sd_1_0,turnout_spread,logit SD 1.0,main,48,48,true,48
+turnout_spread.logit_sd_3_5,turnout_spread,logit SD 3.5,main,48,48,true,48
+belief_structure.one_factor_matched_to_ces_0_87,belief_structure,one factor matched to CES (0.87),main,48,48,true,48
+belief_structure.one_strong_factor_0_95,belief_structure,one strong factor (0.95),belief_structure.one_factor_matched_to_ces_0_87,48,48,true,48
+belief_structure.two_blocks_of_four,belief_structure,two blocks of four,belief_structure.one_factor_matched_to_ces_0_87,48,48,true,48
+city_size.200_residents,city_size,200 residents,main,48,48,true,48
+city_size.1_000_residents,city_size,"1,000 residents",main,48,48,true,48
+interest.moderate_spread_1_0,interest,moderate (spread 1.0),main,48,48,true,48
+interest.strong_spread_2_0,interest,strong (spread 2.0),main,48,48,true,48
+router_error.measured_rates_related_topic,router_error,"measured rates, related topic",main,48,48,true,48
+router_error.measured_rates_random_topic,router_error,"measured rates, random topic",main,48,48,true,48
+router_error.three_times_the_rates_related_topic,router_error,"three times the rates, related topic",main,48,48,true,48
+trust_margin.5_points,trust_margin,5 points,main,48,48,true,48
+trust_margin.10_points,trust_margin,10 points,main,48,48,true,48
+trust_margin.each_resident_s_own_0_to_10_points,trust_margin,"each resident's own, 0 to 10 points",main,48,48,true,48
+judging.also_by_other_topics,judging,also by other topics,main,48,48,true,48
+willing.a_fifth_of_residents,willing,a fifth of residents,main,48,48,true,48

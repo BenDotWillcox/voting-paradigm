@@ -1,0 +1,6 @@
+# The city records (about 17 MB) and the sweeps report (about 4.5 MB) stay
+# local. metadata.json keeps their hashes, and `python -m eval.delegation_model
+# publish` regenerates them byte for byte from the recorded runs (see
+# README.md, "Reproduce").
+*_cities.jsonl.gz
+sweeps_report.json.gz

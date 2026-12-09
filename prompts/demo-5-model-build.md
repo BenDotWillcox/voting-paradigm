@@ -3,7 +3,9 @@
 **Status:** approved by Ben, 2026-12-08, with changes: the five readings
 below were approved, and Ben's further decisions and an outside review he
 accepted were added to the model card (`prompts/demo-5-model.md`, Revisions
-1-10). Nothing is built or run.
+1-10). Slices 1 to 4 are built, the main and sweep runs were made on
+2026-12-08 from commit `d823f3b`, and slice 5 publishes them in
+`eval/benchmarks/delegation_model_v1/`.
 
 This plan builds exactly what the model card describes. Where the card leaves
 a detail to the build, the detail is settled below and recorded in the card,
@@ -272,6 +274,21 @@ run:
 24. **The smoke run** runs every point on two development cities (seeds
     3,000,001 and 3,000,002), full size and at every level, so it checks
     and times every point.
+
+Item 25 was settled while building slice 5 (2026-12-08), after the runs:
+
+25. **What is published, and what stays local.** Committed: both run
+    manifests, the main run's report (0.16 MB gzipped), and three CSVs:
+    `points.csv`, `main.csv` (every summary of the main run) and
+    `sweeps.csv` (each sweep point's own summaries and its change against
+    its baseline, for arrangements 3, 4, 5, P4 and P5 on stand-in fidelity,
+    outcome agreement, overhead, worst-question concentration and bundling,
+    and every declared difference on stand-in fidelity). Kept local beside
+    the city records, with their hashes in `metadata.json`: the sweeps
+    report, which is 4.5 MB gzipped because it holds every measure of every
+    arrangement at every point. `verify` rebuilds the CSVs from the reports
+    and both reports from the city records where they are present. The
+    README's numbers are held to the CSVs by tests.
 
 ## Code layout
 
