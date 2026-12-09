@@ -5,8 +5,9 @@ below were approved, and Ben's further decisions and an outside review he
 accepted were added to the model card (`prompts/demo-5-model.md`, Revisions
 1-10). Slices 1 to 4 are built, the main and sweep runs were made on
 2026-12-08 from commit `d823f3b`, slice 5 publishes them in
-`eval/benchmarks/delegation_model_v1/`, and slice 6 writes the story's
-`public/data/liquid-story/model.json`.
+`eval/benchmarks/delegation_model_v1/`, slice 6 writes the story's
+`public/data/liquid-story/model.json`, and the model's example city is
+`public/data/liquid-story/model-city.json`.
 
 This plan builds exactly what the model card describes. Where the card leaves
 a detail to the build, the detail is settled below and recorded in the card,
@@ -302,6 +303,45 @@ Item 26 was settled while building slice 6 (2026-12-08):
     cities), one array per field across the dial. It is about 1 MB, like
     the larger files under `public/data/`; the page that reads it takes
     only what it draws. A test checks every value against the CSVs.
+
+Item 27 was settled after the PR (2026-12-08), before the essay's Part 1 is
+rebuilt:
+
+27. **The model's example city.** `scripts/build_liquid_model_city.py`
+    recomputes city 1 of the main run at every level with the model's code,
+    checks every measure against the recorded city where the local records
+    are present, and writes `public/data/liquid-story/model-city.json`
+    (about 1.2 MB; `--check` rebuilds it byte for byte). v1's `city.json`
+    stays as it is for `/liquid/study`. Ben does not want the new essay tied
+    to the old one, whose flow did not set up each idea and then show it
+    with data, so the file holds the city as data rather than as the old
+    essay's scenes: every resident, topic and question, organised by the
+    model's ideas, with no featured resident, question or scene. The essay
+    picks what it shows by a rule it states once its outline exists, and a
+    pick can be added to the builder then. It holds:
+    - the city: districts, the election's candidates, each question's
+      topic, and each resident's choice on every scored question (the same
+      at every level);
+    - at every level, per resident and per question under every
+      arrangement: stand-in matches and ballots against, overhead, the
+      winner and the largest number of votes one person decided; and each
+      resident's turnout rate and past votes, and the elected
+      representatives, which change with the dial because who turns out for
+      the election changes;
+    - at 50% only, vote by vote: who casts, past votes per topic,
+      delegations under both fallbacks and the perfect-information choice,
+      the corrected estimates behind the choice by record, and under
+      arrangement 4 whose ballot counted and how it arrived (own, through a
+      delegate, kept with the representative, the fallback, or none). Under
+      1 to 3 whose ballot counted follows from who casts and the
+      representatives, and under 4's delegations with the abstention
+      fallback exactly the fallback's votes are lost; tests check both.
+      Another level can be held vote by vote by adding it to `FULL_LEVELS`.
+
+    A chain can end at the resident's own representative: only your own
+    representative is barred as your candidate, so another resident's
+    delegate may be them. Such a ballot came through a delegate, not the
+    fallback, and the file says so.
 
 ## Code layout
 
