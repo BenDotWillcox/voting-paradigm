@@ -49,6 +49,6 @@
   ],
   "shared_with": "eval/benchmarks/delegation_model_v1",
   "source_sha256_lf_normalized": {
-    "eval/delegation_model_proxy.py": "a81d82a033169406a0a3e44b546dbe9376ff5242301ae5589cd2094714cf6969"
+    "eval/delegation_model_proxy.py": "154a24b8c7d0a25d3ab95c374ed5a893039d24b61b4a086674f8adfabd839b09"
   }
 }

@@ -16,14 +16,12 @@ This run asks whether that shortfall closes with a longer record, or when
 candidates are judged on a topic by their other topics too.
 
 It is a simulation: no participant data, no model calls, no real voters.
-**This is a development run**: it was made from uncommitted code on top of
-commit `f528422`, and `metadata.json` records it as such
-(`"development": true`). It is to be made again from the commit that holds
-the code before it is published; the code is deterministic, so the numbers
-will not change. The run took 21.6 minutes on 14 workers: about 23 seconds
-per city on one worker for the baseline and the record-length points, and
-about 4.7 minutes for a judging city, whose two-level correction is fitted
-again at every level of the dial.
+The run was made from commit `23c098d` on a clean checkout and took
+21.0 minutes on 14 workers: about 22 seconds per city on one worker
+for the baseline and the record-length points, and about 4.6 minutes
+for a judging city, whose two-level correction is fitted again at every
+level of the dial. A development run of the same code, made before it was
+committed, gave the same city records and summaries byte for byte.
 
 ## What was run
 

@@ -82,7 +82,7 @@ RECORD_DEFAULT_OUT: Final = ROOT / "eval" / "benchmarks" / RECORD_BENCHMARK_ID
 # commit: a development run (uncommitted code) is publishable only with
 # `development`, which metadata.json records
 RUN_COMMIT: Final[str | None] = "f5284227de65e37ef60d40d9bf6d7ce48acaac8f"
-RECORD_RUN_COMMIT: Final[str | None] = None
+RECORD_RUN_COMMIT: Final[str | None] = "23c098d444338b7db6ed668388058bfaa53bf3ba"
 
 
 @dataclass(frozen=True)
