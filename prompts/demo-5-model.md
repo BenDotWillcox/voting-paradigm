@@ -1,7 +1,9 @@
 # Demo 5: the liquid democracy model (model card)
 
 **Status:** approved by Ben, 2026-12-08 (drafted 2026-12-07), and revised
-the same day (see Revisions). Nothing has run.
+on 2026-12-08 and 2026-12-09 (see Revisions). The main and sweep runs are
+published in `eval/benchmarks/delegation_model_v1`; the personal proxy
+(Revision 11) runs in its own ladder run, `eval/benchmarks/delegation_model_proxy_v1`.
 This card is now fixed: the runs below are the only source of numbers for
 `/liquid`, and any later change is a dated revision at the end of this file.
 
@@ -74,6 +76,7 @@ with their own representative.
 | 3 | Representative democracy with direct voting: your ballot when you vote, your representative's otherwise | The base every liquid arrangement builds on |
 | 4 | Liquid democracy, representative fallback | The design the essay argues for |
 | 5 | Liquid democracy, abstention fallback | Differs from 4 in two ways: the fallback, and how a candidate's skipped votes count when choosing |
+| Proxy | Personal proxy, representative fallback: one delegate for every topic, chosen on the whole record | Separates the two things 4 changes against 3 (Revision 11) |
 
 Rules shared by 4 and 5:
 
@@ -155,6 +158,22 @@ too, and under 5 nothing does. The second is how a candidate's skipped votes
 count when choosing (above), so the two arrangements can choose different
 delegates.
 
+**The personal proxy (Revision 11).** Liquid democracy changes two things
+against arrangement 3. Choosing your own stand-in removes *dilution*: a
+representative is shared with, and elected by, the whole district. Choosing
+one per topic removes *bundling*: one stand-in decides every topic. The
+personal proxy makes only the first change. Each resident hands every topic to
+one person, under arrangement 4's rules with every topic pooled into one
+record: your own vote first; the same luck correction, with one beta-binomial
+prior over the pooled counts for candidate pairs and one for
+resident-representative pairs; you delegate only if the best candidate's
+corrected estimate beats your representative's, counted on the same
+questions (plus the trust margin); a candidate's skipped votes count as your
+representative's ballot; chains followed; the representative fallback. A
+resident with no vote of their own keeps every topic with their
+representative. The proxy sits between 3 and 4, so 3 to the proxy measures
+dilution and the proxy to 4 bundling.
+
 ## Measures
 
 - **Stand-in fidelity (lead measure).** On the questions a resident does not
@@ -176,6 +195,18 @@ delegates.
   representative when a delegate skips, though the vote really goes to the
   delegate's own delegate (the history has no chains to learn from), and
   another rule could change everyone's onward choices.
+  The personal proxy has its own perfect-information choice: the same single
+  choice of one person for every topic, made from each candidate's expected
+  delivery averaged over topics, weighted by each topic's share of the scored
+  questions, under the same rule of beating the representative's.
+- **Dilution and bundling (Revision 11).** Stand-in fidelity read as a ladder:
+  3, then the personal proxy by record, then 4, then the personal proxy and
+  the per-topic choice with perfect information. Two steps split liquid
+  democracy's difference from 3, each by record and with perfect
+  information: 3 to the proxy (dilution) and the proxy to the per-topic
+  choice (bundling, a step in fidelity, not the bundling measure below). The
+  gap between each choice by record and its perfect-information counterpart
+  shows what finding a stand-in from records costs each.
 - **What the fallback contributes.** Arrangement 4's delegations counted
   with arrangement 5's fallback. Against 4 this isolates the fallback itself;
   against 5, how skipped votes count when choosing.
@@ -389,6 +420,15 @@ questions:
   than in v1; the smoke run measures it.
 - `scripts/build_liquid_story.py` reads the new outputs. v1's data stays for
   `/liquid/study`.
+- The personal proxy (Revision 11) runs in its own run, the ladder
+  (`delegation/model/ladder.py`, `scripts/run_liquid_ladder.py`): the
+  arrangements of the dilution-and-bundling ladder on the main run's 200
+  cities and the three belief-structure sweep points, at every level of the
+  dial, published in `eval/benchmarks/delegation_model_proxy_v1/`. It repeats
+  3, 4 and the per-topic perfect-information choice, and those results are the
+  main and sweep runs' exactly, which the benchmark checks city by city. The
+  story export adds the two proxy arrangements and their contrasts to
+  `model.json` beside the existing results, which it leaves unchanged.
 - The essay's Part 1 is rebuilt on the model. v1's verdict box and "Why the
   gate was the wrong test" move to the study page.
 
@@ -511,3 +551,32 @@ body text above is updated to match.
    arrangement differs from another.
 10. **The sweeps grow from 18 to 20 points** (items 4 and 8), and the compute
     note is updated.
+
+**2026-12-09, the personal proxy (Ben's request, for the essay's revised
+thesis):**
+
+11. **Two arrangements are added: the personal proxy, by record and with
+    perfect information.** Each resident hands every topic to one person,
+    chosen by agreement over their whole record (every topic pooled), under
+    arrangement 4's rules: your own vote first, the same luck correction
+    (one beta-binomial prior over the pooled counts for candidate pairs, one
+    for resident-representative pairs), delegating only if the candidate's
+    corrected estimate beats the representative's on the same questions,
+    chains followed, the representative fallback. The perfect-information
+    proxy makes the same single choice from each candidate's expected
+    delivery averaged over topics, weighted by each topic's share of the
+    scored questions (equal in every point run). Reason: liquid democracy
+    changes two things against arrangement 3, and comparing 4 with 3 cannot
+    say which one makes the difference. Choosing your own stand-in removes
+    dilution (a representative shared with, and elected by, the district);
+    choosing one per topic removes bundling (one stand-in for every topic).
+    The proxy sits between them, so 3 to the proxy measures dilution and the
+    proxy to 4 bundling, under records and under perfect information. v1's
+    pre-freeze check on CES respondents suggested most of the gain is the
+    first step, and the model had no arm to show it. The two arrangements run
+    in their own run, the ladder (`delegation/model/ladder.py`), on the main
+    run's 200 cities and the three belief-structure points, at every level of
+    the dial, published as `eval/benchmarks/delegation_model_proxy_v1`. The
+    main and sweep runs stay as published; the ladder's 3, 4 and per-topic
+    perfect-information choice are theirs exactly, which the benchmark checks
+    city by city.

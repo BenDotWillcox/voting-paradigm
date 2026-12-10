@@ -414,16 +414,34 @@ def _prepare(out: Path, mode: str, allow_dirty: bool, state: CodeState) -> None:
     """
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
-    if state.dirty and mode != "smoke" and not allow_dirty:
+    bind(out, manifest(mode, state), BOUND, committed=mode != "smoke", allow_dirty=allow_dirty)
+
+
+def bind(
+    out: Path,
+    current: Mapping[str, Any],
+    bound: Sequence[str],
+    *,
+    committed: bool,
+    allow_dirty: bool,
+) -> None:
+    """
+    Bind a run directory to `current`, a manifest: a resumed run must match
+    it on every `bound` field, and a new manifest is never created beside
+    city records of unknown provenance. A run that must come from a
+    committed checkout (`committed`) refuses uncommitted changes unless
+    `allow_dirty` (development only).
+    """
+    if current["dirty"] and committed and not allow_dirty:
         raise RuntimeError(
-            "the checkout has uncommitted changes; main and sweep runs must come from a "
-            "committed state (pass allow_dirty only for development)"
+            "the checkout has uncommitted changes; main, sweep and ladder runs must come "
+            "from a committed state (pass allow_dirty only for development)"
         )
     path = out / MANIFEST
-    current = manifest(mode, state)
+    current = dict(current)
     if path.exists():
         recorded = json.loads(path.read_text(encoding="utf-8"))
-        for key in BOUND:
+        for key in bound:
             if recorded.get(key) != current[key]:
                 raise RuntimeError(
                     f"{out} holds a run with a different {key}; use another directory"
@@ -451,18 +469,26 @@ def run(
     allow_dirty: bool = False,
     state: CodeState | None = None,
     progress: Callable[[int, int], None] | None = None,
+    *,
+    work: Callable[[CityTask], tuple[dict[str, Any], float]] | None = None,
+    prepare: Callable[[Path, str, bool, CodeState], None] | None = None,
 ) -> int:
     """
     Run every task not yet recorded in `out`, writing each city as it
     finishes. A failed city does not stop the others: every success is
     written and the failures are raised together at the end, so a retry
     repeats only unfinished cities. Returns how many cities were written.
-    `state` overrides the git check (tests).
+    `state` overrides the git check (tests). `work` runs one city and
+    `prepare` binds the directory to its manifest: this module's
+    `run_task` and `_prepare` by default, another run's (`ladder`) when
+    given; `work` must be a module-level function, for the worker processes.
     """
     state = state or code_state()
+    work = work or run_task
+    prepare = prepare or _prepare
     out.mkdir(parents=True, exist_ok=True)
     with _Lock(out):
-        _prepare(out, mode, allow_dirty, state)
+        prepare(out, mode, allow_dirty, state)
         if (out / CITIES).exists():
             for stray in (out / CITIES).glob("*/*.tmp"):
                 stray.unlink()
@@ -489,7 +515,7 @@ def run(
 
         if workers <= 1:
             for task in todo:
-                record(task, lambda t=task: run_task(t))  # type: ignore[misc]
+                record(task, lambda t=task: work(t))  # type: ignore[misc]
         else:
             os.environ.setdefault("OMP_NUM_THREADS", "1")
             os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
@@ -497,7 +523,7 @@ def run(
             futures: dict[Future[tuple[dict[str, Any], float]], CityTask] = {}
             try:
                 for task in todo:
-                    futures[pool.submit(run_task, task)] = task
+                    futures[pool.submit(work, task)] = task
                 for future in as_completed(futures):
                     record(futures[future], future.result)
             except BaseException:
@@ -599,20 +625,26 @@ def _summarise(columns: Mapping[Key, Sequence[float]]) -> dict[str, Any]:
     return nested
 
 
-def summarise_point(cities: Sequence[CityValues]) -> dict[str, Any]:
+def summarise_point(
+    cities: Sequence[CityValues],
+    *,
+    order: Sequence[str] = ORDER,
+    contrasts: Mapping[str, tuple[str, str]] = CONTRASTS,
+) -> dict[str, Any]:
     """
     One point's summaries, from its cities in position order: every
     measure's spread over cities, and every declared difference between
-    arrangements city by city.
+    arrangements city by city (this run's arrangements and differences by
+    default).
     """
     out: dict[str, Any] = {}
     for level in DIAL:
         label = level_label(level)
         columns: dict[Key, list[float]] = {}
-        for name in ORDER:
+        for name in order:
             for measure in cities[0][label][name]:
                 columns["arrangements", name, measure] = [c[label][name][measure] for c in cities]
-        for contrast, (first, second) in CONTRASTS.items():
+        for contrast, (first, second) in contrasts.items():
             for measure in CONTRAST_MEASURES:
                 columns["contrasts", contrast, measure] = [
                     c[label][first][measure] - c[label][second][measure] for c in cities
@@ -621,11 +653,18 @@ def summarise_point(cities: Sequence[CityValues]) -> dict[str, Any]:
     return out
 
 
-def gaps(sweep: Mapping[int, CityValues], base: Mapping[int, CityValues]) -> dict[str, Any]:
+def gaps(
+    sweep: Mapping[int, CityValues],
+    base: Mapping[int, CityValues],
+    *,
+    order: Sequence[str] = ORDER,
+    contrasts: Mapping[str, tuple[str, str]] = CONTRASTS,
+) -> dict[str, Any]:
     """
     A sweep point against its baseline, city by city at the same positions:
     every arrangement's gap on the gap measures it has, and the gap in every
-    declared difference between arrangements.
+    declared difference between arrangements (this run's arrangements and
+    differences by default).
     """
     positions = sorted(set(sweep) & set(base))
     out: dict[str, Any] = {"cities": len(positions), "levels": {}}
@@ -636,14 +675,14 @@ def gaps(sweep: Mapping[int, CityValues], base: Mapping[int, CityValues]) -> dic
         here = [sweep[p][label] for p in positions]
         there = [base[p][label] for p in positions]
         columns: dict[Key, list[float]] = {}
-        for name in ORDER:
+        for name in order:
             for measure in GAP_MEASURES:
                 if measure in here[0][name]:
                     columns["arrangements", name, measure] = [
                         a[name][measure] - b[name][measure]
                         for a, b in zip(here, there, strict=True)
                     ]
-        for contrast, (first, second) in CONTRASTS.items():
+        for contrast, (first, second) in contrasts.items():
             for measure in CONTRAST_MEASURES:
                 columns["contrasts", contrast, measure] = [
                     (a[first][measure] - a[second][measure])

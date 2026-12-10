@@ -32,6 +32,7 @@ FRONTIER = ROOT / "eval" / "benchmarks" / "delegation_frontier_v1"
 EVERYONE = ROOT / "eval" / "benchmarks" / "delegation_everyone_votes_v1"
 FALLBACK = ROOT / "eval" / "benchmarks" / "delegation_fallback_v1"
 MODEL = ROOT / "eval" / "benchmarks" / "delegation_model_v1"
+PROXY = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_v1"
 CODES = set("MNmcn")
 
 
@@ -271,10 +272,22 @@ class TestModel:
         assert model["quoted_level"] == "0.5" and model["cities"] == 200
         assert model["contrasts"] == manifest["main"]["declared"]["contrasts"]
 
+    @staticmethod
+    def _csv(path: Path) -> list[dict[str, str]]:
+        with path.open(encoding="utf-8", newline="") as handle:
+            return list(csv.DictReader(handle))
+
     def test_every_main_summary_is_in_its_place(self, model: dict[str, Any]) -> None:
         index = {label: i for i, label in enumerate(model["levels"])}
-        with (MODEL / "main.csv").open(encoding="utf-8", newline="") as handle:
-            rows = list(csv.DictReader(handle))
+        rows = self._csv(MODEL / "main.csv")
+        # The ladder's summaries: those it shares with the model run are the
+        # model run's rows exactly, the rest are its own
+        own = {(r["section"], r["name"]) for r in rows}
+        ladder = self._csv(PROXY / "main.csv")
+        for row in ladder:
+            if (row["section"], row["name"]) in own:
+                assert row in rows, row
+        rows += [r for r in ladder if (r["section"], r["name"]) not in own]
         for row in rows:
             summary = model["main"][row["section"]][row["name"]][row["measure"]]
             for field in model["fields"]:
@@ -300,6 +313,55 @@ class TestModel:
         for p, meta in zip(model["sweeps"], points, strict=True):
             assert (p["family"], p["label"], p["baseline"]) == (meta["family"], meta["label"], meta["baseline"])
             assert p["cities"] == 48
+
+    def test_every_ladder_sweep_summary_is_in_its_place(self, model: dict[str, Any]) -> None:
+        index = {label: i for i, label in enumerate(model["levels"])}
+        sweeps = {p["point"]: p for p in model["sweeps"]}
+        ladder = self._csv(PROXY / "sweeps.csv")
+        assert sorted({r["point"] for r in ladder}) == sorted(model["proxy"]["sweeps"])
+        model_rows = {
+            (r["point"], r["level"], r["section"], r["name"], r["measure"]): r
+            for r in self._csv(MODEL / "sweeps.csv")
+        }
+        for row in ladder:
+            key = (row["point"], row["level"], row["section"], row["name"], row["measure"])
+            if key in model_rows:
+                # A summary both runs give is the model run's exactly
+                assert row == model_rows[key], key
+            point = sweeps[row["point"]]
+            for side in ("own", "gap"):
+                summary = point[side][row["section"]][row["name"]][row["measure"]]
+                for field in model["fields"]:
+                    value = self._cell(field, row[f"{side}_{field}"])
+                    assert summary[field][index[row["level"]]] == value, (side, row)
+        # Only the points the ladder ran on gain the proxy
+        for p in model["sweeps"]:
+            gained = "proxy_representative_fallback" in p["own"]["arrangements"]
+            assert gained == (p["point"] in model["proxy"]["sweeps"]), p["point"]
+
+    def test_the_proxy_is_labelled_and_bound_to_its_run(self, model: dict[str, Any]) -> None:
+        manifest = json.loads((PROXY / "manifest.json").read_text(encoding="utf-8"))
+        meta = json.loads((PROXY / "metadata.json").read_text(encoding="utf-8"))
+        proxy = model["proxy"]
+        assert proxy["label"] == "model" and proxy["source"] == "eval/benchmarks/delegation_model_proxy_v1"
+        assert proxy["run_commit"] == manifest["commit"] and proxy["development"] == meta["development"]
+        assert proxy["cities"] == model["cities"] == 200
+        declared = manifest["declared"]
+        assert proxy["ladder"] == [
+            "representative_with_direct",
+            "proxy_representative_fallback",
+            "liquid_representative_fallback",
+            "perfect_proxy_representative_fallback",
+            "perfect_representative_fallback",
+        ]
+        assert proxy["arrangements"] == ["proxy_representative_fallback", "perfect_proxy_representative_fallback"]
+        # Each difference is declared once: the model run's in "contrasts", the
+        # ladder's own in "proxy", and the ones both declare alike
+        for name, pair in declared["contrasts"].items():
+            assert model["contrasts"].get(name, proxy["contrasts"].get(name)) == pair, name
+        assert not set(proxy["contrasts"]) & set(model["contrasts"])
+        assert list(model["main"]["arrangements"])[-2:] == proxy["arrangements"]
+        assert [p["point"] for p in model["sweeps"] if p["family"] == "belief_structure"] == proxy["sweeps"]
 
 
 class TestCity:

@@ -1,0 +1,6 @@
+# The city records (about 4 MB) and the report (about 0.7 MB) stay local.
+# metadata.json keeps their hashes, and `python -m eval.delegation_model_proxy
+# publish` regenerates them byte for byte from the recorded run (see
+# README.md, "Reproduce").
+cities.jsonl.gz
+report.json.gz

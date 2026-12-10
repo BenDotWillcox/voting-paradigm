@@ -29,7 +29,11 @@ public/data/liquid-story/:
                  summary its benchmark committed
                  (eval/benchmarks/delegation_model_v1), the main run and each
                  sweep point with its change against its baseline, as one
-                 array per field across the dial. No page reads it yet
+                 array per field across the dial; and, beside them, the
+                 personal proxy from the ladder's run
+                 (eval/benchmarks/delegation_model_proxy_v1), whose shared
+                 summaries must be the model run's exactly. No page reads it
+                 yet
 - manifest.json  SHA-256 of every input and output, city.json and
                  model-city.json included
 
@@ -67,6 +71,11 @@ MODEL: Final = ROOT / "eval" / "benchmarks" / "delegation_model_v1"
 # The model benchmark's committed summaries; its city records and sweeps
 # report stay local, so the story never needs them
 MODEL_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json")
+# The ladder's run: the personal proxy beside 3, 4 and the
+# perfect-information choice (model card, Revision 11); its committed
+# summaries, as for the model benchmark
+PROXY: Final = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_v1"
+PROXY_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json", "metadata.json")
 # One summary over cities, as the benchmark gives it: how many cities it is
 # defined on, the mean with the uncertainty of that mean (a 95% t-interval),
 # and the middle 95% of city values
@@ -518,7 +527,7 @@ def _model() -> dict[str, Any]:
         sweep_rows.setdefault(row["point"], []).append(row)
     if list(sweep_rows) != [p["point"] for p in points[1:]]:
         raise ValueError("sweeps.csv does not hold exactly the points of points.csv")
-    return {
+    model = {
         "label": "model",
         "source": "eval/benchmarks/delegation_model_v1",
         "run_commit": run["commit"],
@@ -541,6 +550,82 @@ def _model() -> dict[str, Any]:
             }
             for p in points[1:]
         ],
+    }
+    _add_proxy(model)
+    return model
+
+
+def _merge(here: dict[str, Any], tree: dict[str, Any], where: str) -> list[str]:
+    """
+    Add the ladder's summaries in `tree` to the model's in `here` (both
+    section, name, measure): a name the model run already gives must be
+    given exactly as it gives it, and is left as it is; a new name is added
+    after the others. Returns the names added, in order.
+    """
+    added = []
+    for section, names in tree.items():
+        for name, measures in names.items():
+            if name in here[section]:
+                if here[section][name] != measures:
+                    raise ValueError(f"the ladder's {section} {name} ({where}) is not the model run's")
+                continue
+            here[section][name] = measures
+            if section == "arrangements":
+                added.append(name)
+    return added
+
+
+def _add_proxy(model: dict[str, Any]) -> None:
+    """
+    The personal proxy, from the ladder's run (model card, Revision 11), in
+    place: its two arrangements and its new differences beside the others,
+    in the main run and in the three belief-structure points it ran on, and
+    what it is under "proxy". The ladder's 3, 4 and per-topic
+    perfect-information choice, and the differences it shares, must be the
+    model run's summaries exactly; nothing the model run gave is changed.
+    """
+    manifest = json.loads((PROXY / "manifest.json").read_text(encoding="utf-8"))
+    meta = json.loads((PROXY / "metadata.json").read_text(encoding="utf-8"))
+    declared = manifest["declared"]
+    levels: list[str] = model["levels"]
+    if declared["dial"] != levels:
+        raise ValueError("the ladder ran on another dial")
+    for name, pair in declared["contrasts"].items():
+        if name in model["contrasts"] and model["contrasts"][name] != pair:
+            raise ValueError(f"the ladder declares {name} otherwise than the model run")
+    points = _rows(PROXY / "points.csv")
+    if points[0]["point"] != "main" or int(points[0]["cities"]) != model["cities"]:
+        raise ValueError("the ladder's first point is not the model's main run")
+    added = _merge(model["main"], _model_tree(_rows(PROXY / "main.csv"), levels), "main")
+    sweep_rows: dict[str, list[dict[str, str]]] = {}
+    for row in _rows(PROXY / "sweeps.csv"):
+        sweep_rows.setdefault(row["point"], []).append(row)
+    sweeps = {entry["point"]: entry for entry in model["sweeps"]}
+    for p in points[1:]:
+        entry = sweeps[p["point"]]
+        if p["baseline"] != entry["baseline"] or int(p["paired_cities"]) != entry["cities"]:
+            raise ValueError(f"the ladder's {p['point']} is not the model run's point")
+        for side in ("own", "gap"):
+            tree = _model_tree(sweep_rows[p["point"]], levels, f"{side}_")
+            _merge(entry[side], tree, f"{p['point']} {side}")
+    model["proxy"] = {
+        "label": "model",
+        "source": "eval/benchmarks/delegation_model_proxy_v1",
+        "run_commit": manifest["commit"],
+        # A run made from uncommitted code, until it is made again from a commit
+        "development": meta["development"],
+        "cities": int(points[0]["cities"]),
+        # From representative democracy with direct voting to liquid
+        # democracy through the personal proxy: by record, then with
+        # perfect information
+        "ladder": [name for name in declared["order"] if name != "full_turnout"],
+        # The arrangements and differences only the ladder gives; the rest are
+        # the model run's, checked equal
+        "arrangements": added,
+        "contrasts": {
+            name: pair for name, pair in declared["contrasts"].items() if name not in model["contrasts"]
+        },
+        "sweeps": [p["point"] for p in points[1:]],
     }
 
 
@@ -629,6 +714,10 @@ def manifest(outputs: dict[str, bytes]) -> dict[str, Any]:
             **{
                 f"eval/benchmarks/delegation_model_v1/{name}": sha256((MODEL / name).read_bytes())
                 for name in MODEL_INPUTS
+            },
+            **{
+                f"eval/benchmarks/delegation_model_proxy_v1/{name}": sha256((PROXY / name).read_bytes())
+                for name in PROXY_INPUTS
             },
         },
         "outputs": {name: sha256(body) for name, body in outputs.items()},
