@@ -15,3 +15,14 @@ export const storySerif = localFont({
   variable: "--font-newsreader",
   display: "swap",
 });
+
+/**
+ * Mono for small labels in the liquid essay's title block and figure
+ * panels (kickers, bylines, figure kinds), never for prose or data.
+ */
+export const storyMono = localFont({
+  src: "../../app/fonts/JetBrainsMono.woff2",
+  weight: "100 800",
+  variable: "--font-story-mono-face",
+  display: "swap",
+});

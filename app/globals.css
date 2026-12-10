@@ -987,6 +987,7 @@
   --color-story-rule: var(--story-rule);
   --color-story-accent: var(--story-accent);
   --font-story-serif: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  --font-story-mono: var(--font-story-mono-face), ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 
 .story {
