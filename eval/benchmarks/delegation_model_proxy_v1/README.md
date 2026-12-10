@@ -9,15 +9,15 @@ a model, not a hypothesis test: every reading below is what happens *in this
 model*. The model's main and sweep runs stay as published in
 [`delegation_model_v1`](../delegation_model_v1/README.md); this run repeats
 their 3, 4 and P4 on the same cities, and those results are theirs exactly
-(checked city by city, below).
+(checked city by city, below). The same ladder on the record-length points
+and the judging point is a second run,
+[`delegation_model_proxy_record_v1`](../delegation_model_proxy_record_v1/README.md).
 
 It is a simulation: no participant data, no model calls, no real voters.
-**This is a development run**: it was made from uncommitted code on top of
-commit `3e62ed9`, and `metadata.json` records it as such
-(`"development": true`). It is to be made again from the commit that holds
-the code before it is published; the code is deterministic, so the numbers
-will not change. The run took 9.4 minutes on 14 workers (about 22 seconds per
-city on one worker, for all eleven levels of the dial).
+The run was made from commit `f528422` on a clean checkout and took 10.1
+minutes on 14 workers (about 24 seconds per city on one worker, for all
+eleven levels of the dial). A development run of the same code, made before
+it was committed, gave the same city records and summaries byte for byte.
 
 ## What was run
 
@@ -128,7 +128,7 @@ At 50% turnout:
 
 ```bash
 python -m scripts.run_liquid_ladder run            # about 10 minutes on 14 workers
-python -m eval.delegation_model_proxy publish      # add --development for uncommitted code
+python -m eval.delegation_model_proxy publish      # --development for uncommitted code
 python -m eval.delegation_model_proxy verify
 ```
 

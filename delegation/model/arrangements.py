@@ -292,7 +292,11 @@ def run_model(
 
 
 def run_ladder(
-    city: City, agreement: Agreement, *, router: Router | None = None
+    city: City,
+    agreement: Agreement,
+    *,
+    router: Router | None = None,
+    choice: Choice | None = None,
 ) -> Mapping[str, Result]:
     """
     The full-turnout reference and the ladder from representation to liquid
@@ -306,6 +310,9 @@ def run_ladder(
         agreement: The city's agreement on new questions (`perfect`)
         router: Router errors for every delegating result; exact routing by
             default
+        choice: Arrangement 4's delegations, for a point that judges
+            candidates another way; by record on the topic's record alone by
+            default
     """
     fallback = FALLBACK_REPRESENTATIVE
     return {
@@ -318,7 +325,7 @@ def run_ladder(
             router=router,
             arrangement=PROXY_REPRESENTATIVE_FALLBACK,
         ),
-        REPRESENTATIVE_FALLBACK: liquid(city, fallback, router=router),
+        REPRESENTATIVE_FALLBACK: liquid(city, fallback, choice=choice, router=router),
         PERFECT_PROXY_REPRESENTATIVE_FALLBACK: liquid(
             city,
             fallback,

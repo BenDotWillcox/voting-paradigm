@@ -1,7 +1,7 @@
 {
   "beliefs_sha256": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86",
   "benchmark_id": "delegation_model_proxy_v1",
-  "development": true,
+  "development": false,
   "environment": {
     "numpy": "2.4.6",
     "python": "3.11.3",
@@ -30,13 +30,13 @@
   "outputs": {
     "cities.jsonl.gz": "02dc8a74264ec6f4ac6e3be54acad479e3bd4ae4121baa207022a4772694a6f5",
     "main.csv": "2dfb4052d65de7c8bdf688fc342f11de580e174684a2dc62a7da43551a738202",
-    "manifest.json": "934cf0fd00d3d5c3ecb716c2cd3623ea98b41a3d46577de76b50665d0320e14e",
+    "manifest.json": "6af84ac9ff405fa4045cbcf9c3db7ec3648a51dce434e7f399f67bac67ed60d3",
     "points.csv": "32ad7acfb7355d3f3a651fbdacc22e39f28d61b1d45eb7bd0910f35126a5ec43",
-    "report.json.gz": "6a4c2a8a85b5e3010c24349bedd8acd10ba69313b43381ca5c5658839edfc4e8",
+    "report.json.gz": "bba013de9c7b2584f996407b2134eafa161ba68bafd2f393421eca4f92aad281",
     "sweeps.csv": "510d4bd29b5f6ac8ce9482a74b511334f8654fca304c20b2e92e288e053d869c"
   },
   "participant_data": false,
-  "run_commit": "3e62ed9f69d6895dcdaa653c842e5b6d2c012686",
+  "run_commit": "f5284227de65e37ef60d40d9bf6d7ce48acaac8f",
   "runs": {
     "cities": 344,
     "points": 4
@@ -49,6 +49,6 @@
   ],
   "shared_with": "eval/benchmarks/delegation_model_v1",
   "source_sha256_lf_normalized": {
-    "eval/delegation_model_proxy.py": "35697d0ff0ce1707c7456a1924ba244a879914a17969a0a30aacc7019f7ee62f"
+    "eval/delegation_model_proxy.py": "a81d82a033169406a0a3e44b546dbe9376ff5242301ae5589cd2094714cf6969"
   }
 }

@@ -33,6 +33,7 @@ EVERYONE = ROOT / "eval" / "benchmarks" / "delegation_everyone_votes_v1"
 FALLBACK = ROOT / "eval" / "benchmarks" / "delegation_fallback_v1"
 MODEL = ROOT / "eval" / "benchmarks" / "delegation_model_v1"
 PROXY = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_v1"
+PROXY_RECORD = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_record_v1"
 CODES = set("MNmcn")
 
 
@@ -314,11 +315,16 @@ class TestModel:
             assert (p["family"], p["label"], p["baseline"]) == (meta["family"], meta["label"], meta["baseline"])
             assert p["cities"] == 48
 
-    def test_every_ladder_sweep_summary_is_in_its_place(self, model: dict[str, Any]) -> None:
+    @pytest.mark.parametrize("record", [False, True], ids=["ladder", "record"])
+    def test_every_ladder_sweep_summary_is_in_its_place(
+        self, model: dict[str, Any], record: bool
+    ) -> None:
         index = {label: i for i, label in enumerate(model["levels"])}
         sweeps = {p["point"]: p for p in model["sweeps"]}
-        ladder = self._csv(PROXY / "sweeps.csv")
-        assert sorted({r["point"] for r in ladder}) == sorted(model["proxy"]["sweeps"])
+        proxy = model["proxy"]
+        ladder = self._csv((PROXY_RECORD if record else PROXY) / "sweeps.csv")
+        names = proxy["record"]["sweeps"] if record else proxy["sweeps"]
+        assert sorted({r["point"] for r in ladder}) == sorted(names)
         model_rows = {
             (r["point"], r["level"], r["section"], r["name"], r["measure"]): r
             for r in self._csv(MODEL / "sweeps.csv")
@@ -334,10 +340,26 @@ class TestModel:
                 for field in model["fields"]:
                     value = self._cell(field, row[f"{side}_{field}"])
                     assert summary[field][index[row["level"]]] == value, (side, row)
-        # Only the points the ladder ran on gain the proxy
+        # Only the points a ladder run ran on gain the proxy
+        ran = {*proxy["sweeps"], *proxy["record"]["sweeps"]}
         for p in model["sweeps"]:
             gained = "proxy_representative_fallback" in p["own"]["arrangements"]
-            assert gained == (p["point"] in model["proxy"]["sweeps"]), p["point"]
+            assert gained == (p["point"] in ran), p["point"]
+
+    def test_the_record_run_is_labelled_and_bound_to_its_run(self, model: dict[str, Any]) -> None:
+        manifest = json.loads((PROXY_RECORD / "manifest.json").read_text(encoding="utf-8"))
+        meta = json.loads((PROXY_RECORD / "metadata.json").read_text(encoding="utf-8"))
+        record = model["proxy"]["record"]
+        assert record["source"] == "eval/benchmarks/delegation_model_proxy_record_v1"
+        assert record["run_commit"] == manifest["commit"]
+        assert record["development"] == meta["development"]
+        assert record["sweeps"] == [
+            "record_length.10_per_topic",
+            "record_length.20_per_topic",
+            "record_length.100_per_topic",
+            "judging.also_by_other_topics",
+        ]
+        assert not set(record["sweeps"]) & set(model["proxy"]["sweeps"])
 
     def test_the_proxy_is_labelled_and_bound_to_its_run(self, model: dict[str, Any]) -> None:
         manifest = json.loads((PROXY / "manifest.json").read_text(encoding="utf-8"))

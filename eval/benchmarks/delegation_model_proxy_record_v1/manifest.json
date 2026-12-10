@@ -1,0 +1,220 @@
+{
+  "ladder_version": 1,
+  "mode": "ladder_record",
+  "commit": "f5284227de65e37ef60d40d9bf6d7ce48acaac8f",
+  "dirty": true,
+  "diff_sha256": "105106746ec79f41757f290489dd2bdd34fdd2cd277fe7ac9f732686a512b690",
+  "beliefs_sha256": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86",
+  "declared": {
+    "dial": [
+      "0.1",
+      "0.2",
+      "0.3",
+      "0.4",
+      "0.45",
+      "0.5",
+      "0.6",
+      "0.7",
+      "0.8",
+      "0.9",
+      "everyone"
+    ],
+    "quoted_level": "0.5",
+    "main_cities": 200,
+    "sweep_positions": 48,
+    "primary_seed_base": 1000000000,
+    "office_rate": 0.96,
+    "perfect_questions_per_topic": 1000,
+    "record_bins": [
+      0,
+      1,
+      5,
+      10,
+      25
+    ],
+    "order": [
+      "full_turnout",
+      "representative_with_direct",
+      "proxy_representative_fallback",
+      "liquid_representative_fallback",
+      "perfect_proxy_representative_fallback",
+      "perfect_representative_fallback"
+    ],
+    "contrasts": {
+      "proxy_minus_3": [
+        "proxy_representative_fallback",
+        "representative_with_direct"
+      ],
+      "perfect_proxy_minus_3": [
+        "perfect_proxy_representative_fallback",
+        "representative_with_direct"
+      ],
+      "4_minus_proxy": [
+        "liquid_representative_fallback",
+        "proxy_representative_fallback"
+      ],
+      "perfect_4_minus_perfect_proxy": [
+        "perfect_representative_fallback",
+        "perfect_proxy_representative_fallback"
+      ],
+      "4_minus_3": [
+        "liquid_representative_fallback",
+        "representative_with_direct"
+      ],
+      "perfect_4_minus_3": [
+        "perfect_representative_fallback",
+        "representative_with_direct"
+      ],
+      "perfect_minus_record_proxy": [
+        "perfect_proxy_representative_fallback",
+        "proxy_representative_fallback"
+      ],
+      "perfect_minus_record_4": [
+        "perfect_representative_fallback",
+        "liquid_representative_fallback"
+      ]
+    },
+    "points": {
+      "main": {
+        "family": "main",
+        "label": "main run",
+        "city": {
+          "family": "primary",
+          "label": "primary settings",
+          "population": "fitted",
+          "history_per_topic": 50,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "record_length.10_per_topic": {
+        "family": "record_length",
+        "label": "10 per topic",
+        "city": {
+          "family": "history",
+          "label": "10 per topic",
+          "population": "fitted",
+          "history_per_topic": 10,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "record_length.20_per_topic": {
+        "family": "record_length",
+        "label": "20 per topic",
+        "city": {
+          "family": "history",
+          "label": "20 per topic",
+          "population": "fitted",
+          "history_per_topic": 20,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "record_length.100_per_topic": {
+        "family": "record_length",
+        "label": "100 per topic",
+        "city": {
+          "family": "history",
+          "label": "100 per topic",
+          "population": "fitted",
+          "history_per_topic": 100,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "judging.also_by_other_topics": {
+        "family": "judging",
+        "label": "also by other topics",
+        "city": {
+          "family": "primary",
+          "label": "primary settings",
+          "population": "fitted",
+          "history_per_topic": 50,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "two_level",
+        "willing_share": 1.0
+      }
+    },
+    "main_positions": 48
+  },
+  "python": "3.11.3",
+  "numpy": "2.4.6",
+  "scipy": "1.17.1",
+  "started": "2026-12-10T00:42:22.333895+00:00"
+}

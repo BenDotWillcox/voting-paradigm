@@ -7,10 +7,13 @@ choice (`delegation.model.ladder`; model card, Revision 11).
       The main run's 200 cities and the three belief-structure points' 48,
       at every level of the dial, then the analysis. Run only from a
       committed checkout (--allow-dirty for development).
+  python -m scripts.run_liquid_ladder run --mode ladder_record
+      The record run (model card, Revision 12): the main run's first 48
+      cities, the three record-length points and the judging point.
   python -m scripts.run_liquid_ladder analyse
       Write report.json and report.md for a finished (or partial) run.
 
-Output defaults to .cache/liquid-model/ladder/ (Git-ignored). Each finished
+Output defaults to .cache/liquid-model/<mode>/ (Git-ignored). Each finished
 city is written atomically to its own file, so a run resumes where it
 stopped.
 """
@@ -26,7 +29,10 @@ from pathlib import Path
 from delegation.model import ladder
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_OUT = ROOT / ".cache" / "liquid-model" / ladder.MODE
+
+
+def _default_out(mode: str) -> Path:
+    return ROOT / ".cache" / "liquid-model" / mode
 
 
 def _analyse(out: Path, allow_reanalysis: bool) -> None:
@@ -44,24 +50,27 @@ def main() -> None:
     )
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run")
-    run.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    run.add_argument("--mode", choices=tuple(ladder.MODES), default=ladder.MODE)
+    run.add_argument("--out", type=Path)
     run.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     run.add_argument("--allow-dirty", action="store_true", help="development only")
     report = sub.add_parser("analyse")
-    report.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    report.add_argument("--mode", choices=tuple(ladder.MODES), default=ladder.MODE)
+    report.add_argument("--out", type=Path)
     report.add_argument(
         "--allow-reanalysis",
         action="store_true",
         help="analyse with different code, recording both",
     )
     args = parser.parse_args()
+    args.out = args.out or _default_out(args.mode)
 
     if args.command == "analyse":
         _analyse(args.out, args.allow_reanalysis)
         return
 
-    count = len(ladder.tasks())
-    print(f"ladder: {count} cities into {args.out} with {args.workers} workers", flush=True)
+    count = len(ladder.tasks(args.mode))
+    print(f"{args.mode}: {count} cities into {args.out} with {args.workers} workers", flush=True)
     started = time.time()
 
     def progress(done: int, total: int) -> None:
@@ -74,7 +83,11 @@ def main() -> None:
 
     try:
         ran = ladder.run(
-            args.out, workers=args.workers, allow_dirty=args.allow_dirty, progress=progress
+            args.out,
+            mode=args.mode,
+            workers=args.workers,
+            allow_dirty=args.allow_dirty,
+            progress=progress,
         )
     except RuntimeError as error:
         sys.exit(str(error))

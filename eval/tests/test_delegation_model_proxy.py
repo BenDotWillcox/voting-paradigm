@@ -16,6 +16,7 @@ import pytest
 from delegation.model import ladder
 from delegation.model.scenarios import MAIN, baseline_of, point
 from eval import delegation_model as model_benchmark
+from eval.delegation_model import PublishError, _normal, main_csv
 from eval.delegation_model_proxy import (
     CITIES,
     LOCAL,
@@ -25,8 +26,6 @@ from eval.delegation_model_proxy import (
     RUN_COMMIT,
     SOURCE,
     SUMMARIES,
-    PublishError,
-    _normal,
     _source_sha256,
     check_against_model,
     check_manifest,
@@ -35,7 +34,6 @@ from eval.delegation_model_proxy import (
     has_report,
     load_cities,
     load_report,
-    main_csv,
     model_rows,
     reanalyse,
     sweeps_csv,

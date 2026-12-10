@@ -3,7 +3,9 @@
 **Status:** approved by Ben, 2026-12-08 (drafted 2026-12-07), and revised
 on 2026-12-08 and 2026-12-09 (see Revisions). The main and sweep runs are
 published in `eval/benchmarks/delegation_model_v1`; the personal proxy
-(Revision 11) runs in its own ladder run, `eval/benchmarks/delegation_model_proxy_v1`.
+(Revision 11) runs in its own ladder run, `eval/benchmarks/delegation_model_proxy_v1`,
+and on the record-length and judging points in a second, the record run
+(Revision 12), `eval/benchmarks/delegation_model_proxy_record_v1`.
 This card is now fixed: the runs below are the only source of numbers for
 `/liquid`, and any later change is a dated revision at the end of this file.
 
@@ -206,7 +208,11 @@ dilution and the proxy to 4 bundling.
   information: 3 to the proxy (dilution) and the proxy to the per-topic
   choice (bundling, a step in fidelity, not the bundling measure below). The
   gap between each choice by record and its perfect-information counterpart
-  shows what finding a stand-in from records costs each.
+  shows what finding a stand-in from records costs each. The record run
+  (Revision 12) reads the same ladder at the record-length points and the
+  judging point, to show whether a longer record, or judging candidates on a
+  topic by their other topics too, closes the per-topic choice's gap to the
+  proxy.
 - **What the fallback contributes.** Arrangement 4's delegations counted
   with arrangement 5's fallback. Against 4 this isolates the fallback itself;
   against 5, how skipped votes count when choosing.
@@ -429,6 +435,15 @@ questions:
   main and sweep runs' exactly, which the benchmark checks city by city. The
   story export adds the two proxy arrangements and their contrasts to
   `model.json` beside the existing results, which it leaves unchanged.
+- The record run (Revision 12, `python -m scripts.run_liquid_ladder run
+  --mode ladder_record`) runs the same ladder on the three record-length
+  points and the judging point, with the main run's positions 1 to 48
+  repeated as its baseline, published in
+  `eval/benchmarks/delegation_model_proxy_record_v1/`. Its repeat of the main
+  cities is checked equal to the ladder's records, and its 3, 4 and per-topic
+  perfect-information choice to the sweep run's. The story export adds the
+  proxy and the ladder's differences to those points' entries in
+  `model.json`.
 - The essay's Part 1 is rebuilt on the model. v1's verdict box and "Why the
   gate was the wrong test" move to the study page.
 
@@ -580,3 +595,23 @@ thesis):**
     main and sweep runs stay as published; the ladder's 3, 4 and per-topic
     perfect-information choice are theirs exactly, which the benchmark checks
     city by city.
+
+**2026-12-09, how much the record tells (Ben's request, after Revision 11's
+results):**
+
+12. **The ladder runs on the record-length points and the judging point,**
+    in a second run, the record run. Reason: in the main run, choosing by
+    record, the per-topic choice fell short of the proxy at every level,
+    while with perfect information it was slightly ahead. A topic's record
+    is an eighth of the record the proxy pools, so the shortfall may come
+    from too little information about candidates rather than from views
+    lining up. The record-length points (10, 20 and 100 past questions per
+    topic) show whether a longer record closes it, and the judging point
+    (candidates judged on a topic by their other topics too) whether
+    borrowing strength from other topics does. At the judging point only
+    arrangement 4's choice changes; the proxy and both perfect-information
+    choices are the main run's. The run repeats the main run's positions 1
+    to 48 as its own baseline, checked equal to the ladder's records, and is
+    published as `eval/benchmarks/delegation_model_proxy_record_v1`. The
+    ladder itself is unchanged, and was made again from the commit that
+    holds its code (`f528422`), with the same results.

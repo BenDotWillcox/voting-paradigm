@@ -76,6 +76,10 @@ MODEL_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json")
 # summaries, as for the model benchmark
 PROXY: Final = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_v1"
 PROXY_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json", "metadata.json")
+# The ladder's record run (Revision 12): the record-length points and the
+# judging point, against the main run's first 48 cities, which it repeats
+PROXY_RECORD: Final = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_record_v1"
+PROXY_RECORD_INPUTS: Final = ("sweeps.csv", "points.csv", "manifest.json", "metadata.json")
 # One summary over cities, as the benchmark gives it: how many cities it is
 # defined on, the mean with the uncertainty of that mean (a 95% t-interval),
 # and the middle 95% of city values
@@ -552,6 +556,7 @@ def _model() -> dict[str, Any]:
         ],
     }
     _add_proxy(model)
+    _add_proxy_record(model)
     return model
 
 
@@ -597,17 +602,7 @@ def _add_proxy(model: dict[str, Any]) -> None:
     if points[0]["point"] != "main" or int(points[0]["cities"]) != model["cities"]:
         raise ValueError("the ladder's first point is not the model's main run")
     added = _merge(model["main"], _model_tree(_rows(PROXY / "main.csv"), levels), "main")
-    sweep_rows: dict[str, list[dict[str, str]]] = {}
-    for row in _rows(PROXY / "sweeps.csv"):
-        sweep_rows.setdefault(row["point"], []).append(row)
-    sweeps = {entry["point"]: entry for entry in model["sweeps"]}
-    for p in points[1:]:
-        entry = sweeps[p["point"]]
-        if p["baseline"] != entry["baseline"] or int(p["paired_cities"]) != entry["cities"]:
-            raise ValueError(f"the ladder's {p['point']} is not the model run's point")
-        for side in ("own", "gap"):
-            tree = _model_tree(sweep_rows[p["point"]], levels, f"{side}_")
-            _merge(entry[side], tree, f"{p['point']} {side}")
+    _merge_sweeps(model, PROXY, points[1:])
     model["proxy"] = {
         "label": "model",
         "source": "eval/benchmarks/delegation_model_proxy_v1",
@@ -625,6 +620,59 @@ def _add_proxy(model: dict[str, Any]) -> None:
         "contrasts": {
             name: pair for name, pair in declared["contrasts"].items() if name not in model["contrasts"]
         },
+        "sweeps": [p["point"] for p in points[1:]],
+    }
+
+
+def _merge_sweeps(model: dict[str, Any], directory: Path, points: list[dict[str, str]]) -> None:
+    """
+    A ladder run's sweep points, merged into the model run's entries for
+    the same points (`_merge`): each must be the model run's point, with its
+    baseline and paired cities.
+    """
+    levels: list[str] = model["levels"]
+    sweep_rows: dict[str, list[dict[str, str]]] = {}
+    for row in _rows(directory / "sweeps.csv"):
+        sweep_rows.setdefault(row["point"], []).append(row)
+    if list(sweep_rows) != [p["point"] for p in points]:
+        raise ValueError(f"{directory.name}/sweeps.csv does not hold exactly its points")
+    sweeps = {entry["point"]: entry for entry in model["sweeps"]}
+    for p in points:
+        entry = sweeps[p["point"]]
+        if p["baseline"] != entry["baseline"] or int(p["paired_cities"]) != entry["cities"]:
+            raise ValueError(f"the ladder's {p['point']} is not the model run's point")
+        for side in ("own", "gap"):
+            tree = _model_tree(sweep_rows[p["point"]], levels, f"{side}_")
+            _merge(entry[side], tree, f"{p['point']} {side}")
+
+
+def _add_proxy_record(model: dict[str, Any]) -> None:
+    """
+    The ladder's record run (model card, Revision 12), in place: the personal
+    proxy and the ladder's differences at the record-length points and the
+    point that judges candidates by their other topics too, beside the model
+    run's, and what the run is under "proxy" -> "record". As for the ladder,
+    everything the model run gives must be given exactly as it gives it.
+    """
+    manifest = json.loads((PROXY_RECORD / "manifest.json").read_text(encoding="utf-8"))
+    meta = json.loads((PROXY_RECORD / "metadata.json").read_text(encoding="utf-8"))
+    ladder = json.loads((PROXY / "manifest.json").read_text(encoding="utf-8"))["declared"]
+    declared = manifest["declared"]
+    if declared["dial"] != model["levels"]:
+        raise ValueError("the record run ran on another dial")
+    if declared["order"] != ladder["order"] or declared["contrasts"] != ladder["contrasts"]:
+        raise ValueError("the record run declares other arrangements or differences than the ladder")
+    points = _rows(PROXY_RECORD / "points.csv")
+    if points[0]["point"] != "main" or int(points[0]["cities"]) != declared["main_positions"]:
+        raise ValueError("the record run's first point is not the main run's first cities")
+    _merge_sweeps(model, PROXY_RECORD, points[1:])
+    model["proxy"]["record"] = {
+        "source": "eval/benchmarks/delegation_model_proxy_record_v1",
+        "run_commit": manifest["commit"],
+        # A run made from uncommitted code, until it is made again from a commit
+        "development": meta["development"],
+        # How much the record tells: record length per topic, and judging
+        # candidates on a topic by their other topics too
         "sweeps": [p["point"] for p in points[1:]],
     }
 
@@ -718,6 +766,12 @@ def manifest(outputs: dict[str, bytes]) -> dict[str, Any]:
             **{
                 f"eval/benchmarks/delegation_model_proxy_v1/{name}": sha256((PROXY / name).read_bytes())
                 for name in PROXY_INPUTS
+            },
+            **{
+                f"eval/benchmarks/delegation_model_proxy_record_v1/{name}": sha256(
+                    (PROXY_RECORD / name).read_bytes()
+                )
+                for name in PROXY_RECORD_INPUTS
             },
         },
         "outputs": {name: sha256(body) for name, body in outputs.items()},

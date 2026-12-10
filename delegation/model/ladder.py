@@ -1,7 +1,8 @@
 """
-The ladder's run: the personal proxy beside representative democracy with
+The ladder's runs: the personal proxy beside representative democracy with
 direct voting (3), liquid democracy (4) and the perfect-information choice,
-on the main run's cities and the belief-structure sweep points.
+on the main run's cities and the belief-structure sweep points (the ladder),
+and on the record-length and judging sweep points (the record run).
 
 Model card (prompts/demo-5-model.md), Revision 11. Liquid democracy changes
 two things against arrangement 3, and the personal proxy (`proxy`) separates
@@ -22,6 +23,14 @@ benchmark checks that city by city where both runs' records are at hand
           belief-structure points (positions 1 to 48), at every level of the
           dial. Belief structure is where unbundling's value should show:
           views on one axis, or in blocks that cut across topics
+  record  a second run (model card, Revision 12) on how much the record
+          tells about candidates: the three record-length points (10, 20
+          and 100 past questions per topic) and the point that judges
+          candidates on a topic by their other topics too, each against the
+          main run's positions 1 to 48, which the run repeats so that it
+          holds its own baseline. The per-topic choice rests on an eighth of
+          the record the proxy pools; these points show whether a longer
+          record, or borrowing from other topics, closes that gap
   storage the model runner's (`runner.run`, one file per city, a lock, a
           manifest binding the run to one commit, its diff and every declared
           setting; main-style runs refuse uncommitted changes)
@@ -29,7 +38,8 @@ benchmark checks that city by city where both runs' records are at hand
           by city, and each belief-structure point against its baseline,
           city by city at the same positions: the one-factor point against
           the main run, the other two against the one-factor point, as in
-          the model's sweeps
+          the model's sweeps; at the record run's points, against the main
+          run's positions 1 to 48
 """
 
 from __future__ import annotations
@@ -55,7 +65,7 @@ from .arrangements import (
     run_ladder,
 )
 from .city import OFFICE_RATE
-from .estimates import JUDGED_BY_TOPIC
+from .estimates import FALLBACK_REPRESENTATIVE, JUDGED_BY_TOPIC, choose_by_record
 from .measures import RECORD_BINS, measure_all
 from .perfect import PERFECT_QUESTIONS_PER_TOPIC, _fitted_model, perfect_agreement
 from .runner import (
@@ -91,6 +101,13 @@ FAMILY: Final = "belief_structure"
 
 # The points the ladder runs on: the main run and the belief-structure sweep
 POINTS: Final = (MAIN_POINT, *(p for p in SWEEPS if p.family == FAMILY))
+
+# The record run: how much the record tells about candidates. It repeats the
+# main run's positions 1 to 48 as its own baseline
+RECORD_MODE: Final = "ladder_record"
+RECORD_FAMILIES: Final = ("record_length", "judging")
+RECORD_POINTS: Final = (MAIN_POINT, *(p for p in SWEEPS if p.family in RECORD_FAMILIES))
+MODES: Final = {MODE: POINTS, RECORD_MODE: RECORD_POINTS}
 
 # Every result of one level, in the order they are recorded
 ORDER: Final = (FULL_TURNOUT, *LADDER)
@@ -139,16 +156,38 @@ BOUND: Final = (
 )
 
 
-def tasks() -> list[CityTask]:
-    """The main run's 200 cities, then each belief-structure point's 48."""
-    return [CityTask(p.name, position) for p in POINTS for position in range(1, p.positions + 1)]
+def points_of(mode: str) -> tuple[ModelPoint, ...]:
+    """The points a run of `mode` holds, its baseline first."""
+    if mode not in MODES:
+        raise ValueError(f"the ladder's modes are {tuple(MODES)}")
+    return MODES[mode]
+
+
+def positions(p: ModelPoint, mode: str) -> int:
+    """How many cities of `p` a run of `mode` holds."""
+    if mode == RECORD_MODE and p.family == MAIN:
+        return SWEEP_POSITIONS
+    return p.positions
+
+
+def tasks(mode: str = MODE) -> list[CityTask]:
+    """
+    The ladder: the main run's 200 cities, then each belief-structure
+    point's 48. The record run: the main run's first 48, then each record
+    point's 48.
+    """
+    return [
+        CityTask(p.name, position)
+        for p in points_of(mode)
+        for position in range(1, positions(p, mode) + 1)
+    ]
 
 
 def _check_point(p: ModelPoint) -> None:
-    # The ladder's 4 is the model's: chosen by the topic's record alone,
-    # with exact routing
-    if p.judging != JUDGED_BY_TOPIC or p.router is not None:
-        raise ValueError(f"{p.name} changes the choice or the routing; the ladder does not")
+    # The ladder routes exactly; router errors would change every delegating
+    # result, not only the choice
+    if p.router is not None:
+        raise ValueError(f"{p.name} changes the routing; the ladder does not")
 
 
 def run_task(task: CityTask) -> tuple[dict[str, Any], float]:
@@ -168,7 +207,12 @@ def run_task(task: CityTask) -> tuple[dict[str, Any], float]:
         if city.population.config != config:
             raise AssertionError("a city must be built from its declared settings")
         seed = config.seed
-        measured = measure_all(city, run_ladder(city, agreement))
+        choice = None
+        if p.judging != JUDGED_BY_TOPIC:
+            # Arrangement 4 judges candidates as the point declares, as in the
+            # model's sweep; the proxy and the perfect choices do not change
+            choice = choose_by_record(city, FALLBACK_REPRESENTATIVE, p.judging)
+        measured = measure_all(city, run_ladder(city, agreement, choice=choice))
         levels[level_label(level)] = {
             "seed": config.seed,
             "turnout_mean": config.turnout_mean,
@@ -178,9 +222,9 @@ def run_task(task: CityTask) -> tuple[dict[str, Any], float]:
     return row, time.perf_counter() - started
 
 
-def declared() -> dict[str, Any]:
-    """Every setting declared before the run."""
-    return {
+def declared(mode: str = MODE) -> dict[str, Any]:
+    """Every setting declared before a run of `mode`."""
+    value = {
         "dial": [level_label(level) for level in DIAL],
         "quoted_level": level_label(QUOTED_LEVEL),
         "main_cities": MAIN_CITIES,
@@ -191,19 +235,23 @@ def declared() -> dict[str, Any]:
         "record_bins": list(RECORD_BINS),
         "order": list(ORDER),
         "contrasts": {name: list(pair) for name, pair in CONTRASTS.items()},
-        "points": {p.name: asdict(p) for p in POINTS},
+        "points": {p.name: asdict(p) for p in points_of(mode)},
     }
+    if mode == RECORD_MODE:
+        # The run's baseline: the main run's first positions, repeated
+        value["main_positions"] = SWEEP_POSITIONS
+    return value
 
 
-def manifest(state: CodeState) -> dict[str, Any]:
+def manifest(state: CodeState, mode: str = MODE) -> dict[str, Any]:
     """What binds the run to its code, data, declared settings and environment."""
     environment = model_manifest("main", state)
     current = {
         "ladder_version": LADDER_VERSION,
-        "mode": MODE,
+        "mode": mode,
         **{k: environment[k] for k in ("commit", "dirty", "diff_sha256")},
         "beliefs_sha256": _sha256(BELIEFS_PATH),
-        "declared": declared(),
+        "declared": declared(mode),
         **{k: environment[k] for k in ("python", "numpy", "scipy")},
     }
     loaded: dict[str, Any] = json.loads(_dumps(current))
@@ -211,14 +259,14 @@ def manifest(state: CodeState) -> dict[str, Any]:
 
 
 def _prepare(out: Path, mode: str, allow_dirty: bool, state: CodeState) -> None:
-    if mode != MODE:
-        raise ValueError(f"the ladder's mode is {MODE!r}")
-    bind(out, manifest(state), BOUND, committed=True, allow_dirty=allow_dirty)
+    points_of(mode)
+    bind(out, manifest(state, mode), BOUND, committed=True, allow_dirty=allow_dirty)
 
 
 def run(
     out: Path,
     *,
+    mode: str = MODE,
     workers: int = 1,
     allow_dirty: bool = False,
     state: CodeState | None = None,
@@ -226,13 +274,13 @@ def run(
     only: Sequence[CityTask] | None = None,
 ) -> int:
     """
-    Run every ladder city not yet recorded in `out` (`only`: a subset, for
-    tests). Returns how many cities were written.
+    Run every city of a `mode` run not yet recorded in `out` (`only`: a
+    subset, for tests). Returns how many cities were written.
     """
     return run_cities(
-        tasks() if only is None else list(only),
+        tasks(mode) if only is None else list(only),
         out,
-        MODE,
+        mode,
         workers=workers,
         allow_dirty=allow_dirty,
         state=state,
@@ -242,13 +290,16 @@ def run(
     )
 
 
-def validate(rows: Sequence[dict[str, Any]]) -> dict[tuple[str, int], CityTask]:
+def validate(
+    rows: Sequence[dict[str, Any]], mode: str = MODE
+) -> dict[tuple[str, int], CityTask]:
     """
-    Every row must be a declared ladder city, recorded once, with every level
-    of the dial and, at each, its declared seed and turnout setting and every
-    result. Returns the declared tasks keyed by (point, position).
+    Every row must be a declared city of a `mode` run, recorded once, with
+    every level of the dial and, at each, its declared seed and turnout
+    setting and every result. Returns the declared tasks keyed by (point,
+    position).
     """
-    declared_tasks = {(t.point, t.position): t for t in tasks()}
+    declared_tasks = {(t.point, t.position): t for t in tasks(mode)}
     seen: set[tuple[str, int]] = set()
     labels = [level_label(level) for level in DIAL]
     for row in rows:
@@ -279,12 +330,14 @@ def analyse(
     """
     The summaries of the ladder run in `out`, from its own code unless
     `allow_reanalysis`, in which case both revisions are recorded: every
-    point's summaries, and each belief-structure point against its baseline.
+    point's summaries, and each other point against its baseline.
     """
     recorded = json.loads((out / MANIFEST).read_text(encoding="utf-8"))
-    if recorded.get("mode") != MODE:
+    mode = recorded.get("mode")
+    if mode not in MODES:
         raise ValueError(f"{out} does not hold a ladder run")
-    environment = manifest(state or code_state())
+    run_points = points_of(mode)
+    environment = manifest(state or code_state(), mode)
     revision = {k: environment[k] for k in ANALYSIS_BOUND}
     differs = [k for k in ANALYSIS_BOUND if recorded.get(k) != revision[k]]
     if differs and not allow_reanalysis:
@@ -293,13 +346,13 @@ def analyse(
             "commit and environment, or pass allow_reanalysis to record both"
         )
     rows = load_records(out)
-    declared_tasks = validate(rows)
+    declared_tasks = validate(rows, mode)
     expected: dict[str, set[int]] = {}
     for name, position in declared_tasks:
         expected.setdefault(name, set()).add(position)
     grouped = _group(rows)
     points: dict[str, Any] = {}
-    for p in POINTS:
+    for p in run_points:
         cities = grouped.get(p.name, {})
         entry: dict[str, Any] = {
             "cities": len(cities),
@@ -312,7 +365,7 @@ def analyse(
             )
         points[p.name] = entry
     report_gaps: dict[str, Any] = {}
-    for p in POINTS[1:]:
+    for p in run_points[1:]:
         baseline = baseline_of(p)
         if p.name not in grouped or baseline.name not in grouped:
             report_gaps[p.name] = {"baseline": baseline.name, "status": "baseline not available"}
@@ -323,12 +376,12 @@ def analyse(
             **gaps(grouped[p.name], grouped[baseline.name], order=ORDER, contrasts=CONTRASTS),
         }
     return {
-        "mode": MODE,
+        "mode": mode,
         "manifest": recorded,
         "analysis_revision": revision,
         "reanalysis": bool(differs),
         "points": points,
-        "missing_points": [p.name for p in POINTS if p.name not in grouped],
+        "missing_points": [p.name for p in run_points if p.name not in grouped],
         "gaps": {"points": report_gaps},
     }
 
@@ -364,8 +417,11 @@ def write_report(out: Path, report: Mapping[str, Any]) -> Path:
     path.write_bytes(report_bytes(report))
     run_manifest = report["manifest"]
     dirty = " (dirty)" if run_manifest["dirty"] else ""
+    title = "the ladder (personal proxy)"
+    if report["mode"] == RECORD_MODE:
+        title += ": how much the record tells"
     lines = [
-        "# Demo 5 model: the ladder (personal proxy)",
+        f"# Demo 5 model: {title}",
         "",
         f"Simulation commit `{run_manifest['commit']}`{dirty}.",
         "",

@@ -1,9 +1,9 @@
 {
   "ladder_version": 1,
   "mode": "ladder",
-  "commit": "3e62ed9f69d6895dcdaa653c842e5b6d2c012686",
-  "dirty": true,
-  "diff_sha256": "8b4870498ecff901a897c4845a7fa1f5ddc5d6ebb9e4dc89e3533ee3358d6dcb",
+  "commit": "f5284227de65e37ef60d40d9bf6d7ce48acaac8f",
+  "dirty": false,
+  "diff_sha256": null,
   "beliefs_sha256": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86",
   "declared": {
     "dial": [
@@ -188,5 +188,5 @@
   "python": "3.11.3",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
-  "started": "2026-12-09T23:04:23.851525+00:00"
+  "started": "2026-12-10T00:20:11.343162+00:00"
 }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -11,16 +12,29 @@ import pytest
 
 from delegation.comparison.runner import CodeState
 from delegation.model import ladder
-from delegation.model.arrangements import FULL_TURNOUT, LADDER, REPRESENTATIVE_WITH_DIRECT
+from delegation.model.arrangements import (
+    FULL_TURNOUT,
+    LADDER,
+    REPRESENTATIVE_FALLBACK,
+    REPRESENTATIVE_WITH_DIRECT,
+    liquid,
+    run_ladder,
+)
+from delegation.model.estimates import FALLBACK_REPRESENTATIVE, choose_by_record
+from delegation.model.measures import measure_all
+from delegation.model.perfect import _fitted_model, perfect_agreement
 from delegation.model.ladder import (
     CONTRASTS,
+    MODE,
     ORDER,
     POINTS,
+    RECORD_MODE,
     SHARED,
     SHARED_CONTRASTS,
     analyse,
     declared,
     manifest,
+    points_of,
     run,
     run_task,
     tasks,
@@ -219,3 +233,97 @@ def test_the_analysis_summarises_every_point_and_its_baseline(tmp_path: Path) ->
     assert json.loads(path.read_text(encoding="utf-8"))["points"][MAIN]["cities"] == 2
     table = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert "dilution, record" in table and "bundling, perfect" in table
+
+
+# ---------------------------------------------------------------------------
+# The record run (model card, Revision 12)
+# ---------------------------------------------------------------------------
+
+TEN = "record_length.10_per_topic"
+TWENTY = "record_length.20_per_topic"
+HUNDRED = "record_length.100_per_topic"
+JUDGING = "judging.also_by_other_topics"
+
+
+def test_the_record_run_declares_its_cities_and_points() -> None:
+    names = [p.name for p in points_of(RECORD_MODE)]
+    assert names == [MAIN, TEN, TWENTY, HUNDRED, JUDGING]
+    assert all(baseline_of(p).name == MAIN for p in points_of(RECORD_MODE)[1:])
+    declared_tasks = tasks(RECORD_MODE)
+    assert len(declared_tasks) == 5 * SWEEP_POSITIONS
+    for name in names:
+        assert [t.position for t in declared_tasks if t.point == name] == list(
+            range(1, SWEEP_POSITIONS + 1)
+        )
+    # The ladder itself is unchanged
+    assert points_of(MODE) == POINTS and tasks(MODE) == tasks()
+    with pytest.raises(ValueError, match="modes"):
+        points_of("sweeps")
+
+
+def test_the_record_runs_manifest_declares_its_baseline() -> None:
+    settings = declared(RECORD_MODE)
+    assert list(settings["points"]) == [p.name for p in points_of(RECORD_MODE)]
+    assert settings["main_positions"] == SWEEP_POSITIONS
+    assert "main_positions" not in declared()
+    current = manifest(CLEAN, RECORD_MODE)
+    assert current["mode"] == RECORD_MODE and current["declared"] == json.loads(
+        json.dumps(settings)
+    )
+
+
+def test_at_the_judging_point_only_4s_choice_changes() -> None:
+    """
+    One level of one development city (the two-level choice takes about 16 s
+    a level): arrangement 4 is the model's arrangement 4 under that point's
+    choice, and everything else is the main run's city. The record run's
+    publisher checks every city at every level against the model's own
+    judging sweep.
+    """
+    p, level = point(JUDGING), 0.5
+    model = _fitted_model()
+    population = p.population(1, level, model, seed=DEVELOPMENT_SEED)
+    city = p.build(population, level)
+    main = point(MAIN)
+    main_city = main.build(main.population(1, level, model, seed=DEVELOPMENT_SEED), level)
+    agreement = perfect_agreement(population, model=model)
+    choice = choose_by_record(city, FALLBACK_REPRESENTATIVE, p.judging)
+    def measured(c: Any, results: Any) -> dict[str, Any]:
+        return {k: asdict(v) for k, v in measure_all(c, results).items()}
+
+    judged = measured(city, run_ladder(city, agreement, choice=choice))
+    plain = measured(main_city, run_ladder(main_city, agreement))
+    expected = {
+        **run_ladder(city, agreement),
+        REPRESENTATIVE_FALLBACK: liquid(city, FALLBACK_REPRESENTATIVE, choice=choice),
+    }
+    assert judged == measured(city, expected)
+    for name in ORDER:
+        if name != REPRESENTATIVE_FALLBACK:
+            assert judged[name] == plain[name], name
+    assert judged[REPRESENTATIVE_FALLBACK] != plain[REPRESENTATIVE_FALLBACK]
+
+
+@pytest.mark.usefixtures("fake")
+def test_the_record_run_is_bound_and_analysed_as_its_own_run(tmp_path: Path) -> None:
+    only = [CityTask(MAIN, 1), CityTask(MAIN, 2), CityTask(TEN, 1), CityTask(JUDGING, 2)]
+    assert run(tmp_path, mode=RECORD_MODE, only=only, state=CLEAN) == 4
+    assert json.loads((tmp_path / MANIFEST).read_text(encoding="utf-8"))["mode"] == RECORD_MODE
+    # A ladder run cannot resume in a record run's directory
+    with pytest.raises(RuntimeError):
+        run(tmp_path, only=[CityTask(MAIN, 3)], state=CLEAN)
+    report = analyse(tmp_path, state=CLEAN)
+    assert report["mode"] == RECORD_MODE
+    assert list(report["points"]) == [p.name for p in points_of(RECORD_MODE)]
+    assert report["points"][MAIN]["expected_cities"] == SWEEP_POSITIONS
+    assert report["missing_points"] == [TWENTY, HUNDRED]
+    gaps = report["gaps"]["points"]
+    assert gaps[TEN]["baseline"] == MAIN and gaps[TEN]["cities"] == 1
+    assert gaps[JUDGING]["status"] == "ok" and gaps[JUDGING]["cities"] == 1
+    # A main city past the record run's baseline is not one of its cities
+    rows = load_records(tmp_path)
+    past = _as(rows[0], CityTask(MAIN, SWEEP_POSITIONS + 1))
+    with pytest.raises(ValueError, match="not a declared city"):
+        validate([*rows, past], RECORD_MODE)
+    write_report(tmp_path, report)
+    assert "how much the record tells" in (tmp_path / "report.md").read_text(encoding="utf-8")
