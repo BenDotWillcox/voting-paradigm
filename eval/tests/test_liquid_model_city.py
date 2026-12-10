@@ -11,7 +11,12 @@ The model's example city (scripts/build_liquid_model_city.py):
   delegations with the abstention fallback lose exactly the fallback's
   votes;
 - the delegations and estimates agree with the rule of beating your
-  representative.
+  representative;
+- the personal proxy is one person for every topic, chosen only to beat the
+  representative on the pooled record, and, where the ladder's city records
+  are present, equals the ladder's recorded city;
+- each resident's agreement with their stand-ins on new questions is the
+  model's own, present exactly where the stand-in is.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ import pytest
 
 from delegation.model import (
     ABSTENTION_FALLBACK,
+    PROXY_REPRESENTATIVE_FALLBACK,
     DIRECT,
     FULL_TURNOUT,
     REPRESENTATIVE,
@@ -38,12 +44,16 @@ from delegation.model import (
     Result,
     measure_all,
 )
+from delegation.model.ladder import PROXIES
 from delegation.model.runner import ORDER
+from eval import delegation_model_proxy as proxy_benchmark
 from eval.delegation_model import BENCHMARK_ID, has_cities
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "build_liquid_model_city.py"
 BENCHMARK = ROOT / "eval" / "benchmarks" / BENCHMARK_ID
+PROXY_BENCHMARK = ROOT / "eval" / "benchmarks" / proxy_benchmark.BENCHMARK_ID
+ARRANGEMENTS = (*ORDER, *PROXIES)
 
 Levels = Mapping[str, tuple[City, Mapping[str, Result]]]
 
@@ -85,11 +95,18 @@ class TestBuild:
             pytest.skip("the main run's city records are not present")
         assert builder.check_recorded(levels)
 
+    def test_the_proxy_is_the_ladders_recorded_city(
+        self, builder: ModuleType, levels: Levels
+    ) -> None:
+        if not proxy_benchmark.has_cities(PROXY_BENCHMARK):
+            pytest.skip("the ladder's city records are not present")
+        assert builder.check_recorded_proxy(levels)
+
     def test_it_is_labelled_and_complete(self, committed: dict[str, Any]) -> None:
         assert committed["label"] == "model"
         assert committed["position"] == 1 and committed["seed"] == 1_000_000_001
         assert committed["quoted_level"] == "0.5" and committed["full_levels"] == ["0.5"]
-        assert committed["arrangements"] == list(ORDER)
+        assert committed["arrangements"] == list(ARRANGEMENTS)
         assert len(committed["district"]) == len(committed["views"]) == 500
         assert all(
             len(row) == len(committed["question_topic"]) == 160 for row in committed["views"]
@@ -106,7 +123,7 @@ class TestAddsUp:
             measured = measure_all(city, results)
             level = committed["by_level"][label]
             full = level["arrangements"][FULL_TURNOUT]["winners"]
-            for name in ORDER:
+            for name in ARRANGEMENTS:
                 m = measured[name]
                 values = level["arrangements"][name]
                 if name == FULL_TURNOUT:
@@ -144,6 +161,43 @@ class TestAddsUp:
             REPRESENTATIVE_FALLBACK: results[REPRESENTATIVE_FALLBACK].resolution.decider.tolist()
         }
         assert list(votes["how"]) == [REPRESENTATIVE_FALLBACK]
+        assert list(votes["proxy"]) == list(PROXIES)
+        for name, proxy in votes["proxy"].items():
+            choice = results[name].choice
+            assert choice is not None
+            # One person for every topic
+            assert (choice.delegate == np.array(proxy)[:, None]).all(), name
+
+    def test_agreement_on_new_questions_is_the_models(
+        self, builder: ModuleType, levels: Levels, committed: dict[str, Any]
+    ) -> None:
+        city, results = levels["0.5"]
+        agreement = builder._agreement()
+        assert committed["agreement_questions"] == agreement.questions_per_topic
+        held = committed["by_level"]["0.5"]["votes"]["agreement"]
+        representative = city.election.elected[city.population.district]
+        others = {
+            "representative": np.repeat(representative[:, None], city.topics, axis=1),
+            "proxy": np.repeat(
+                np.array(committed["by_level"]["0.5"]["votes"]["proxy"][PROXY_REPRESENTATIVE_FALLBACK])[
+                    :, None
+                ],
+                city.topics,
+                axis=1,
+            ),
+            "delegate": np.array(committed["by_level"]["0.5"]["votes"]["delegate"][REPRESENTATIVE_FALLBACK]),
+        }
+        assert list(held) == list(others)
+        for name, other in others.items():
+            for v in range(city.size):
+                for k in range(city.topics):
+                    value = held[name][v][k]
+                    if other[v, k] == -1:
+                        assert value is None, (name, v, k)
+                    else:
+                        # Shares of 1,000 questions are whole thousandths
+                        expected = agreement.shares[k][v, other[v, k]] * 1000
+                        assert value == round(expected) and abs(value - expected) < 1e-6, (name, v, k)
 
 
 class TestWhatFollows:
@@ -225,3 +279,20 @@ class TestWhatFollows:
                         assert candidate is not None and candidate >= held, (name, v, k)
                     elif candidate is not None:
                         assert candidate <= held, (name, v, k)
+
+    def test_a_proxy_is_chosen_only_to_beat_the_representative(
+        self, committed: dict[str, Any]
+    ) -> None:
+        votes = committed["by_level"]["0.5"]["votes"]
+        proxy = votes["proxy"][PROXY_REPRESENTATIVE_FALLBACK]
+        estimate = votes["proxy_estimate"]
+        representatives = set(committed["by_level"]["0.5"]["representatives"])
+        for v, chosen in enumerate(proxy):
+            candidate = estimate["candidate"][v]
+            held = estimate["representative"][v]
+            if chosen != -1:
+                assert v not in representatives, v
+                # Rounding to thousandths can make a narrow lead a tie
+                assert candidate is not None and candidate >= held, v
+            elif candidate is not None:
+                assert candidate <= held, v
