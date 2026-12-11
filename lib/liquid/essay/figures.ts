@@ -34,7 +34,7 @@ export const ESSAY_FIGURES = {
       "Who chooses your stand-in, and how many you have. Choosing your own removes dilution; choosing one per topic removes bundling.",
     kind: "diagram",
     plan:
-      "A two-by-two: your district or you choosing, against one stand-in for everything or one per topic. Representative democracy, the personal proxy and liquid democracy topic by topic are the three the model compares; separately elected offices are the fourth cell, not modelled.",
+      "A quadrant chart in the manner of a political-spectrum plot: your district or you choosing (vertical), against one stand-in for everything or one per topic (horizontal), each quadrant tinted by both. Representative democracy, the personal proxy and one per topic are the three the model compares; separately elected offices are the fourth quadrant, not modelled. Liquid democracy is the bottom half.",
     data: null,
   },
   "record-promise": {
