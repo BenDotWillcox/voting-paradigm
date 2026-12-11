@@ -35,7 +35,8 @@ public/data/liquid-story/:
                  summaries must be the model run's exactly. No page reads it
                  yet
 - manifest.json  SHA-256 of every input and output, city.json,
-                 model-city.json and essay-numbers.json included
+                 model-city.json, essay-numbers.json and shortfall.json
+                 included
 
 Every number the page quotes is read from these files, never typed into the
 page. Deterministic: the same inputs give byte-identical outputs.
@@ -89,6 +90,8 @@ CITY: Final = OUT / "city.json"
 # The model's example city (scripts/build_liquid_model_city.py)
 MODEL_CITY: Final = OUT / "model-city.json"
 ESSAY_NUMBERS: Final = OUT / "essay-numbers.json"
+# Why chosen delegates fall short of their records (scripts/build_liquid_shortfall.py)
+SHORTFALL: Final = OUT / "shortfall.json"
 ARTIFACT_VERSION: Final = 1
 PRIMARY: Final = "primary: primary settings"
 # The page's arrangements, in its order
@@ -778,12 +781,14 @@ def manifest(outputs: dict[str, bytes]) -> dict[str, Any]:
         "outputs": {name: sha256(body) for name, body in outputs.items()},
         # Written by scripts/build_liquid_example_city.py and
         # scripts/build_liquid_model_city.py, which recompute them with the
-        # model's code, and by scripts/build_liquid_essay_numbers.py from the
-        # model city; pinned here
+        # model's code, by scripts/build_liquid_essay_numbers.py from the
+        # model city, and by scripts/build_liquid_shortfall.py with the
+        # model's code; pinned here
         "city": {
             "city.json": sha256(CITY.read_bytes()),
             "model-city.json": sha256(MODEL_CITY.read_bytes()),
             "essay-numbers.json": sha256(ESSAY_NUMBERS.read_bytes()),
+            "shortfall.json": sha256(SHORTFALL.read_bytes()),
         },
     }
 
@@ -797,6 +802,9 @@ def main() -> int:
         return 1
     if not ESSAY_NUMBERS.exists():
         print(f"{ESSAY_NUMBERS} is missing: run scripts/build_liquid_essay_numbers.py first")
+        return 1
+    if not SHORTFALL.exists():
+        print(f"{SHORTFALL} is missing: run scripts/build_liquid_shortfall.py first")
         return 1
     OUT.mkdir(parents=True, exist_ok=True)
     outputs = {name: dumps(payload).encode("utf-8") for name, payload in build_artifacts().items()}
