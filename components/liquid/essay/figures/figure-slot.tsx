@@ -15,6 +15,7 @@ import { OneOrManyFigure, TwoStepsFigure } from "@/components/liquid/essay/figur
 import type { EssayFigureId } from "@/lib/liquid/essay/figures";
 import { loadCity } from "@/lib/liquid/essay/city-data";
 import { loadModel } from "@/lib/liquid/essay/model-data";
+import { loadNumbers } from "@/lib/liquid/essay/numbers-data";
 import { loadRouter } from "@/lib/liquid/essay/router-data";
 
 /**
@@ -38,7 +39,7 @@ export async function FigureSlot({ id, number }: { id: EssayFigureId; number: nu
     case "who-votes":
       return <WhoVotesFigure city={await loadCity()} number={number} />;
     case "one-resident":
-      return <OneResidentFigure city={await loadCity()} number={number} />;
+      return <OneResidentFigure city={await loadCity()} numbers={await loadNumbers()} number={number} />;
     case "two-costs":
       return <TwoCostsFigure number={number} />;
     case "sweeps-explorer":

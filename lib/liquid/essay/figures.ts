@@ -40,10 +40,10 @@ export const ESSAY_FIGURES = {
   "record-promise": {
     title: "What a record promises and what it delivers",
     caption:
-      "For the delegates residents chose, the corrected estimate of how often they would match, beside how often they did.",
+      "For the stand-ins residents chose, one for everything or one per topic, the corrected estimate of how often they would match, beside how often they did.",
     kind: "static",
-    plan: "Estimate and delivered agreement for the chosen delegates, across the turnout dial.",
-    data: "public/data/liquid-story/model.json (chosen_estimate, chosen_delivered)",
+    plan: "Estimate and delivered agreement for the chosen personal proxies and per-topic delegates, and for the representatives they replaced, across the turnout dial.",
+    data: "public/data/liquid-story/model.json (chosen_estimate, chosen_delivered and the representative's, for the personal proxy and one per topic)",
   },
   "follow-one-vote": {
     title: "Follow one vote",
@@ -91,7 +91,7 @@ export const ESSAY_FIGURES = {
     caption:
       "On questions a resident skips, how often delegation turns a ballot against them into one that matches them, and the reverse, by the length of their record.",
     kind: "static",
-    plan: "Both directions of change against representative democracy with direct voting, by record length.",
+    plan: "Both directions of change against representative democracy with direct voting, by record length, for a personal proxy and for one stand-in per topic.",
     data: "public/data/liquid-story/model.json (versus_* measures)",
   },
   "one-or-many": {
@@ -132,7 +132,7 @@ export const ESSAY_FIGURES = {
       "Each of the 20 sweep points across the turnout dial, on the measure you choose.",
     kind: "interactive",
     plan:
-      "Tabs for each assumption family, curves across the dial, and a measure switch: stand-in fidelity, lead over arrangement 3, overhead, concentration, bundling.",
+      "Tabs for each assumption family, curves across the dial, a measure switch (stand-in fidelity, lead over arrangement 3, overhead, concentration, bundling), and a stand-in switch: one per topic with either fallback, and the personal proxy where it was run.",
     data: "public/data/liquid-story/model.json (sweeps)",
   },
 } as const satisfies Record<string, EssayFigurePlan>;

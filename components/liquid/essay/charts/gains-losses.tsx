@@ -21,27 +21,57 @@ export interface GainsLevel {
   residentsFall: number | null;
 }
 
+/** One way of choosing a stand-in, at every level the figure steps through. */
+export interface GainsArrangement {
+  key: string;
+  label: string;
+  levels: GainsLevel[];
+}
+
 /**
  * Both directions of change against representative democracy with direct
  * voting, by the length of a resident's own record on the topic: gains to
- * the right, losses to the left of a shared zero.
+ * the right, losses to the left of a shared zero. A switch chooses how the
+ * stand-in is chosen; every arrangement has the same rows, so switching
+ * keeps them in place.
  */
-export function GainsLossesChart({ levels, initial }: { levels: GainsLevel[]; initial: number }) {
-  const [level, setLevel] = React.useState(initial);
+export function GainsLossesChart({
+  arrangements,
+  initialArrangement,
+  initialLevel,
+}: {
+  arrangements: GainsArrangement[];
+  initialArrangement: string;
+  initialLevel: number;
+}) {
+  const [arrangementKey, setArrangementKey] = React.useState(initialArrangement);
+  const [level, setLevel] = React.useState(initialLevel);
+  const arrangement = arrangements.find((entry) => entry.key === arrangementKey) ?? arrangements[0];
+  const levels = arrangement.levels;
   const current = levels.find((entry) => entry.level === level) ?? levels[0];
+  const label = (key: string) => arrangements.find((entry) => entry.key === key)?.label ?? key;
   // Every bar shares one scale, so rows compare by length.
   const max = 0.3;
   const width = (value: number | null) => `${Math.min(1, (value ?? 0) / max) * 80}%`;
 
   return (
     <div>
-      <ChoiceRow
-        label="Turnout"
-        options={levels.map((entry) => entry.level)}
-        value={level}
-        onChange={setLevel}
-        format={formatLevel}
-      />
+      <div className="space-y-3">
+        <ChoiceRow
+          label="Stand-in"
+          options={arrangements.map((entry) => entry.key)}
+          value={arrangement.key}
+          onChange={setArrangementKey}
+          format={label}
+        />
+        <ChoiceRow
+          label="Turnout"
+          options={levels.map((entry) => entry.level)}
+          value={level}
+          onChange={setLevel}
+          format={formatLevel}
+        />
+      </div>
       <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
         <div className="rounded-md p-3 ring-1 ring-story-grid">
           <p className="text-2xl font-semibold tabular-nums text-story-ink">

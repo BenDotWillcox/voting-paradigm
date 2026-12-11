@@ -7,7 +7,8 @@ import { ChoiceRow } from "@/components/liquid/essay/charts/level-toggle";
 import type { ValueFormat } from "@/lib/liquid/essay/arrangements";
 import {
   SWEEP_MEASURES,
-  type SweepFallback,
+  sweepArrangementLabel,
+  type SweepArrangement,
   type SweepFamily,
   type SweepMeasure,
 } from "@/lib/liquid/essay/sweeps";
@@ -41,23 +42,30 @@ function scale(lines: DialLine[], format: ValueFormat, includeZero: boolean) {
 
 /**
  * Every sweep point across the dial: pick the assumption that changes, the
- * measure, and what happens when no one along a chain votes. The main run,
- * on the same cities, is the ink line.
+ * measure, and the stand-in. The main run, on the same cities, is the ink
+ * line. The personal proxy appears only for the families it was run on; on
+ * any other family the chart shows one per topic and keeps the choice for
+ * when the reader comes back.
  */
 export function SweepsExplorer({ families, levels }: { families: SweepFamily[]; levels: number[] }) {
   const [familyKey, setFamilyKey] = React.useState(families[0].key);
   const [measure, setMeasure] = React.useState<SweepMeasure>("fidelity");
-  const [fallback, setFallback] = React.useState<SweepFallback>("representative");
+  const [chosen, setChosen] = React.useState<SweepArrangement>("topic");
   const family = families.find((entry) => entry.key === familyKey) ?? families[0];
+  const arrangement = family.arrangements.includes(chosen) ? chosen : "topic";
   const spec = SWEEP_MEASURES[measure];
 
   let slot = 0;
-  const lines: DialLine[] = family.series.map((series) => ({
-    key: series.key,
-    label: series.label,
-    color: series.baseline ? INK.primary : seriesColor(slot++),
-    values: series.values[fallback][measure],
-  }));
+  const lines: DialLine[] = family.series.map((series) => {
+    const values = series.values[arrangement];
+    if (!values) throw new Error(`Sweep series ${series.key} lacks ${arrangement}`);
+    return {
+      key: series.key,
+      label: series.label,
+      color: series.baseline ? INK.primary : seriesColor(slot++),
+      values: values[measure],
+    };
+  });
   const { domain, ticks } = scale(lines, spec.format, measure === "lead");
 
   return (
@@ -78,11 +86,11 @@ export function SweepsExplorer({ families, levels }: { families: SweepFamily[]; 
           format={(key) => SWEEP_MEASURES[key].label}
         />
         <ChoiceRow
-          label="If no one along a chain votes"
-          options={["representative", "none"] as const}
-          value={fallback}
-          onChange={setFallback}
-          format={(key) => (key === "representative" ? "Representative's ballot" : "No ballot")}
+          label="Stand-in"
+          options={family.arrangements}
+          value={arrangement}
+          onChange={setChosen}
+          format={sweepArrangementLabel}
         />
       </div>
       <p className="mt-5 mb-4 text-[0.9375rem] text-story-ink">{family.question}</p>
@@ -94,7 +102,7 @@ export function SweepsExplorer({ families, levels }: { families: SweepFamily[]; 
         format={spec.format}
         yLabel={spec.axis}
         references={measure === "lead" ? [{ y: 0, label: "No difference" }] : []}
-        ariaLabel={`${spec.label} across turnout for each value of ${family.label.toLowerCase()}`}
+        ariaLabel={`${spec.label} across turnout for each value of ${family.label.toLowerCase()}, ${sweepArrangementLabel(arrangement).toLowerCase()}`}
       />
     </div>
   );

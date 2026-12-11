@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { GainsLossesChart, type GainsLevel } from "@/components/liquid/essay/charts/gains-losses";
+import { GainsLossesChart, type GainsArrangement, type GainsLevel } from "@/components/liquid/essay/charts/gains-losses";
 import { RateHistogram, type RateLevel } from "@/components/liquid/essay/charts/rate-histogram";
 import { EssayFigure } from "@/components/liquid/essay/essay-figure";
 import { formatLevel, formatValue } from "@/lib/liquid/essay/arrangements";
@@ -19,17 +19,22 @@ function levelIndex(model: ModelData, level: string): number {
 
 /** The record-length bins the model reports, as the figure names them. */
 const BINS = [
-  { key: "1-4", label: "1 to 4 past votes on the topic" },
+  { key: "0", label: "No past votes on the topic" },
+  { key: "1-4", label: "1 to 4 past votes" },
   { key: "5-9", label: "5 to 9 past votes" },
   { key: "10-24", label: "10 to 24 past votes" },
   { key: "25+", label: "25 or more past votes" },
 ] as const;
 
-/** Figure 8: who gains and who loses against representative democracy with direct voting. */
-export function GainsLossesFigure({ model, number }: { model: ModelData; number: number }) {
-  const key = "liquid_representative_fallback";
+/** The ways of choosing a stand-in Figure 9 switches between, its default first. */
+const GAINS_ARRANGEMENTS = [
+  { key: "proxy_representative_fallback", label: "Personal proxy" },
+  { key: "liquid_representative_fallback", label: "One per topic" },
+] as const;
+
+function gainsLevels(model: ModelData, key: string): GainsLevel[] {
   const at = (measure: string, index: number) => mainMeasure(model, key, measure).mean[index] ?? null;
-  const levels: GainsLevel[] = STEPS.map((level) => {
+  return STEPS.map((level) => {
     const index = levelIndex(model, level);
     return {
       level: Number(level),
@@ -49,35 +54,61 @@ export function GainsLossesFigure({ model, number }: { model: ModelData; number:
       ],
     };
   });
+}
+
+/** Figure 9: who gains and who loses against representative democracy with direct voting. */
+export function GainsLossesFigure({ model, number }: { model: ModelData; number: number }) {
+  const arrangements: GainsArrangement[] = GAINS_ARRANGEMENTS.map((entry) => ({
+    ...entry,
+    levels: gainsLevels(model, entry.key),
+  }));
   return (
     <EssayFigure
       number={number}
       caption={
         <>
-          {ESSAY_FIGURES["gains-losses"].caption} Liquid democracy with the representative fallback, against
-          representative democracy with direct voting, averaged over {model.cities} cities. Residents with no
-          record on a topic keep it with their representative, so nothing changes for them there.
+          {ESSAY_FIGURES["gains-losses"].caption} A personal proxy and one stand-in per topic, both with the
+          representative fallback, against representative democracy with direct voting, averaged over{" "}
+          {model.cities} cities. A personal proxy is chosen on the whole record, so it stands in even on topics a
+          resident has never voted on. One per topic is chosen on that topic&apos;s record alone, so a resident with
+          no record on a topic keeps it with their representative and nothing changes for them there (shown
+          as —).
         </>
       }
       table={{
         caption: "Changes against representative democracy with direct voting, by turnout and record length",
         columns: [
+          { key: "arrangement", label: "Stand-in" },
           { key: "level", label: "Turnout" },
           { key: "row", label: "Record on the topic" },
           { key: "gain", label: "Against → matching", numeric: true },
           { key: "loss", label: "Matching → against", numeric: true },
         ],
-        rows: levels.flatMap((entry) =>
-          entry.rows.map((row) => ({
-            level: formatLevel(entry.level),
-            row: row.label,
-            gain: row.gain === null ? "—" : formatValue(row.gain, "percent"),
-            loss: row.loss === null ? "—" : formatValue(row.loss, "percent"),
-          }))
+        rows: arrangements.flatMap((arrangement) =>
+          arrangement.levels.flatMap((entry) => [
+            ...entry.rows.map((row) => ({
+              arrangement: arrangement.label,
+              level: formatLevel(entry.level),
+              row: row.label,
+              gain: row.gain === null ? "—" : formatValue(row.gain, "percent"),
+              loss: row.loss === null ? "—" : formatValue(row.loss, "percent"),
+            })),
+            {
+              arrangement: arrangement.label,
+              level: formatLevel(entry.level),
+              row: "Residents: stand-in fidelity rises / falls",
+              gain: entry.residentsRise === null ? "—" : formatValue(entry.residentsRise, "percent"),
+              loss: entry.residentsFall === null ? "—" : formatValue(entry.residentsFall, "percent"),
+            },
+          ])
         ),
       }}
     >
-      <GainsLossesChart levels={levels} initial={Number(model.quoted_level)} />
+      <GainsLossesChart
+        arrangements={arrangements}
+        initialArrangement={GAINS_ARRANGEMENTS[0].key}
+        initialLevel={Number(model.quoted_level)}
+      />
     </EssayFigure>
   );
 }

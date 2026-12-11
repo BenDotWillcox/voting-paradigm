@@ -5,11 +5,13 @@ import { EssayFigure } from "@/components/liquid/essay/essay-figure";
 import { formatValue } from "@/lib/liquid/essay/arrangements";
 import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
 import {
+  SWEEP_ARRANGEMENTS,
   SWEEP_MEASURES,
-  type SweepFallback,
+  type SweepArrangement,
   type SweepFamily,
   type SweepMeasure,
   type SweepSeries,
+  type SweepValues,
 } from "@/lib/liquid/essay/sweeps";
 import { levelValues, pick, standInLevels, type ModelData, type SweepPoint } from "@/lib/liquid/essay/model-data";
 
@@ -93,10 +95,13 @@ const POINT_LABELS: Record<string, string> = {
   "willing.a_fifth_of_residents": "A fifth of residents",
 };
 
-const ARRANGEMENT: Record<SweepFallback, { key: string; lead: string }> = {
-  representative: { key: "liquid_representative_fallback", lead: "4_minus_3" },
-  none: { key: "liquid_abstention_fallback", lead: "5_minus_3" },
-};
+const ALL_ARRANGEMENTS = Object.keys(SWEEP_ARRANGEMENTS) as SweepArrangement[];
+
+/** Whether a sweep point was run with an arrangement: its result and its lead. */
+function carries(point: SweepPoint, arrangement: SweepArrangement): boolean {
+  const { key, lead } = SWEEP_ARRANGEMENTS[arrangement];
+  return Boolean(point.own.arrangements[key] && point.own.contrasts[lead]);
+}
 
 const SOURCE: Record<Exclude<SweepMeasure, "lead">, string> = {
   fidelity: "stand_in_fidelity",
@@ -107,36 +112,43 @@ const SOURCE: Record<Exclude<SweepMeasure, "lead">, string> = {
 
 type Side = "own" | "gap";
 
-function read(point: SweepPoint, side: Side, fallback: SweepFallback, measure: SweepMeasure) {
-  const arrangement = ARRANGEMENT[fallback];
+/** "a", "a and b", "a, b and c". */
+function joinList(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function read(point: SweepPoint, side: Side, arrangement: SweepArrangement, measure: SweepMeasure) {
+  const { key, lead } = SWEEP_ARRANGEMENTS[arrangement];
   const summary =
-    measure === "lead"
-      ? point[side].contrasts[arrangement.lead]?.stand_in_fidelity
-      : point[side].arrangements[arrangement.key]?.[SOURCE[measure]];
-  if (!summary) throw new Error(`model.json: sweep ${point.point} lacks ${measure} for ${arrangement.key}`);
+    measure === "lead" ? point[side].contrasts[lead]?.stand_in_fidelity : point[side].arrangements[key]?.[SOURCE[measure]];
+  if (!summary) throw new Error(`model.json: sweep ${point.point} lacks ${side} ${measure} for ${key}`);
   return summary.mean;
 }
 
 function seriesValues(
   point: SweepPoint,
   indexes: number[],
-  baseline: boolean
+  baseline: boolean,
+  arrangements: SweepArrangement[]
 ): SweepSeries["values"] {
-  const out = {} as SweepSeries["values"];
-  for (const fallback of Object.keys(ARRANGEMENT) as SweepFallback[]) {
-    out[fallback] = {} as Record<SweepMeasure, Array<number | null>>;
+  const out: SweepSeries["values"] = {};
+  for (const arrangement of arrangements) {
+    const values = {} as SweepValues;
     for (const measure of Object.keys(SWEEP_MEASURES) as SweepMeasure[]) {
-      const own = read(point, "own", fallback, measure);
+      const own = read(point, "own", arrangement, measure);
       // The baseline ran on the same cities: its mean is the point's mean
       // less the city-by-city change.
-      const values = baseline
+      const gap = baseline ? read(point, "gap", arrangement, measure) : null;
+      const series = gap
         ? own.map((value, index) => {
-            const gap = read(point, "gap", fallback, measure)[index];
-            return value === null || gap === null ? null : value - gap;
+            const change = gap[index];
+            return value === null || change === null ? null : value - change;
           })
         : own;
-      out[fallback][measure] = pick(values, indexes);
+      values[measure] = pick(series, indexes);
     }
+    out[arrangement] = values;
   }
   return out;
 }
@@ -155,8 +167,19 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
     // run, and two belief-structure points with the one-factor point.
     const mainBased = points.find((point) => point.baseline === "main");
     if (!mainBased) throw new Error(`model.json: ${family.key} has no point paired with the main run`);
+    // One per topic runs everywhere; the personal proxy only where every
+    // point of the family carries it.
+    const arrangements = ALL_ARRANGEMENTS.filter((arrangement) => points.every((point) => carries(point, arrangement)));
+    if (!arrangements.includes("topic") || !arrangements.includes("topic_abstention")) {
+      throw new Error(`model.json: ${family.key} lacks one per topic`);
+    }
     const series: SweepSeries[] = [
-      { key: "main", label: family.main, baseline: true, values: seriesValues(mainBased, indexes, true) },
+      {
+        key: "main",
+        label: family.main,
+        baseline: true,
+        values: seriesValues(mainBased, indexes, true, arrangements),
+      },
       ...points.map((point) => {
         if (point.baseline !== "main" && !byKey.has(point.baseline)) {
           throw new Error(`model.json: ${point.point} compares with a missing point`);
@@ -165,11 +188,11 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
           key: point.point,
           label: POINT_LABELS[point.point] ?? point.label,
           baseline: false,
-          values: seriesValues(point, indexes, false),
+          values: seriesValues(point, indexes, false, arrangements),
         };
       }),
     ];
-    return { key: family.key, label: family.label, question: family.question, series };
+    return { key: family.key, label: family.label, question: family.question, arrangements, series };
   });
 
   const at = (values: Array<number | null>, format: "percent" | "points" | "count") => {
@@ -177,16 +200,21 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
     return value === null || value === undefined ? "—" : formatValue(value, format);
   };
   const cities = model.sweeps[0].cities;
+  const proxyFamilies = joinList(
+    families.filter((family) => family.arrangements.includes("proxy")).map((family) => family.label.toLowerCase())
+  );
   return (
     <EssayFigure
       number={number}
       caption={
         <>
           {ESSAY_FIGURES["sweeps-explorer"].caption} Each sweep point changes one assumption and runs on the same{" "}
-          {cities} cities; the ink line is the main run on those cities. The belief-structure points other than
-          the one-factor match were run against that point rather than the main run, and the same cities make
-          them comparable here. The data table gives every point at {Math.round(Number(model.quoted_level) * 100)}%
-          turnout with the representative&apos;s ballot as the fallback.
+          {cities} cities; the ink line is the main run on those cities. Every point was run with one stand-in
+          per topic, with and without the representative&apos;s ballot as the fallback; the personal proxy was run
+          only for {proxyFamilies}. The belief-structure points other than the one-factor match were run against
+          that point rather than the main run, and the same cities make them comparable here. The data table
+          gives every point at {Math.round(Number(model.quoted_level) * 100)}% turnout for one per topic with the
+          representative&apos;s ballot as the fallback, and the personal proxy&apos;s lead where it was run.
         </>
       }
       table={{
@@ -196,18 +224,22 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
           { key: "point", label: "Value" },
           { key: "fidelity", label: "Stand-in fidelity", numeric: true },
           { key: "lead", label: "Lead over 3", numeric: true },
+          { key: "proxyLead", label: "Personal proxy's lead over 3", numeric: true },
           { key: "overhead", label: "Overhead", numeric: true },
           { key: "concentration", label: "Worst-question share", numeric: true },
           { key: "bundling", label: "Different delegates", numeric: true },
         ],
         rows: families.flatMap((family) =>
           family.series.map((series) => {
-            const values = series.values.representative;
+            const values = series.values.topic;
+            if (!values) throw new Error(`Sweep series ${series.key} lacks one per topic`);
+            const proxy = series.values.proxy;
             return {
               family: family.label,
               point: series.label,
               fidelity: at(values.fidelity, "percent"),
               lead: at(values.lead, "points"),
+              proxyLead: proxy ? at(proxy.lead, "points") : "—",
               overhead: at(values.overhead, "percent"),
               concentration: at(values.concentration, "percent"),
               bundling: at(values.bundling, "count"),

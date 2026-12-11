@@ -7,6 +7,7 @@ import { EssayFigure } from "@/components/liquid/essay/essay-figure";
 import { ARRANGEMENTS, formatLevel, formatValue, type ArrangementKey } from "@/lib/liquid/essay/arrangements";
 import { cityLevel, topicLabel, type CityData } from "@/lib/liquid/essay/city-data";
 import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
+import type { EssayNumbers } from "@/lib/liquid/essay/numbers-data";
 import { deciderOf, followVote, type FollowExample, type FollowOutcome } from "@/lib/liquid/essay/follow-vote";
 
 const DELEGATING = "liquid_representative_fallback";
@@ -28,9 +29,19 @@ function scramble(id: number): number {
  * personal proxy, a delegate per topic), at the quoted level. Agreement is
  * the model's own on new questions (the perfect-information choice's), which
  * carries almost none of the scored questions' sampling noise; the table adds
- * the scored questions, which the choice of stand-in never saw.
+ * the scored questions, which the choice of stand-in never saw. The pick is
+ * checked against scripts/build_liquid_essay_numbers.py, which applies the
+ * same rule for the numbers the essay quotes about this resident.
  */
-export function OneResidentFigure({ city, number }: { city: CityData; number: number }) {
+export function OneResidentFigure({
+  city,
+  numbers,
+  number,
+}: {
+  city: CityData;
+  numbers: EssayNumbers;
+  number: number;
+}) {
   const level = cityLevel(city, city.quoted_level);
   const votes = level.votes;
   if (!votes) throw new Error("model-city.json: the quoted level has no vote-by-vote data");
@@ -95,6 +106,11 @@ export function OneResidentFigure({ city, number }: { city: CityData; number: nu
     .sort((a, b) => spread(a) - spread(b) || a.id - b.id);
   if (candidates.length === 0) throw new Error("model-city.json: no resident fits the figure's rule");
   const picked = candidates[Math.floor((candidates.length - 1) / 2)];
+  if (picked.id !== numbers.city.featured.resident || typical !== numbers.city.one_or_many.different_people_median) {
+    throw new Error(
+      `Figure 1 picks resident ${picked.id}; essay-numbers.json features resident ${numbers.city.featured.resident}`
+    );
+  }
   const rest = profiles.filter((profile) => profile !== picked).sort((a, b) => scramble(a.id) - scramble(b.id));
   const pickedScored = scoredOf.get(picked.id);
   if (!pickedScored) throw new Error("model-city.json: the picked resident has no scored agreement");
@@ -171,6 +187,7 @@ export function OneResidentFigure({ city, number }: { city: CityData; number: nu
 /** The arrangements the city figure switches between, comparator first. */
 const LIVE: ArrangementKey[] = [
   "representative_with_direct",
+  PROXY,
   "liquid_representative_fallback",
   "liquid_abstention_fallback",
   "perfect_representative_fallback",
@@ -239,7 +256,7 @@ export function CityLiveFigure({ city, number }: { city: CityData; number: numbe
         comparator="representative_with_direct"
         levels={levels}
         initialLevel={levelKeys.indexOf(city.quoted_level)}
-        initialArrangement="liquid_representative_fallback"
+        initialArrangement={PROXY}
       />
     </EssayFigure>
   );

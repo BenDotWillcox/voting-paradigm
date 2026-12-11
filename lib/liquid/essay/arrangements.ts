@@ -26,14 +26,18 @@ export interface ArrangementStyle {
 }
 
 export const ARRANGEMENTS: Record<ArrangementKey, ArrangementStyle> = {
-  liquid_representative_fallback: { label: "Liquid, representative fallback", color: seriesColor(0), dashed: false },
+  liquid_representative_fallback: { label: "One per topic", color: seriesColor(0), dashed: false },
   representative_with_direct: { label: "Representative, with direct voting", color: INK.secondary, dashed: false },
   proxy_representative_fallback: { label: "Personal proxy", color: seriesColor(1), dashed: false },
-  liquid_abstention_fallback: { label: "Liquid, abstention fallback", color: seriesColor(2), dashed: false },
+  liquid_abstention_fallback: { label: "One per topic, abstention fallback", color: seriesColor(2), dashed: false },
   representative: { label: "Representative", color: seriesColor(3), dashed: false },
   direct: { label: "Direct democracy", color: seriesColor(4), dashed: false },
-  perfect_representative_fallback: { label: "Liquid, perfect information", color: seriesColor(0), dashed: true },
-  perfect_abstention_fallback: { label: "Liquid, perfect information (abstention)", color: seriesColor(2), dashed: true },
+  perfect_representative_fallback: { label: "One per topic, perfect information", color: seriesColor(0), dashed: true },
+  perfect_abstention_fallback: {
+    label: "One per topic, perfect information, abstention fallback",
+    color: seriesColor(2),
+    dashed: true,
+  },
   perfect_proxy_representative_fallback: {
     label: "Personal proxy, perfect information",
     color: seriesColor(1),

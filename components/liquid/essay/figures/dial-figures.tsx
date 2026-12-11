@@ -60,10 +60,10 @@ export function AcrossCitiesFigure({ model, number }: { model: ModelData; number
   const indexes = standInLevels(model);
   const levels = levelValues(model, indexes);
   const lines = [
-    arrangementLine(model, indexes, "perfect_representative_fallback", "stand_in_fidelity", "One per topic, perfect information"),
+    arrangementLine(model, indexes, "perfect_representative_fallback", "stand_in_fidelity"),
     arrangementLine(model, indexes, "perfect_proxy_representative_fallback", "stand_in_fidelity"),
     arrangementLine(model, indexes, "proxy_representative_fallback", "stand_in_fidelity"),
-    arrangementLine(model, indexes, "liquid_representative_fallback", "stand_in_fidelity", "Liquid, one per topic"),
+    arrangementLine(model, indexes, "liquid_representative_fallback", "stand_in_fidelity"),
     arrangementLine(model, indexes, "representative_with_direct", "stand_in_fidelity"),
   ];
   // Every arrangement runs on the same cities, so the spread that matters is
@@ -73,9 +73,9 @@ export function AcrossCitiesFigure({ model, number }: { model: ModelData; number
   const proxyLead = contrastRange(model, "proxy_minus_3", indexes);
   const topicLead = contrastRange(model, "4_minus_3", indexes);
   table.columns.push(
-    { key: "abstention", label: "Liquid, one per topic, abstention fallback", numeric: true },
+    { key: "abstention", label: ARRANGEMENTS.liquid_abstention_fallback.label, numeric: true },
     { key: "proxy_lead", label: "Personal proxy minus representative with direct voting: middle 95% of cities", numeric: true },
-    { key: "topic_lead", label: "Liquid, one per topic, minus representative with direct voting: middle 95% of cities", numeric: true }
+    { key: "topic_lead", label: "One per topic minus representative with direct voting: middle 95% of cities", numeric: true }
   );
   table.rows.forEach((row, index) => {
     const value = abstention[index];
@@ -115,25 +115,63 @@ export function AcrossCitiesFigure({ model, number }: { model: ModelData; number
 export function RecordPromiseFigure({ model, number }: { model: ModelData; number: number }) {
   const indexes = standInLevels(model);
   const levels = levelValues(model, indexes);
-  const key: ArrangementKey = "liquid_representative_fallback";
-  const measure = (name: string) => pick(mainMeasure(model, key, name).mean, indexes);
-  const delegate = ARRANGEMENTS.liquid_representative_fallback.color;
+  const perTopic: ArrangementKey = "liquid_representative_fallback";
+  const proxy: ArrangementKey = "proxy_representative_fallback";
+  const measure = (key: ArrangementKey, name: string) => pick(mainMeasure(model, key, name).mean, indexes);
+  const delegate = ARRANGEMENTS[perTopic].color;
+  const proxyColor = ARRANGEMENTS[proxy].color;
   const representative = ARRANGEMENTS.representative_with_direct.color;
   const lines: DialLine[] = [
-    { key: "chosen_estimate", label: "Delegate, estimated", color: delegate, dashed: true, values: measure("chosen_estimate") },
-    { key: "chosen_delivered", label: "Delegate, delivered", color: delegate, values: measure("chosen_delivered") },
     {
-      key: "chosen_representative_estimate",
+      key: "proxy_estimate",
+      label: "Personal proxy, estimated",
+      color: proxyColor,
+      dashed: true,
+      values: measure(proxy, "chosen_estimate"),
+    },
+    { key: "proxy_delivered", label: "Personal proxy, delivered", color: proxyColor, values: measure(proxy, "chosen_delivered") },
+    {
+      key: "delegate_estimate",
+      label: "Per-topic delegate, estimated",
+      color: delegate,
+      dashed: true,
+      values: measure(perTopic, "chosen_estimate"),
+    },
+    {
+      key: "delegate_delivered",
+      label: "Per-topic delegate, delivered",
+      color: delegate,
+      values: measure(perTopic, "chosen_delivered"),
+    },
+    {
+      key: "representative_estimate",
       label: "Representative, estimated",
       color: representative,
       dashed: true,
-      values: measure("chosen_representative_estimate"),
+      values: measure(perTopic, "chosen_representative_estimate"),
     },
     {
-      key: "chosen_representative_delivered",
+      key: "representative_delivered",
       label: "Representative, delivered",
       color: representative,
-      values: measure("chosen_representative_delivered"),
+      values: measure(perTopic, "chosen_representative_delivered"),
+    },
+  ];
+  // The representative lines drawn are for the topics handed over one per
+  // topic; the table adds them for the residents who chose a personal proxy.
+  const proxyRepresentative: DialLine[] = [
+    {
+      key: "proxy_representative_estimate",
+      label: "Representative (proxy's residents), estimated",
+      color: representative,
+      dashed: true,
+      values: measure(proxy, "chosen_representative_estimate"),
+    },
+    {
+      key: "proxy_representative_delivered",
+      label: "Representative (proxy's residents), delivered",
+      color: representative,
+      values: measure(proxy, "chosen_representative_delivered"),
     },
   ];
   return (
@@ -142,12 +180,15 @@ export function RecordPromiseFigure({ model, number }: { model: ModelData; numbe
       caption={
         <>
           {ESSAY_FIGURES["record-promise"].caption} Estimates are the corrected ones residents chose by;
-          delivered is how often the ballot matched on the scored questions. Both are for the topics
-          residents handed over, under liquid democracy with the representative fallback, averaged over{" "}
-          {model.cities} cities.
+          delivered is how often the chosen person&apos;s ballot (or the representative&apos;s, when they
+          skip) matched on the scored questions, which the choice never saw. The personal proxy&apos;s
+          lines are for residents who chose one; the per-topic and representative lines are for the topics
+          residents handed over one per topic, each with the representative fallback, averaged over{" "}
+          {model.cities} cities. For residents who chose a personal proxy, their representatives&apos;
+          lines are in the data table.
         </>
       }
-      table={levelTable(levels, lines, "percent", "Estimated and delivered agreement by turnout")}
+      table={levelTable(levels, [...lines, ...proxyRepresentative], "percent", "Estimated and delivered agreement by turnout")}
     >
       <DialLines
         levels={levels}
@@ -171,7 +212,7 @@ export function ConcentrationFigure({ model, number }: { model: ModelData; numbe
   const lines: DialLine[] = [
     {
       key: "liquid_worst",
-      label: "Liquid, one per topic, worst question",
+      label: "One per topic, worst question",
       color: liquid.color,
       values: share("liquid_representative_fallback", "largest_share_worst"),
     },
@@ -183,7 +224,7 @@ export function ConcentrationFigure({ model, number }: { model: ModelData; numbe
     },
     {
       key: "liquid_mean",
-      label: "Liquid, one per topic, average question",
+      label: "One per topic, average question",
       color: liquid.color,
       dashed: true,
       values: share("liquid_representative_fallback", "largest_share_mean"),
