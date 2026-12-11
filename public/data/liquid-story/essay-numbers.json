@@ -1,0 +1,243 @@
+{
+ "artifact_version": 1,
+ "generator": "scripts/build_liquid_essay_numbers.py",
+ "inputs": {
+  "public/data/liquid-story/model-city.json": "61332e20a96be36a1e231eec9d09d099acda736e4c96dcc5c0dc037f89ed91dd",
+  "delegation/data/beliefs_ces2024_v2.json": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86"
+ },
+ "city": {
+  "level": "0.5",
+  "residents": 500,
+  "topics": 8,
+  "representatives": 5,
+  "agreement_questions": 1000,
+  "scored_questions": 160,
+  "scored_per_topic": 20,
+  "representative": {
+   "residents": 495,
+   "mean": 0.641847,
+   "lower_quartile": 0.588125,
+   "median": 0.653875,
+   "upper_quartile": 0.704,
+   "below_half": 32,
+   "below_half_share": 0.064646,
+   "topic_spread_median": 0.205
+  },
+  "proxy": {
+   "residents": 483,
+   "without": 17,
+   "without_representatives": 5,
+   "without_kept": 12,
+   "different_people": 163,
+   "agreement_mean": 0.747546,
+   "representative_agreement_mean": 0.641786,
+   "better_on_every_topic": 280,
+   "better_on_every_topic_share": 0.57971,
+   "worse_overall": 51,
+   "worse_overall_share": 0.10559
+  },
+  "one_or_many": {
+   "residents": 480,
+   "per_topic_better": 100,
+   "per_topic_better_share": 0.208333,
+   "proxy_at_least_as_good_share": 0.791667,
+   "different_people_median": 7
+  },
+  "featured": {
+   "resident": 85,
+   "district": 1,
+   "representative": 3,
+   "representative_agreement": [
+    0.71,
+    0.686,
+    0.767,
+    0.74,
+    0.656,
+    0.737,
+    0.872,
+    0.662
+   ],
+   "representative_agreement_mean": 0.72875,
+   "proxy": 470,
+   "proxy_agreement": [
+    0.806,
+    0.759,
+    0.814,
+    0.791,
+    0.745,
+    0.799,
+    0.926,
+    0.773
+   ],
+   "proxy_agreement_mean": 0.801625,
+   "proxy_disagreement": [
+    0.194,
+    0.241,
+    0.186,
+    0.209,
+    0.255,
+    0.201,
+    0.074,
+    0.227
+   ],
+   "proxy_disagreement_mean": 0.198375,
+   "proxy_better_topics": 8,
+   "delegates": [
+    399,
+    138,
+    239,
+    182,
+    288,
+    13,
+    399,
+    154
+   ],
+   "different_delegates": 7,
+   "delegate_agreement": [
+    0.765,
+    0.759,
+    0.803,
+    0.821,
+    0.838,
+    0.774,
+    0.928,
+    0.808
+   ],
+   "delegate_agreement_mean": 0.812,
+   "record": [
+    40,
+    38,
+    41,
+    39,
+    30,
+    36,
+    43,
+    36
+   ],
+   "record_total": 303
+  },
+  "records": {
+   "past_per_topic": 50,
+   "past_total": 400,
+   "median_per_topic": 24,
+   "empty_topic_share": 0.0835,
+   "median_whole": 198
+  },
+  "rates": {
+   "resident_median": 0.486,
+   "proxy_median": 0.965,
+   "delegate_median": 0.927,
+   "delegate_skip_median": 0.073,
+   "rare_share": 0.226,
+   "frequent_share": 0.226
+  },
+  "chains": {
+   "arrangement": "liquid_representative_fallback",
+   "questions": 160,
+   "handed": 31158,
+   "first_delegate": 24508,
+   "further": 6184,
+   "found_nobody": 466,
+   "found_nobody_at_kept_topic": 338,
+   "found_nobody_on_loop": 128,
+   "first_delegate_share": 0.786572,
+   "further_share": 0.198472,
+   "found_nobody_share": 0.014956,
+   "longest": 5,
+   "by_steps": {
+    "1": 24508,
+    "2": 5319,
+    "3": 765,
+    "4": 92,
+    "5": 8
+   }
+  },
+  "stand_in_fidelity": {
+   "representative_with_direct": 0.629777,
+   "proxy": 0.727411,
+   "per_topic": 0.691014
+  },
+  "who_is_chosen": {
+   "record": {
+    "delegations": 3475,
+    "different_people_per_topic_median": 208,
+    "different_people": 389,
+    "frequent_voter_share": 0.568633,
+    "rate_median": 0.927
+   },
+   "perfect": {
+    "delegations": 3960,
+    "different_people_per_topic_median": 70,
+    "different_people": 120,
+    "frequent_voter_share": 0.946465,
+    "rate_median": 0.988
+   }
+  }
+ },
+ "winners_curse": {
+  "candidates": 499,
+  "imagined_agreement": 0.65,
+  "one_topic": {
+   "questions": 24,
+   "expected_best": 21.997,
+   "expected_best_share": 0.916548
+  },
+  "whole_record": {
+   "questions": 198,
+   "expected_best": 148.575,
+   "expected_best_share": 0.750377
+  }
+ },
+ "turnout": {
+  "votes": 10,
+  "mean_rate": 0.493,
+  "logit_sd": 2.81,
+  "geneva_source": "Sciarini, Cappelletti, Goldberg and Lanz 2016, Table 1 (doi:10.1111/spsr.12178)",
+  "geneva": {
+   "none": 0.202,
+   "some": 0.64,
+   "all": 0.159
+  },
+  "model": {
+   "none": 0.185771,
+   "some": 0.638518,
+   "all": 0.175711
+  },
+  "geneva_by_votes": [
+   0.202,
+   0.086,
+   0.066,
+   0.059,
+   0.057,
+   0.057,
+   0.06,
+   0.068,
+   0.079,
+   0.108,
+   0.159
+  ],
+  "model_by_votes": [
+   0.185771,
+   0.101034,
+   0.07419,
+   0.062424,
+   0.056973,
+   0.055254,
+   0.05662,
+   0.061619,
+   0.072636,
+   0.097766,
+   0.175711
+  ],
+  "largest_gap": 0.016711
+ },
+ "beliefs": {
+  "source": "Cooperative Election Study Common Content, 2024",
+  "topics": 8,
+  "dimensions": 6,
+  "items": 36,
+  "topic_direction_first_axis_share": 0.819954,
+  "between_topic_item_correlation_median": 0.376923,
+  "between_topic_item_pairs": 558
+ }
+}

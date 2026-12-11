@@ -1,0 +1,6 @@
+point,family,label,baseline,cities,expected_cities,complete,paired_cities
+main,main,main run,,48,48,true,
+record_length.10_per_topic,record_length,10 per topic,main,48,48,true,48
+record_length.20_per_topic,record_length,20 per topic,main,48,48,true,48
+record_length.100_per_topic,record_length,100 per topic,main,48,48,true,48
+judging.also_by_other_topics,judging,also by other topics,main,48,48,true,48

@@ -33,6 +33,16 @@ It writes public/data/liquid-story/model-city.json:
     under both fallbacks and the perfect-information choice;
   - the evidence behind the choice by record: the best candidate's and the
     representative's corrected estimates per resident and topic;
+  - each resident's personal proxy (card, Revision 11: one delegate for
+    every topic, chosen city-wide on the whole pooled record), by record
+    and with perfect information, and by record the pooled corrected
+    estimates it was chosen on;
+  - how often each resident's representative, personal proxy (by record)
+    and delegate per topic (arrangement 4, by record) would vote as they
+    would on a new question of each topic: the agreement the
+    perfect-information choice uses, measured on the model's 1,000 new
+    questions per topic rather than the 20 scored ones, so it carries
+    almost none of their sampling noise;
   - under arrangement 4, the design the essay argues for, whose ballot
     counted for each resident on each question and how it got there:
     their own, through a delegate (a chain that found someone who voted,
@@ -43,6 +53,11 @@ It writes public/data/liquid-story/model-city.json:
     arrangements 1 to 3 whose ballot counted follows from who casts and
     the representatives; under 4's delegations with the abstention
     fallback, exactly the fallback's votes are lost.
+
+The personal proxy's two arrangements (`ladder.PROXIES`) are computed as the
+ladder computes them (`run_ladder`) and held beside the main run's at every
+level; where the ladder's local city records are present, they are checked
+against them too.
 
 Usage:
     python scripts/build_liquid_model_city.py          # write model-city.json
@@ -56,6 +71,7 @@ import hashlib
 import json
 import sys
 from collections.abc import Mapping
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
 
@@ -69,7 +85,9 @@ from delegation.comparison.choice import KEEP  # noqa: E402
 from delegation.comparison.population import NOT_CAST, YES  # noqa: E402
 from delegation.model import (  # noqa: E402
     ABSTENTION_FALLBACK,
+    PROXY_REPRESENTATIVE_FALLBACK,
     DIAL,
+    Agreement,
     Choice,
     MAIN_POINT,
     NOBODY,
@@ -82,16 +100,24 @@ from delegation.model import (  # noqa: E402
     measure_all,
     perfect_agreement,
     record_lengths,
+    run_ladder,
 )
+from delegation.model.ladder import PROXIES  # noqa: E402
 from delegation.model.measures import voted  # noqa: E402
 from delegation.model.perfect import _fitted_model  # noqa: E402
 from delegation.model.runner import ORDER, measures_from_record  # noqa: E402
 from delegation.model.scenarios import EXAMPLE_POSITION, QUOTED_LEVEL  # noqa: E402
+from eval import delegation_model_proxy as proxy_benchmark  # noqa: E402
 from eval.delegation_model import BENCHMARK_ID, has_cities, load_cities  # noqa: E402
 
-CITY_VERSION: Final = 1
+# 2: the personal proxy's arrangements, choices and estimates, and agreement
+# on new questions, added
+CITY_VERSION: Final = 2
 OUT: Final = ROOT / "public" / "data" / "liquid-story" / "model-city.json"
 BENCHMARK: Final = ROOT / "eval" / "benchmarks" / BENCHMARK_ID
+PROXY_BENCHMARK: Final = ROOT / "eval" / "benchmarks" / proxy_benchmark.BENCHMARK_ID
+# Every arrangement the file holds: the main run's, then the personal proxy's
+ARRANGEMENTS: Final = (*ORDER, *PROXIES)
 # Levels held vote by vote; every other level holds per-resident and
 # per-question results only
 FULL_LEVELS: Final = (QUOTED_LEVEL,)
@@ -171,7 +197,7 @@ def _level(city: City, results: Mapping[str, Result]) -> dict[str, Any]:
     """Per-resident and per-question results at one level, for every arrangement."""
     sincere = city.sincere
     arrangements: dict[str, Any] = {}
-    for name in ORDER:
+    for name in ARRANGEMENTS:
         result = results[name]
         resolution = result.resolution
         stand_in = ~voted(city, name)
@@ -202,9 +228,35 @@ def _level(city: City, results: Mapping[str, Result]) -> dict[str, Any]:
     }
 
 
+def _agreement_with(city: City, results: Mapping[str, Result]) -> dict[str, Any]:
+    """
+    Per resident and topic, the share of the model's new questions on which
+    the resident and their representative, personal proxy (by record) or
+    delegate (arrangement 4, by record) would vote alike; null where they
+    have no proxy or keep the topic with their representative.
+    """
+    shares = _agreement().shares
+    me = np.arange(city.size)
+    representative = city.election.elected[city.population.district]
+
+    def rows(other: np.ndarray) -> list[list[Any]]:
+        out = np.full(other.shape, np.nan, dtype=np.float64)
+        for k in range(city.topics):
+            has = other[:, k] >= 0
+            out[has, k] = shares[k][me[has], other[has, k]]
+        return [_thousandths(row) for row in out]
+
+    return {
+        "representative": rows(np.repeat(representative[:, None], city.topics, axis=1)),
+        "proxy": rows(_choice(results[PROXY_REPRESENTATIVE_FALLBACK]).delegate),
+        "delegate": rows(_choice(results[REPRESENTATIVE_FALLBACK]).delegate),
+    }
+
+
 def _votes(city: City, results: Mapping[str, Result]) -> dict[str, Any]:
     """One level vote by vote."""
     serves = np.flatnonzero(city.serves)
+    proxy = _choice(results[PROXY_REPRESENTATIVE_FALLBACK])
     return {
         # Whether each resident casts their own ballot on each question
         # (arrangements 2 to 5); under direct democracy only the
@@ -227,21 +279,53 @@ def _votes(city: City, results: Mapping[str, Result]) -> dict[str, Any]:
         # Whose ballot counted for each resident on each question, or -1
         "decider": {name: results[name].resolution.decider.tolist() for name in DECIDING},
         "how": {name: _how(results[name]) for name in DECIDING},
+        # Each resident's personal proxy, one person for every topic, or -1
+        # where they keep everything with their representative
+        "proxy": {name: _proxy(results[name]) for name in PROXIES},
+        # By record, the pooled corrected estimates the proxy was chosen on:
+        # the best candidate's (null where nobody could be ranked) and the
+        # representative's, per resident
+        "proxy_estimate": {
+            "candidate": _thousandths(proxy.candidate_estimate[:, 0]),
+            "representative": _thousandths(proxy.representative_estimate[:, 0]),
+        },
+        # How often each resident's stand-ins would vote as they would on a
+        # new question of each topic (`_agreement_with`)
+        "agreement": _agreement_with(city, results),
     }
+
+
+def _proxy(result: Result) -> list[int]:
+    """Each resident's one delegate for every topic, or -1 (KEEP)."""
+    delegate = _choice(result).delegate
+    if not (delegate == delegate[:, :1]).all():
+        raise AssertionError(f"{result.arrangement} must hand every topic to one person")
+    out: list[int] = delegate[:, 0].tolist()
+    return out
+
+
+@lru_cache(maxsize=1)
+def _agreement() -> Agreement:
+    """
+    The example city's agreement on new questions. As the runner does: it
+    depends on views only, so it is computed once for every level.
+    """
+    model = _fitted_model()
+    population = MAIN_POINT.population(EXAMPLE_POSITION, DIAL[0], model)
+    return perfect_agreement(population, model=model)
 
 
 def compute() -> dict[str, tuple[City, Mapping[str, Result]]]:
     """The example city at every level, as the main run computed it."""
     model = _fitted_model()
-    # As the runner does: the agreement on new questions depends on views
-    # only, so it is computed once
-    population = MAIN_POINT.population(EXAMPLE_POSITION, DIAL[0], model)
-    agreement = perfect_agreement(population, model=model)
+    agreement = _agreement()
     levels = {}
     for level in DIAL:
-        levels[level_label(level)] = MAIN_POINT.run(
-            EXAMPLE_POSITION, level, model=model, agreement=agreement
-        )
+        city, results = MAIN_POINT.run(EXAMPLE_POSITION, level, model=model, agreement=agreement)
+        # The personal proxy as the ladder runs it; its other arrangements
+        # are exactly the main run's
+        ladder = run_ladder(city, agreement)
+        levels[level_label(level)] = (city, {**results, **{name: ladder[name] for name in PROXIES}})
     return levels
 
 
@@ -269,7 +353,7 @@ def build(levels: Mapping[str, tuple[City, Mapping[str, Result]]]) -> dict[str, 
         "levels": list(levels),
         "quoted_level": level_label(QUOTED_LEVEL),
         "full_levels": [label for label in levels if label in full],
-        "arrangements": list(ORDER),
+        "arrangements": list(ARRANGEMENTS),
         "how": HOW,
         "topics": list(population.categories),
         "district_names": list(population.district_names),
@@ -277,6 +361,8 @@ def build(levels: Mapping[str, tuple[City, Mapping[str, Result]]]) -> dict[str, 
         "candidates": [c.tolist() for c in first.election.candidates],
         "question_topic": first.topic_of.tolist(),
         "past_per_topic": int(np.bincount(population.history.dimension).min()),
+        # New questions per topic behind the agreement at the quoted level
+        "agreement_questions": _agreement().questions_per_topic,
         # What each resident would choose on every scored question: y or n
         "views": [_choices(row == YES, "y", "n") for row in first.sincere],
         "by_level": {
@@ -316,6 +402,35 @@ def check_recorded(levels: Mapping[str, tuple[City, Mapping[str, Result]]]) -> b
     return True
 
 
+def check_recorded_proxy(
+    levels: Mapping[str, tuple[City, Mapping[str, Result]]], directory: Path = PROXY_BENCHMARK
+) -> bool:
+    """
+    The personal proxy's measures at every level equal the ladder's recorded
+    city, where the ladder's local city records are present.
+    """
+    if not proxy_benchmark.has_cities(directory):
+        return False
+    rows = [
+        r
+        for r in proxy_benchmark.load_cities(directory)
+        if r["point"] == MAIN_POINT.name and r["position"] == EXAMPLE_POSITION
+    ]
+    if len(rows) != 1:
+        raise AssertionError("the ladder must record the example city once")
+    recorded = rows[0]["levels"]
+    if list(recorded) != list(levels):
+        raise AssertionError("the ladder's recorded city must have the same levels")
+    for label, (city, results) in levels.items():
+        if recorded[label]["seed"] != city.population.config.seed:
+            raise AssertionError(f"the ladder's seed differs at {label}")
+        measured = measure_all(city, results)
+        for name in PROXIES:
+            if measures_from_record(recorded[label]["measures"][name]) != measured[name]:
+                raise AssertionError(f"{name} at {label} differs from the ladder's recorded city")
+    return True
+
+
 def dumps(payload: Any) -> str:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
 
@@ -333,6 +448,11 @@ def main(argv: list[str] | None = None) -> int:
         "checked against the recorded city"
         if check_recorded(levels)
         else "the main run's city records are not present; that check was skipped"
+    )
+    print(
+        "the personal proxy checked against the ladder's recorded city"
+        if check_recorded_proxy(levels)
+        else "the ladder's city records are not present; that check was skipped"
     )
     body = dumps(build(levels)).encode("utf-8")
     if args.check:

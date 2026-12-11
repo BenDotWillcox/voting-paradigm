@@ -19,10 +19,17 @@ seeds. What is new here:
                 router errors
   resolve       chains in which whoever votes keeps the decision, loops, and
                 the two fallbacks
-  arrangements  the five arrangements of the card, the benchmark, and
-                arrangement 4's delegations with 5's fallback
+  proxy         the personal proxy: one delegate for every topic, by record
+                or with perfect information
+  arrangements  the five arrangements of the card, the benchmark,
+                arrangement 4's delegations with 5's fallback, and the
+                ladder from representation to liquid democracy through the
+                personal proxy
   measures      the card's measures, and their summaries across cities
   scenarios     the dial, the main run and the 20 declared sweep points
+  ladder        the ladder's run: the personal proxy beside 3, 4 and the
+                perfect-information choice, on the main run and the
+                belief-structure sweep points
 """
 
 from __future__ import annotations
@@ -32,8 +39,11 @@ from .arrangements import (
     ARRANGEMENTS,
     DIRECT,
     FULL_TURNOUT,
+    LADDER,
     PERFECT_ABSTENTION_FALLBACK,
+    PERFECT_PROXY_REPRESENTATIVE_FALLBACK,
     PERFECT_REPRESENTATIVE_FALLBACK,
+    PROXY_REPRESENTATIVE_FALLBACK,
     REPRESENTATIVE,
     REPRESENTATIVE_FALLBACK,
     REPRESENTATIVE_WITH_DIRECT,
@@ -45,6 +55,7 @@ from .arrangements import (
     representative,
     representative_with_direct,
     run_arrangements,
+    run_ladder,
     run_model,
 )
 from .city import OFFICE_RATE, City, build_city, topic_rates
@@ -92,6 +103,13 @@ from .perfect import (
     perfect_agreement,
     perfect_questions,
 )
+from .proxy import (
+    choose_proxy_by_record,
+    choose_proxy_perfectly,
+    corrected_pooled,
+    pooled_counts,
+    topic_weights,
+)
 from .resolve import NOBODY, Resolution, next_hops, resolve
 from .routing import (
     KEEP_ROUTE,
@@ -132,10 +150,13 @@ __all__ = [
     "choose",
     "choose_by_record",
     "choose_perfectly",
+    "choose_proxy_by_record",
+    "choose_proxy_perfectly",
     "City",
     "Corrected",
     "corrected",
     "corrected_two_level",
+    "corrected_pooled",
     "delivered_counts",
     "DeliveredCounts",
     "DIAL",
@@ -155,6 +176,7 @@ __all__ = [
     "JUDGED_BY_ALL_TOPICS",
     "JUDGED_BY_TOPIC",
     "KEEP_ROUTE",
+    "LADDER",
     "level_label",
     "liquid",
     "MAIN_POINT",
@@ -168,9 +190,12 @@ __all__ = [
     "perfect_agreement",
     "perfect_questions",
     "PERFECT_QUESTIONS_PER_TOPIC",
+    "PERFECT_PROXY_REPRESENTATIVE_FALLBACK",
     "PERFECT_REPRESENTATIVE_FALLBACK",
     "point",
+    "PROXY_REPRESENTATIVE_FALLBACK",
     "POINTS",
+    "pooled_counts",
     "RANDOM",
     "RECORD_BINS",
     "record_lengths",
@@ -187,6 +212,7 @@ __all__ = [
     "router",
     "RouterError",
     "run_arrangements",
+    "run_ladder",
     "run_model",
     "Spread",
     "spread",
@@ -195,6 +221,7 @@ __all__ = [
     "Tally",
     "topic_rates",
     "topic_relatedness",
+    "topic_weights",
     "values",
     "Versus",
 ]

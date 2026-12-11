@@ -1,0 +1,59 @@
+{
+  "baseline": {
+    "point": "main",
+    "positions": 48,
+    "same_as": "eval/benchmarks/delegation_model_proxy_v1"
+  },
+  "beliefs_sha256": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86",
+  "benchmark_id": "delegation_model_proxy_record_v1",
+  "development": false,
+  "environment": {
+    "numpy": "2.4.6",
+    "python": "3.11.3",
+    "scipy": "1.17.1"
+  },
+  "generator": "python -m eval.delegation_model_proxy publish --mode ladder_record",
+  "inference_provider_calls": 0,
+  "ladder_version": 1,
+  "levels": [
+    "0.1",
+    "0.2",
+    "0.3",
+    "0.4",
+    "0.45",
+    "0.5",
+    "0.6",
+    "0.7",
+    "0.8",
+    "0.9",
+    "everyone"
+  ],
+  "local_files": [
+    "cities.jsonl.gz",
+    "report.json.gz"
+  ],
+  "outputs": {
+    "cities.jsonl.gz": "d3d7d131e9f4b885a38962292f125e11d6e1f402d0d283f289316d283c122476",
+    "main.csv": "ddaf4193b1fe954b0869e5c100153f3b34c38fcc8f7232173cc32c1f36044d0d",
+    "manifest.json": "90722770bd93f74c0b84521762844291d9ec0ac1ca2748b070efcfad91fbf0c1",
+    "points.csv": "6f69efad617189a646bfd9665a9a7698b4a39767059f68ed592ec8a36e87c73a",
+    "report.json.gz": "72d292c5334ba7f51ed431ee08b8dbc3611ffc777e19be94375d3adb7589fb7d",
+    "sweeps.csv": "8b49c0931f537317180b9b605d658ea44a9a3b977c3209057803c55e8fd4a3bf"
+  },
+  "participant_data": false,
+  "run_commit": "23c098d444338b7db6ed668388058bfaa53bf3ba",
+  "runs": {
+    "cities": 240,
+    "points": 5
+  },
+  "shared_results": [
+    "full_turnout",
+    "representative_with_direct",
+    "liquid_representative_fallback",
+    "perfect_representative_fallback"
+  ],
+  "shared_with": "eval/benchmarks/delegation_model_v1",
+  "source_sha256_lf_normalized": {
+    "eval/delegation_model_proxy.py": "154a24b8c7d0a25d3ab95c374ed5a893039d24b61b4a086674f8adfabd839b09"
+  }
+}

@@ -29,9 +29,13 @@ public/data/liquid-story/:
                  summary its benchmark committed
                  (eval/benchmarks/delegation_model_v1), the main run and each
                  sweep point with its change against its baseline, as one
-                 array per field across the dial. No page reads it yet
-- manifest.json  SHA-256 of every input and output, city.json and
-                 model-city.json included
+                 array per field across the dial; and, beside them, the
+                 personal proxy from the ladder's run
+                 (eval/benchmarks/delegation_model_proxy_v1), whose shared
+                 summaries must be the model run's exactly. No page reads it
+                 yet
+- manifest.json  SHA-256 of every input and output, city.json,
+                 model-city.json and essay-numbers.json included
 
 Every number the page quotes is read from these files, never typed into the
 page. Deterministic: the same inputs give byte-identical outputs.
@@ -67,6 +71,15 @@ MODEL: Final = ROOT / "eval" / "benchmarks" / "delegation_model_v1"
 # The model benchmark's committed summaries; its city records and sweeps
 # report stay local, so the story never needs them
 MODEL_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json")
+# The ladder's run: the personal proxy beside 3, 4 and the
+# perfect-information choice (model card, Revision 11); its committed
+# summaries, as for the model benchmark
+PROXY: Final = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_v1"
+PROXY_INPUTS: Final = ("main.csv", "sweeps.csv", "points.csv", "manifest.json", "metadata.json")
+# The ladder's record run (Revision 12): the record-length points and the
+# judging point, against the main run's first 48 cities, which it repeats
+PROXY_RECORD: Final = ROOT / "eval" / "benchmarks" / "delegation_model_proxy_record_v1"
+PROXY_RECORD_INPUTS: Final = ("sweeps.csv", "points.csv", "manifest.json", "metadata.json")
 # One summary over cities, as the benchmark gives it: how many cities it is
 # defined on, the mean with the uncertainty of that mean (a 95% t-interval),
 # and the middle 95% of city values
@@ -75,6 +88,7 @@ OUT: Final = ROOT / "public" / "data" / "liquid-story"
 CITY: Final = OUT / "city.json"
 # The model's example city (scripts/build_liquid_model_city.py)
 MODEL_CITY: Final = OUT / "model-city.json"
+ESSAY_NUMBERS: Final = OUT / "essay-numbers.json"
 ARTIFACT_VERSION: Final = 1
 PRIMARY: Final = "primary: primary settings"
 # The page's arrangements, in its order
@@ -518,7 +532,7 @@ def _model() -> dict[str, Any]:
         sweep_rows.setdefault(row["point"], []).append(row)
     if list(sweep_rows) != [p["point"] for p in points[1:]]:
         raise ValueError("sweeps.csv does not hold exactly the points of points.csv")
-    return {
+    model = {
         "label": "model",
         "source": "eval/benchmarks/delegation_model_v1",
         "run_commit": run["commit"],
@@ -541,6 +555,126 @@ def _model() -> dict[str, Any]:
             }
             for p in points[1:]
         ],
+    }
+    _add_proxy(model)
+    _add_proxy_record(model)
+    return model
+
+
+def _merge(here: dict[str, Any], tree: dict[str, Any], where: str) -> list[str]:
+    """
+    Add the ladder's summaries in `tree` to the model's in `here` (both
+    section, name, measure): a name the model run already gives must be
+    given exactly as it gives it, and is left as it is; a new name is added
+    after the others. Returns the names added, in order.
+    """
+    added = []
+    for section, names in tree.items():
+        for name, measures in names.items():
+            if name in here[section]:
+                if here[section][name] != measures:
+                    raise ValueError(f"the ladder's {section} {name} ({where}) is not the model run's")
+                continue
+            here[section][name] = measures
+            if section == "arrangements":
+                added.append(name)
+    return added
+
+
+def _add_proxy(model: dict[str, Any]) -> None:
+    """
+    The personal proxy, from the ladder's run (model card, Revision 11), in
+    place: its two arrangements and its new differences beside the others,
+    in the main run and in the three belief-structure points it ran on, and
+    what it is under "proxy". The ladder's 3, 4 and per-topic
+    perfect-information choice, and the differences it shares, must be the
+    model run's summaries exactly; nothing the model run gave is changed.
+    """
+    manifest = json.loads((PROXY / "manifest.json").read_text(encoding="utf-8"))
+    meta = json.loads((PROXY / "metadata.json").read_text(encoding="utf-8"))
+    declared = manifest["declared"]
+    levels: list[str] = model["levels"]
+    if declared["dial"] != levels:
+        raise ValueError("the ladder ran on another dial")
+    for name, pair in declared["contrasts"].items():
+        if name in model["contrasts"] and model["contrasts"][name] != pair:
+            raise ValueError(f"the ladder declares {name} otherwise than the model run")
+    points = _rows(PROXY / "points.csv")
+    if points[0]["point"] != "main" or int(points[0]["cities"]) != model["cities"]:
+        raise ValueError("the ladder's first point is not the model's main run")
+    added = _merge(model["main"], _model_tree(_rows(PROXY / "main.csv"), levels), "main")
+    _merge_sweeps(model, PROXY, points[1:])
+    model["proxy"] = {
+        "label": "model",
+        "source": "eval/benchmarks/delegation_model_proxy_v1",
+        "run_commit": manifest["commit"],
+        # A run made from uncommitted code, until it is made again from a commit
+        "development": meta["development"],
+        "cities": int(points[0]["cities"]),
+        # From representative democracy with direct voting to liquid
+        # democracy through the personal proxy: by record, then with
+        # perfect information
+        "ladder": [name for name in declared["order"] if name != "full_turnout"],
+        # The arrangements and differences only the ladder gives; the rest are
+        # the model run's, checked equal
+        "arrangements": added,
+        "contrasts": {
+            name: pair for name, pair in declared["contrasts"].items() if name not in model["contrasts"]
+        },
+        "sweeps": [p["point"] for p in points[1:]],
+    }
+
+
+def _merge_sweeps(model: dict[str, Any], directory: Path, points: list[dict[str, str]]) -> None:
+    """
+    A ladder run's sweep points, merged into the model run's entries for
+    the same points (`_merge`): each must be the model run's point, with its
+    baseline and paired cities.
+    """
+    levels: list[str] = model["levels"]
+    sweep_rows: dict[str, list[dict[str, str]]] = {}
+    for row in _rows(directory / "sweeps.csv"):
+        sweep_rows.setdefault(row["point"], []).append(row)
+    if list(sweep_rows) != [p["point"] for p in points]:
+        raise ValueError(f"{directory.name}/sweeps.csv does not hold exactly its points")
+    sweeps = {entry["point"]: entry for entry in model["sweeps"]}
+    for p in points:
+        entry = sweeps[p["point"]]
+        if p["baseline"] != entry["baseline"] or int(p["paired_cities"]) != entry["cities"]:
+            raise ValueError(f"the ladder's {p['point']} is not the model run's point")
+        for side in ("own", "gap"):
+            tree = _model_tree(sweep_rows[p["point"]], levels, f"{side}_")
+            _merge(entry[side], tree, f"{p['point']} {side}")
+
+
+def _add_proxy_record(model: dict[str, Any]) -> None:
+    """
+    The ladder's record run (model card, Revision 12), in place: the personal
+    proxy and the ladder's differences at the record-length points and the
+    point that judges candidates by their other topics too, beside the model
+    run's, and what the run is under "proxy" -> "record". As for the ladder,
+    everything the model run gives must be given exactly as it gives it.
+    """
+    manifest = json.loads((PROXY_RECORD / "manifest.json").read_text(encoding="utf-8"))
+    meta = json.loads((PROXY_RECORD / "metadata.json").read_text(encoding="utf-8"))
+    ladder = json.loads((PROXY / "manifest.json").read_text(encoding="utf-8"))["declared"]
+    declared = manifest["declared"]
+    if declared["dial"] != model["levels"]:
+        raise ValueError("the record run ran on another dial")
+    if declared["order"] != ladder["order"] or declared["contrasts"] != ladder["contrasts"]:
+        raise ValueError("the record run declares other arrangements or differences than the ladder")
+    points = _rows(PROXY_RECORD / "points.csv")
+    if points[0]["point"] != "main" or int(points[0]["cities"]) != declared["main_positions"]:
+        raise ValueError("the record run's first point is not the main run's first cities")
+    _merge_sweeps(model, PROXY_RECORD, points[1:])
+    model["proxy"]["record"] = {
+        "source": "eval/benchmarks/delegation_model_proxy_record_v1",
+        "run_commit": manifest["commit"],
+        # A run made from uncommitted code, until it is made again from a commit
+        "development": meta["development"],
+        # How much the record tells: record length per topic, and judging
+        # candidates on a topic by their other topics too
+        "sweeps": [p["point"] for p in points[1:]],
     }
 
 
@@ -630,13 +764,26 @@ def manifest(outputs: dict[str, bytes]) -> dict[str, Any]:
                 f"eval/benchmarks/delegation_model_v1/{name}": sha256((MODEL / name).read_bytes())
                 for name in MODEL_INPUTS
             },
+            **{
+                f"eval/benchmarks/delegation_model_proxy_v1/{name}": sha256((PROXY / name).read_bytes())
+                for name in PROXY_INPUTS
+            },
+            **{
+                f"eval/benchmarks/delegation_model_proxy_record_v1/{name}": sha256(
+                    (PROXY_RECORD / name).read_bytes()
+                )
+                for name in PROXY_RECORD_INPUTS
+            },
         },
         "outputs": {name: sha256(body) for name, body in outputs.items()},
-        # Written by scripts/build_liquid_example_city.py, which recomputes
-        # it with the frozen code; pinned here
+        # Written by scripts/build_liquid_example_city.py and
+        # scripts/build_liquid_model_city.py, which recompute them with the
+        # model's code, and by scripts/build_liquid_essay_numbers.py from the
+        # model city; pinned here
         "city": {
             "city.json": sha256(CITY.read_bytes()),
             "model-city.json": sha256(MODEL_CITY.read_bytes()),
+            "essay-numbers.json": sha256(ESSAY_NUMBERS.read_bytes()),
         },
     }
 
@@ -647,6 +794,9 @@ def main() -> int:
         return 1
     if not MODEL_CITY.exists():
         print(f"{MODEL_CITY} is missing: run scripts/build_liquid_model_city.py first")
+        return 1
+    if not ESSAY_NUMBERS.exists():
+        print(f"{ESSAY_NUMBERS} is missing: run scripts/build_liquid_essay_numbers.py first")
         return 1
     OUT.mkdir(parents=True, exist_ok=True)
     outputs = {name: dumps(payload).encode("utf-8") for name, payload in build_artifacts().items()}

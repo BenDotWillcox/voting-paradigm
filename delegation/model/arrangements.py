@@ -25,6 +25,15 @@ Three more results split what 4 and 5 show (model card, "Measures"):
     arrangement 5's fallback. Against 4 it isolates the fallback; against 5,
     how a candidate's skipped votes count when choosing.
 
+Two more split what 4 changes against 3 (card, Revision 11; `proxy`):
+
+  - The personal proxy: arrangement 4 with one delegate for every topic,
+    chosen by record over all topics pooled. 3 to the proxy removes
+    dilution (a stand-in shared with the district); the proxy to 4 removes
+    bundling (one stand-in for every topic).
+  - The same single choice with perfect information, beside the per-topic
+    perfect-information choice.
+
 Arrangements 2 to 5 share the same casting: residents at their own rate,
 representatives at the office-holder rate. Winners are counted as v1 counted
 them, by plurality through `voting/` with one seeded tie-break per question,
@@ -52,6 +61,7 @@ from .estimates import (
     choose_by_record,
 )
 from .perfect import Agreement, choose_perfectly
+from .proxy import choose_proxy_by_record, choose_proxy_perfectly
 from .resolve import NOBODY, Resolution, resolve
 from .routing import Router, exact_routes
 
@@ -65,6 +75,19 @@ ABSTENTION_FALLBACK: Final = "liquid_abstention_fallback"
 PERFECT_REPRESENTATIVE_FALLBACK: Final = "perfect_representative_fallback"
 PERFECT_ABSTENTION_FALLBACK: Final = "perfect_abstention_fallback"
 SWAPPED_FALLBACK: Final = "representative_choices_abstention_fallback"
+# The personal proxy, by record and with perfect information (card,
+# Revision 11)
+PROXY_REPRESENTATIVE_FALLBACK: Final = "proxy_representative_fallback"
+PERFECT_PROXY_REPRESENTATIVE_FALLBACK: Final = "perfect_proxy_representative_fallback"
+# From representation to liquid democracy in two steps, dilution then
+# bundling, by record and with perfect information
+LADDER: Final = (
+    REPRESENTATIVE_WITH_DIRECT,
+    PROXY_REPRESENTATIVE_FALLBACK,
+    REPRESENTATIVE_FALLBACK,
+    PERFECT_PROXY_REPRESENTATIVE_FALLBACK,
+    PERFECT_REPRESENTATIVE_FALLBACK,
+)
 # The card's numbering
 ARRANGEMENTS: Final = {
     1: DIRECT,
@@ -266,3 +289,55 @@ def run_model(
             arrangement=name,
         )
     return results
+
+
+def run_ladder(
+    city: City,
+    agreement: Agreement,
+    *,
+    router: Router | None = None,
+    choice: Choice | None = None,
+) -> Mapping[str, Result]:
+    """
+    The full-turnout reference and the ladder from representation to liquid
+    democracy (`LADDER`), all with the representative fallback: arrangement
+    3, the personal proxy by record, arrangement 4, and the personal proxy
+    and the per-topic choice with perfect information. Arrangements 3, 4 and
+    the per-topic perfect choice are exactly `run_model`'s.
+
+    Args:
+        city: The city at one level of the dial
+        agreement: The city's agreement on new questions (`perfect`)
+        router: Router errors for every delegating result; exact routing by
+            default
+        choice: Arrangement 4's delegations, for a point that judges
+            candidates another way; by record on the topic's record alone by
+            default
+    """
+    fallback = FALLBACK_REPRESENTATIVE
+    return {
+        FULL_TURNOUT: full_turnout(city),
+        REPRESENTATIVE_WITH_DIRECT: representative_with_direct(city),
+        PROXY_REPRESENTATIVE_FALLBACK: liquid(
+            city,
+            fallback,
+            choice=choose_proxy_by_record(city, fallback),
+            router=router,
+            arrangement=PROXY_REPRESENTATIVE_FALLBACK,
+        ),
+        REPRESENTATIVE_FALLBACK: liquid(city, fallback, choice=choice, router=router),
+        PERFECT_PROXY_REPRESENTATIVE_FALLBACK: liquid(
+            city,
+            fallback,
+            choice=choose_proxy_perfectly(city, agreement, fallback),
+            router=router,
+            arrangement=PERFECT_PROXY_REPRESENTATIVE_FALLBACK,
+        ),
+        PERFECT_REPRESENTATIVE_FALLBACK: liquid(
+            city,
+            fallback,
+            choice=choose_perfectly(city, agreement, fallback),
+            router=router,
+            arrangement=PERFECT_REPRESENTATIVE_FALLBACK,
+        ),
+    }

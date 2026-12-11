@@ -1,0 +1,192 @@
+{
+  "ladder_version": 1,
+  "mode": "ladder",
+  "commit": "f5284227de65e37ef60d40d9bf6d7ce48acaac8f",
+  "dirty": false,
+  "diff_sha256": null,
+  "beliefs_sha256": "2c7fa2202ebf4d5a78d1c94a465a446885063ecd98033ca72ca025d2c11f9c86",
+  "declared": {
+    "dial": [
+      "0.1",
+      "0.2",
+      "0.3",
+      "0.4",
+      "0.45",
+      "0.5",
+      "0.6",
+      "0.7",
+      "0.8",
+      "0.9",
+      "everyone"
+    ],
+    "quoted_level": "0.5",
+    "main_cities": 200,
+    "sweep_positions": 48,
+    "primary_seed_base": 1000000000,
+    "office_rate": 0.96,
+    "perfect_questions_per_topic": 1000,
+    "record_bins": [
+      0,
+      1,
+      5,
+      10,
+      25
+    ],
+    "order": [
+      "full_turnout",
+      "representative_with_direct",
+      "proxy_representative_fallback",
+      "liquid_representative_fallback",
+      "perfect_proxy_representative_fallback",
+      "perfect_representative_fallback"
+    ],
+    "contrasts": {
+      "proxy_minus_3": [
+        "proxy_representative_fallback",
+        "representative_with_direct"
+      ],
+      "perfect_proxy_minus_3": [
+        "perfect_proxy_representative_fallback",
+        "representative_with_direct"
+      ],
+      "4_minus_proxy": [
+        "liquid_representative_fallback",
+        "proxy_representative_fallback"
+      ],
+      "perfect_4_minus_perfect_proxy": [
+        "perfect_representative_fallback",
+        "perfect_proxy_representative_fallback"
+      ],
+      "4_minus_3": [
+        "liquid_representative_fallback",
+        "representative_with_direct"
+      ],
+      "perfect_4_minus_3": [
+        "perfect_representative_fallback",
+        "representative_with_direct"
+      ],
+      "perfect_minus_record_proxy": [
+        "perfect_proxy_representative_fallback",
+        "proxy_representative_fallback"
+      ],
+      "perfect_minus_record_4": [
+        "perfect_representative_fallback",
+        "liquid_representative_fallback"
+      ]
+    },
+    "points": {
+      "main": {
+        "family": "main",
+        "label": "main run",
+        "city": {
+          "family": "primary",
+          "label": "primary settings",
+          "population": "fitted",
+          "history_per_topic": 50,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "belief_structure.one_factor_matched_to_ces_0_87": {
+        "family": "belief_structure",
+        "label": "one factor matched to CES (0.87)",
+        "city": {
+          "family": "belief_structure",
+          "label": "correlation 0.87 (CES-matched)",
+          "population": "structural",
+          "history_per_topic": 50,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.87,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "main",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "belief_structure.one_strong_factor_0_95": {
+        "family": "belief_structure",
+        "label": "one strong factor (0.95)",
+        "city": {
+          "family": "belief_structure",
+          "label": "correlation 0.95",
+          "population": "structural",
+          "history_per_topic": 50,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.95,
+          "blocks": 1,
+          "within_block_correlation": null
+        },
+        "baseline": "one factor matched to CES (0.87)",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      },
+      "belief_structure.two_blocks_of_four": {
+        "family": "belief_structure",
+        "label": "two blocks of four",
+        "city": {
+          "family": "belief_structure",
+          "label": "two blocks of four: 0.87 within, 0.2 across",
+          "population": "structural",
+          "history_per_topic": 50,
+          "districts": 5,
+          "within_topic_spread": 1.0,
+          "history_heavy": null,
+          "evaluation_heavy": null,
+          "evaluation_offset": 0,
+          "turnout_logit_sd": 2.81,
+          "attendance_cluster": 1,
+          "correlation": 0.2,
+          "blocks": 2,
+          "within_block_correlation": 0.87
+        },
+        "baseline": "one factor matched to CES (0.87)",
+        "interest_strength": 0.0,
+        "router": null,
+        "margin": 0.0,
+        "margin_range": null,
+        "judging": "topic",
+        "willing_share": 1.0
+      }
+    }
+  },
+  "python": "3.11.3",
+  "numpy": "2.4.6",
+  "scipy": "1.17.1",
+  "started": "2026-12-10T00:20:11.343162+00:00"
+}

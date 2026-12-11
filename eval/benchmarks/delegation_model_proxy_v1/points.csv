@@ -1,0 +1,5 @@
+point,family,label,baseline,cities,expected_cities,complete,paired_cities
+main,main,main run,,200,200,true,
+belief_structure.one_factor_matched_to_ces_0_87,belief_structure,one factor matched to CES (0.87),main,48,48,true,48
+belief_structure.one_strong_factor_0_95,belief_structure,one strong factor (0.95),belief_structure.one_factor_matched_to_ces_0_87,48,48,true,48
+belief_structure.two_blocks_of_four,belief_structure,two blocks of four,belief_structure.one_factor_matched_to_ces_0_87,48,48,true,48
