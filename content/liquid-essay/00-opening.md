@@ -1,6 +1,6 @@
 ---
-title: Unbundling the vote
-subtitle: A representative is shared with your whole district and decides every issue for you. Liquid democracy lets you choose your own stand-in, for everything or issue by issue. In a model city built from survey data, choosing your own is the big win; choosing a different one for each issue pays only when you know who agrees with you on each.
+title: Liquid Democracy: Simulating a City and Analyzing Practical Design Decisions
+subtitle: In this essay I compare versions of liquid democracy with representative democracy in a city modeled from survey data. I then explore what the model implies, and how design decisions may shape whether a liquid system succeeds.
 byline: Ben Willcox
 date: Draft
 ---
@@ -20,8 +20,7 @@ could do. It could let people vote.
 His [proposal](https://doi.org/10.1007/BF01718736) was simple. You could
 vote on any bill yourself. On the ones you didn't want to follow, you could
 name a proxy, anyone you liked, to vote for you, and change your proxy
-whenever you wanted. The next year the economist Martin Shubik replied that
-something like it should arrive within ten to twenty years.
+whenever you wanted.
 
 The console arrived. Most of us carry one in our pocket. Miller's way of
 voting never did.
@@ -51,9 +50,9 @@ You can change them whenever you want. Choosing your own undoes the first
 bundle. Choosing one per topic undoes the second. That's what I mean by
 unbundling the vote.
 
-People already do the first part. Germany's Pirate Party worked through
-thousands of policy issues on a liquid democracy platform called
-LiquidFeedback ([Kling et al. 2015](https://arxiv.org/abs/1503.07723)).
+People already do the first part. Members of Germany's Pirate Party voted
+on more than 3,500 issues over three years on a liquid democracy platform
+called LiquidFeedback ([Kling et al. 2015](https://arxiv.org/abs/1503.07723)).
 Crypto organisations, some holding more than a billion dollars, govern
 themselves with a version of it. When [Andrew Hall and Sho
 Miyazaki](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
@@ -106,8 +105,8 @@ cut across topics and when people know more about who agrees with them. It
 also needs machinery: something has to decide whether a measure about a new
 bus lane is a housing question or a transport question. For that I tested a
 decision router, an AI model that reads a ballot question and sends it to
-one of the categories you've delegated, or leaves the vote with you when it
-isn't sure. How you'd learn enough about a potential delegate to make
+one of the categories you've delegated, or leaves it with your
+representative when it isn't sure. How you'd learn enough about a potential delegate to make
 splitting worth it is the open question this essay ends on.
 
 It's also a model, not a city. It can't tell you whether real people would
@@ -119,10 +118,8 @@ can't give splitting credit for it. I'll be specific about limits like these
 as they come up, and near the end you can change the model's assumptions one
 at a time and watch what moves.
 
-Miller's console is here, and in this model his plain version works. This
-essay asks what the rest of the idea would take.
-
-*New to liquid democracy? [My five-minute explainer](#) covers the basics.*
+Miller's console is here. Would his way of voting work if we used it, and
+what would the rest of his idea take?
 
 <!--
 NOTES FOR BEN
@@ -133,8 +130,9 @@ What changed from the previous draft:
   second step, framed as "harder to undo", never as liquid losing.
 - "Unbundling" now names both bundles (your neighbours' votes and your
   issues), so the title still fits the finding.
-- Miller is no longer just the hook: his one-proxy version is the result, and
-  the close returns to him.
+- Miller is no longer just the hook: his one-proxy version is the result.
+  The opening poses the question and section 10 answers it (2026-12-11, open
+  question 3); section 5 only names the proxy as his version.
 - The router moves from one of "two big ifs" to the machinery that splitting
   by topic needs (outline, section 7's reframe note).
 - The limits paragraph adds expertise, the reason the model can't credit
@@ -147,8 +145,9 @@ before publishing (only Green-Armytage's summary has been read):
 If either is wrong, "as Miller proposed" and "Miller's version" need
 softening.
 
-The heading line above, "(no heading: still the opening)", only shows where
-the hook ends. Delete it.
+Answered 2026-12-11 (open questions): the title and subtitle are Ben's
+(question 1); Shubik's reply is dropped, since it only moves Miller's date
+by a decade (9); the explainer link is out until the video exists (19).
 
 Facts and where they come from:
 - Miller, "A Program for Direct and Proxy Voting in the Legislative
@@ -158,8 +157,6 @@ Facts and where they come from:
   proxies) were read in Green-Armytage, "Direct voting and proxy voting",
   Constitutional Political Economy 26(2) (2015), 190-220, pp. 4-5, which
   quotes Miller at length.
-- Shubik (1970) replying with "the next ten to twenty years": also via
-  Green-Armytage, p. 5.
 - "Some holding more than a billion dollars": Hall and Miyazaki, section
   2.1.1 (Aave, Arbitrum and Uniswap each hold more than $1 billion in their
   treasuries).
@@ -168,9 +165,10 @@ Facts and where they come from:
   delegates: Hall and Miyazaki, abstract and conclusion.
 - One delegate for everything in those systems: they use the GovernorBravo
   contract, where a wallet delegates its whole voting power to one address.
-- Pirate Party / LiquidFeedback, "thousands of policy issues": Kling et al.
-  2015 report 3,565 issues and 13,836 users (on the list of citations to
-  verify).
+- Pirate Party / LiquidFeedback, "more than 3,500 issues over three years":
+  Kling et al. 2015, Table 1 (read 2026-12-11 on arXiv): 3,565 issues, 6,517
+  initiatives, 499,009 votes and 13,836 users, observed 2010-08-13 to
+  2013-11-25. Delegation there could be global, by area or by issue.
 - "Views mostly line up on one left-right axis": one axis carries 82% of
   how the fitted topic positions vary (essay-numbers.json,
   beliefs.topic_direction_first_axis_share, 0.820).

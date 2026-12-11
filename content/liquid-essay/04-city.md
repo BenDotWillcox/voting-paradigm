@@ -6,18 +6,15 @@ are in the comment at the bottom; the page hides both comments.
 
 # A city to try it in
 
-Even with perfect data on a real city, you couldn't answer the question this
-essay asks, because you can't run the same city twice: once with
-representatives, once with a proxy, once with a delegate for every topic,
-and compare. A model can. The price is that what it shows is what happens in
-the model. So I've tried to keep its assumptions few and plain, to take them
-from data where data exists, and, in section 9, to vary every one of them
-and show which results move.
+A model only shows what happens in the model, so I've tried to keep its
+assumptions few and plain, to take them from data where data exists, and,
+in section 9, to vary every one of them and show which results move.
 
 Here's the city. It has 500 residents in five districts of 100. Their views
 on eight topics, from taxes and housing to immigration and reproductive
 rights, come from a model fitted to the 2024 [Cooperative Election
-Study](https://cces.gov.harvard.edu/), a large national survey.
+Study](https://cces.gov.harvard.edu/), a national survey of 60,000
+American adults.
 Each district is modelled on a real congressional district: what the
 survey's respondents there said sets where its residents' views centre. I
 ran the model on 200 cities, each drawing its own five districts and its own
@@ -32,7 +29,10 @@ People vote unevenly, and the city does too. Geneva records whether each
 citizen votes. Over ten federal votes in a row, from 2010 to 2013, one
 citizen in five took part in none, one in six took part in all ten, and
 nearly two-thirds took part in some but not all ([Sciarini, Cappelletti,
-Goldberg and Lanz 2016](https://doi.org/10.1111/spsr.12178)). Each resident
+Goldberg and Lanz 2016](https://doi.org/10.1111/spsr.12178)). An
+[open-access study](https://doi.org/10.1111/1475-6765.12493) of the same
+register over 1999 to 2012 sums up the official Swiss data the same way:
+occasional voters are most of the electorate. Each resident
 in the city votes at their own rate, spread out to match. I fitted that
 spread to the two ends only, and it gets the middle right too: in the model,
 nearly two-thirds vote some of the time. A dial sets the average from 10% to
@@ -98,10 +98,11 @@ Things to decide:
    a claim about the world, not the model, and has no citation. Kept as is
    for now (Ben, 2026-12-10); the softer option is "Real representatives
    face pressures these don't".
-4. The CES is described as "a large national survey" without a sample
-   size (agreed, 2026-12-10): the fit file doesn't record how many
-   respondents it used, so a number would need checking against the CES
-   guide and the fit first.
+4. The CES's size is now given (2026-12-11, open question 30): the fit
+   used all 60,000 respondents (the district counts in
+   delegation/data/beliefs_ces2024_v2.json, population.districts, sum to
+   60,000; the design doc's fit log says "on all 60,000 respondents"), of
+   whom 57,969 answered all 36 items. The methods section gives both.
 5. Geneva (checked 2026-12-10, in the paper Ben supplied). Sciarini,
    Cappelletti, Goldberg and Lanz 2016, Table 1 (journal p. 83): the share
    of Geneva citizens taking part in 0 to 10 of the ten successive federal
@@ -114,11 +115,18 @@ Things to decide:
    ends ... nearly two-thirds who vote some of the time". The table counts
    federal votes (ballot days, often several measures each); the model
    gives each question its own draw, so carrying the spread across is an
-   assumption (the turnout-spread sweep varies it). Goldberg and Sciarini
-   2021 (open access) corroborates the pattern over a longer run: fewer
-   than one in ten always abstain, two-thirds to four-fifths vote
-   sometimes. It's not cited in the text now; use it if you want an open
-   source beside the paywalled one.
+   assumption (the turnout-spread sweep varies it). Goldberg and Sciarini,
+   "Voter turnout in direct democracy: A joint analysis of individual,
+   referendum and community factors", European Journal of Political
+   Research 62(1) (2023), 25-46, doi:10.1111/1475-6765.12493, open access
+   (CC BY-NC), now cited beside it (2026-12-11, open question 17). Read on
+   the publisher's page: it uses Geneva's register for 1999-2012 (about
+   210,000 citizens per ballot day, 43 referendums), and its summary of the
+   official Swiss data says those who always abstain are under 10% and
+   occasional voters "between two thirds and four fifths" of the
+   electorate. That summary cites other work (Dermont 2016 and the 2016
+   paper), so the text says it "sums up" the data rather than that it
+   finds these shares.
 6. Figure 5 is already built (who-votes). Its caption says "as unevenly as
    voters in Geneva do", which this text now explains.
 

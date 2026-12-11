@@ -22,12 +22,13 @@ Section 6 suggests that, in a public like the CES's, most people would do
 best with one stand-in for everything, and a personal proxy needs no router
 at all. The router is for people who split. I think of it as machinery
 per-topic delegation will need once people know enough about their stand-ins
-to split well, not as the source of liquid democracy's gain.
+to split well, not as the source of the big win.
 
 ## How it decides
 
-The router uses a decision model: an AI model that reads a question and
-answers a fixed question about it, here yes or no, with a probability. It
+The router uses Jev, a decision model from TypeSafe: an AI model that reads
+a question and answers a fixed question about it, here yes or no, with a
+probability. It
 doesn't write anything. For each of your categories it's asked whether the
 ballot question is about that category, and the rule is simple:
 
@@ -36,7 +37,8 @@ ballot question is about that category, and the rule is simple:
 3. If a narrower category sits inside a broader one, and both are still in,
    the narrower one wins.
 4. Of what's left, the highest score wins.
-5. If nothing clears the bar, the vote stays with you.
+5. If nothing clears the bar, the vote goes to your representative, unless
+   you vote yourself.
 
 Step 3 is there because the scores alone get nesting wrong. Take a zoo fund
 for Amazon tree frogs. A voter with a category for "the environment and
@@ -64,15 +66,23 @@ them, which is the test's biggest limit.
 
 At the 0.7 threshold, the router sent 292 votes to a stand-in. Four of them
 went to a category the question wasn't about. In the other direction, of
-the 309 cases where one of the voter's categories fit, 21 were kept with the
-voter when they could have been sent. So its usual mistake is the cautious
-one: keeping a vote with you rather than sending it to the wrong person. The
+the 309 cases where one of the voter's categories fit, 21 went to the
+voter's representative when they could have been sent. So its usual mistake
+is the cautious one: leaving a vote with your representative rather than
+sending it to the wrong person. The
 scores separate cleanly: fitting pairs average 0.90, the rest 0.04, and all
 four wrong sends went to one of two broadly worded categories, "the city
 budget and spending" and "housing and land use".
 
 The threshold sets the trade. Raise it and fewer votes go astray, but more
-come back to you: at 0.85, none go to the wrong stand-in and 60 are kept.
+stay with your representative: at 0.85, none go to the wrong stand-in and 60
+stay.
+
+That trade is why the router asks yes or no for each category, rather than
+asking the model to pick one. I tried that too, listing the voter's
+categories plus "none of these". It never missed a category that fit, but
+it sent 14 votes to the wrong stand-in, against 4 for yes or no at 0.7, and
+a single pick has no threshold to turn down.
 
 {{figure: threshold}}
 
@@ -103,36 +113,34 @@ different set of stand-ins: a budget measure dressed up as an environmental
 one, say, so that it lands with people's environment delegates. The test
 doesn't cover that; its questions were written plainly. There are defences.
 The router can read a neutral summary rather than the campaign's own title.
-Every voter can see why a question went where it did, and take it back. And
-the city can check that several neutral rewordings route the same way
-before a vote opens. A small adversarial router test, with questions written
-to mislead, is next.
+Every voter can see why a question went where it did, and take it back at
+any point before the vote. And the city can check that several neutral
+rewordings route the same way before a vote opens. A small adversarial
+router test, with questions written to mislead, would be a natural
+extension of this work.
 
 <!--
 NOTES FOR BEN
 
 Things to decide:
-1. Naming the model. The figures' captions name the pinned model
-   (jev-1.14.0); the text says only "a decision model". Add the vendor
-   (TypeSafe AI's Jev) if you want it named in the prose.
-2. "The vote stays with you" (rule step 5) follows the outline. In the
-   model a false keep goes to the representative fallback; in the app the
-   question comes back to the voter. Check that the wording matches what
-   the app does.
+1. The model is named in the prose (2026-12-11, open question 36): Jev,
+   TypeSafe's decision model (delegation/jev.py; the captions give the
+   pinned version, jev-1.14.0).
+2. A vote the router keeps goes to your representative (open question 37:
+   the essay describes the model; the app may change later). The opening's
+   description of the router says the same.
 3. "A cent and a half" is from the router test's README (690 requests,
    365,220 input tokens, about $0.015 at list price), not from summary.json.
    It's the published record of the collection but not a generated number;
    cut it if you'd rather keep every number generated.
-4. "Take it back" in the defences: the app shows why a question went where
-   it did; whether a voter can take it back from there is my assumption.
-   Check against the app.
-5. "The test doesn't cover that ... is next": the adversarial router test is
-   planned (model card, 2026-12-08) and, like every paid run, needs your
-   approval. "Is next" may promise too much; "is planned" is safer.
-6. The single-choice comparison arm (one choice question with "none of
-   these") is left out: it never missed a fitting category but sent 14
-   votes the wrong way, against 4. A sentence if you want to say why the
-   router asks yes or no per category.
+4. "Take it back at any point before the vote" (open question 38, Ben).
+5. The adversarial router test is posed as an extension (open questions 39
+   and 52): it's planned in the model card (2026-12-08) but not built, so
+   there was nothing ready to run.
+6. The single-choice comparison is now one paragraph (open question 40):
+   summary.json single_choice_arm (14 false delegations, 0 false keeps,
+   309 of 309 fitting cases sent) against router_at_operating_threshold (4
+   false delegations); README, "Single-choice comparison arm".
 7. Only 3 of the 544 sampled voter cases change route under the
    narrower-category rule (the sample rarely holds both nested
    categories); the 28 nested cases were built separately. The text quotes

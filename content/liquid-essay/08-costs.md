@@ -82,10 +82,13 @@ people are there to receive them. A personal proxy is much the same: 27.1%
 at 50%. Loops, where a vote passes through people who didn't vote and comes
 back to you, are rare: under 1% of questions.
 
-Holding a vote asks nothing of you, though. If you don't vote, the votes you
-hold pass on along the chain or to the representative, so the question
-still gets a ballot as long as the representative votes. Nobody is forced to
-act.
+In the model, holding a vote asks nothing of you, though. If you don't
+vote, the votes you hold pass on along the chain or to the representative,
+so the question still gets a ballot as long as the representative votes.
+Nobody is forced to act. A real system would want to tell you, but probably
+not every time someone hands you a vote: at any scale that's a flood of
+notifications. It's enough to see, when you open a question, how many
+votes you'd be casting.
 
 What the model doesn't measure is the effort that comes first: choosing
 stand-ins, watching what they do, and changing them when they stop matching
@@ -104,15 +107,15 @@ Things to decide:
    measure is close to Figure 13's average question but not the same: the
    largest delegate's share of tokens voted, averaged over proposals, with
    one token one vote. The text says "the single largest delegate almost
-   always cast more than 10% of the votes", which is their wording. If you
-   want the comparison spelled out, a note in Methods can say how the two
-   measures differ.
+   always cast more than 10% of the votes", which is their wording. The
+   methods section now spells out the difference (open question 18).
 2. "Better information gathers more" ties to section 10. It's the one place
    the essay says a fix for one problem may worsen another; check that
    section 10's draft carries it through when it's written.
-3. "Holding a vote asks nothing of you" describes the model's resolution
-   (a vote you hold passes on if you don't vote). In the app, a delegate is
-   presumably notified; whether that's "nothing" is a product question.
+3. "Holding a vote asks nothing of you" is now framed as the model's rule
+   (2026-12-11, open question 41), followed by Ben's design point: no
+   notification per delegation at scale, just a count of the votes you
+   hold when you view the question.
 4. Kahng, Mackenzie and Procaccia 2018 (concentration in liquid democracy)
    is left out: it's still to verify, and it's about delegates who know
    more, which this model doesn't have.

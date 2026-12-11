@@ -21,7 +21,8 @@ choosing one stand-in per topic leads representative democracy with direct
 voting. The smallest lead anywhere is 1.0 point, with only 10 past questions
 per topic and residents voting on one question in ten, and even there the
 middle 95% of cities are ahead. Where I also ran the personal proxy, it
-leads everywhere too. What changes is the size of the lead.
+leads everywhere too; Figure 14's stand-in switch shows it for those
+variations. What changes is the size of the lead.
 
 {{figure: sweeps-explorer}}
 
@@ -36,9 +37,10 @@ with 10 per topic it still leads by 9.0 points, where one per topic leads by
 
 How unevenly people vote matters in a way I didn't expect. The main run is
 as uneven as Geneva. In a more even city, the lead grows by 3.0 points at 50%
-turnout; in a less even one, it shrinks by 1.1. So liquid democracy doesn't
-need a class of frequent voters to stand in for rare ones. It does better
-when everyone has some record to choose with. Rare voters are the residents
+turnout; in a less even one, it shrinks by 1.1. So liquid democracy
+probably doesn't need a class of frequent voters to stand in for rare ones,
+and probably does better when everyone has some record to choose with. Rare
+voters are the residents
 who gain least: in the main run, those who voted on fewer than one past
 question in ten get 64.0% from one per topic against 60.2% from their
 representative, a gain of 3.8 points against 8.8 across everyone. A more
@@ -84,6 +86,12 @@ with. Which raises the obvious question.
 
 <!--
 NOTES FOR BEN
+
+Answered 2026-12-11: the even-turnout explanation is softened to
+"probably" (open question 42), since the sweep doesn't report rare voters;
+the reason even turnout concentrates votes is left unexplained (43); the
+synthetic population needs no note (44); the text now points to Figure 14's
+stand-in switch (45).
 
 Things to decide:
 1. Figure 14 now has a stand-in switch: one per topic with either
