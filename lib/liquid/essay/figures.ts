@@ -34,7 +34,7 @@ export const ESSAY_FIGURES = {
       "Who chooses your stand-in, and how many you have. Choosing your own removes dilution; choosing one per topic removes bundling.",
     kind: "diagram",
     plan:
-      "A quadrant chart in the manner of a political-spectrum plot: your district or you choosing (vertical), against one stand-in for everything or one per topic (horizontal), each quadrant tinted by both. Representative democracy, the personal proxy and one per topic are the three the model compares; separately elected offices are the fourth quadrant, not modelled. Liquid democracy is the bottom half.",
+      "A quadrant chart in the manner of a political-spectrum plot: your district or you choosing (vertical), against one stand-in for everything or one per topic (horizontal), each quadrant tinted by both. Representative democracy, the personal proxy and one per topic are the three the model compares; separately elected offices are the fourth quadrant, not modeled. Liquid democracy is the bottom half.",
     data: null,
   },
   "record-promise": {
@@ -63,7 +63,7 @@ export const ESSAY_FIGURES = {
   "city-live": {
     title: "The city, live",
     caption:
-      "The example city's 500 residents, coloured by how often the ballot counted for them matches them, as turnout and the arrangement change.",
+      "The example city's 500 residents, colored by how often the ballot counted for them matches them, as turnout and the arrangement change.",
     kind: "interactive",
     plan:
       "The signature interactive: residents grouped by district, a turnout slider, a switch between arrangements, and a running total of stand-in fidelity.",

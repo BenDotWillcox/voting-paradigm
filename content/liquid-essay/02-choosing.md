@@ -51,7 +51,7 @@ median resident.
 There's a catch, and it's luck.
 
 Suppose you've voted on 24 housing questions, and you look through the
-records of 499 neighbours. Imagine every one of them, in truth, agrees with
+records of 499 neighbors. Imagine every one of them, in truth, agrees with
 you 65% of the time. By chance alone, the best-looking of them will have
 matched you on about 22 of your 24 questions: 92%. Hand them your vote and
 you'll be disappointed. It's called the winner's curse: the winner of any
@@ -62,9 +62,9 @@ the best of hundreds, so their record is as likely to flatter them as to
 undersell them. Compare the two raw numbers and you'd hand votes to lucky
 candidates over and over.
 
-So before comparing, the model pulls each estimate towards what's typical: a
-candidate's towards how often two residents usually agree on that topic,
-your representative's towards how often residents usually agree with their
+So before comparing, the model pulls each estimate toward what's typical: a
+candidate's toward how often two residents usually agree on that topic,
+your representative's toward how often residents usually agree with their
 own representative. How hard to pull is learned from the city's own records,
 a method called [empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements). The more people's agreement
 genuinely varies on a topic, the less it pulls. The fewer of your own votes
@@ -72,7 +72,7 @@ an estimate rests on, the more.
 
 That last part matters more than it might seem. Run the same thought
 experiment over a whole record of about 200 questions, the typical record
-across all eight topics, and the best of 499 neighbours who agree with you
+across all eight topics, and the best of 499 neighbors who agree with you
 65% of the time looks like 75%, not 92%. Luck does far more damage to a
 choice made on one topic's record than to one made on everything you've
 voted on. That will come back in section 6.
@@ -207,8 +207,8 @@ Facts and where they come from:
   voted on, beat your representative or keep them, no votes on a topic
   keeps it), skipped votes counting as the representative's ballot under
   the representative fallback, and the luck correction (beta-binomial
-  empirical Bayes, candidates towards pairwise agreement on the topic, the
-  representative towards resident-representative agreement):
+  empirical Bayes, candidates toward pairwise agreement on the topic, the
+  representative toward resident-representative agreement):
   prompts/demo-5-model.md, "The start" and "Rules shared by 4 and 5".
 - 50 past questions per topic: model-city.json past_per_topic.
 - Record sizes at the quoted level (0.5), example city

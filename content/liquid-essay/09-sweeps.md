@@ -50,7 +50,7 @@ same cities run as unevenly as Geneva.
 
 If people vote mostly on the topics they care about, they delegate exactly
 where their own record is thinnest. That costs 0.8 points with a moderate
-pull towards favourite topics and 2.3 with a strong one.
+pull toward favorite topics and 2.3 with a strong one.
 
 ## What it costs to be careful
 

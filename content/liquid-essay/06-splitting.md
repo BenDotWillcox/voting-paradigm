@@ -72,7 +72,7 @@ partly by how they vote on the others. If someone agrees with you on seven
 topics, that's evidence about the eighth.
 
 The model doesn't do this, by choice. Judging someone on housing by how they
-vote on guns rewards general agreement, and nudges everyone towards one
+vote on guns rewards general agreement, and nudges everyone toward one
 all-purpose delegate. That's the bundle again, and unbundling is the point
 of splitting by topic. So the main runs judge each topic on its own record,
 and accept what that costs.

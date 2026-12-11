@@ -30,7 +30,7 @@ voting never did.
 Think about how your vote gets cast today. You elect a representative, and
 they vote for you on everything: taxes, housing, schools, policing, the
 environment. That vote comes bundled twice. It's bundled with your
-neighbours' votes: your representative is whoever your district picked, and
+neighbors' votes: your representative is whoever your district picked, and
 they answer to all of you at once. And it's bundled across issues: one
 person decides taxes and housing and schools for you, whether or not you
 agree with them on all three.
@@ -53,7 +53,7 @@ unbundling the vote.
 People already do the first part. Members of Germany's Pirate Party voted
 on more than 3,500 issues over three years on a liquid democracy platform
 called LiquidFeedback ([Kling et al. 2015](https://arxiv.org/abs/1503.07723)).
-Crypto organisations, some holding more than a billion dollars, govern
+Crypto organizations, some holding more than a billion dollars, govern
 themselves with a version of it. When [Andrew Hall and Sho
 Miyazaki](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
 studied 18 of them, covering more than 250,000 voters and 1,700 proposals,
@@ -128,7 +128,7 @@ What changed from the previous draft:
 - The headline credits choosing your own stand-in (the personal proxy), not
   the per-topic choice. The old headline (per topic, +8.8 points) is now the
   second step, framed as "harder to undo", never as liquid losing.
-- "Unbundling" now names both bundles (your neighbours' votes and your
+- "Unbundling" now names both bundles (your neighbors' votes and your
   issues), so the title still fits the finding.
 - Miller is no longer just the hook: his one-proxy version is the result.
   The opening poses the question and section 10 answers it (2026-12-11, open
@@ -160,7 +160,7 @@ Facts and where they come from:
 - "Some holding more than a billion dollars": Hall and Miyazaki, section
   2.1.1 (Aave, Arbitrum and Uniswap each hold more than $1 billion in their
   treasuries).
-- 18 organisations, 250,000+ voters, 1,700 proposals, 17% delegated, low
+- 18 organizations, 250,000+ voters, 1,700 proposals, 17% delegated, low
   participation among voters and delegates, delegations clumping on popular
   delegates: Hall and Miyazaki, abstract and conclusion.
 - One delegate for everything in those systems: they use the GovernorBravo

@@ -60,7 +60,7 @@ question in ten, by 0.9 points at half, and by 0.2 points at nine in ten.
 There's a twist. Without a fallback, it pays to be pickier about whom you
 choose. In the model's abstention arrangement, a candidate's skipped
 questions count against them when residents compare records, so residents
-favour people who reliably vote and hand over fewer topics (21% of them
+favor people who reliably vote and hand over fewer topics (21% of them
 rather than 44% at one question in ten). That recovers more than half of
 what dropping the fallback cost: 1.7 of those 2.9 points. Once residents
 vote on about a third of questions, the two designs are within a fraction

@@ -15,8 +15,8 @@ on eight topics, from taxes and housing to immigration and reproductive
 rights, come from a model fitted to the 2024 [Cooperative Election
 Study](https://cces.gov.harvard.edu/), a national survey of 60,000
 American adults.
-Each district is modelled on a real congressional district: what the
-survey's respondents there said sets where its residents' views centre. I
+Each district is modeled on a real congressional district: what the
+survey's respondents there said sets where its residents' views center. I
 ran the model on 200 cities, each drawing its own five districts and its own
 residents.
 
@@ -158,7 +158,7 @@ public/data/liquid-story/essay-numbers.json
 
 Facts and where they come from:
 - City, questions, turnout, start, representatives, willingness to serve:
-  prompts/demo-5-model.md, "The city" and "The start". Districts modelled
+  prompts/demo-5-model.md, "The city" and "The start". Districts modeled
   on real congressional districts, each district's mean drawn from its
   posterior in the hierarchical fit: delegation/comparison/beliefs.py.
 - Candidates drawn at random, honest platforms, voters choosing the

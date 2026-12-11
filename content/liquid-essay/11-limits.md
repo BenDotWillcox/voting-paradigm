@@ -78,7 +78,7 @@ complexity makes people vote less.
 The second is an adversarial test of the router. It would reword questions
 from the router test to steer them into a chosen wrong category without
 changing what they do, count how often the router follows, and then try
-defences:
+defenses:
 routing on a neutral summary the city writes, showing every voter why a
 question went where it did, and checking that several neutral rewordings
 route the same way.
@@ -114,7 +114,7 @@ Things to decide:
    headings.
 
 Facts and where they come from:
-- The nine limits and the two planned studies, including the defences:
+- The nine limits and the two planned studies, including the defenses:
   model card, "What the model cannot tell" and "Follow-up questions".
 - Hall and Miyazaki (working paper, October 30, 2024): abstract, "More
   active voters receive more delegations" and online hubs to coordinate

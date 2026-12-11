@@ -68,7 +68,7 @@ Liquid democracy is the two ways of choosing for yourself: a personal
 proxy, one person for everything, which is Miller's version, or one person
 per topic. The fourth quadrant, where your district chooses several people
 for different jobs, exists whenever voters elect a school board or a
-sheriff separately, but I haven't modelled it. Direct democracy sits off the
+sheriff separately, but I haven't modeled it. Direct democracy sits off the
 chart: nobody stands in for you.
 
 {{figure: two-costs}}

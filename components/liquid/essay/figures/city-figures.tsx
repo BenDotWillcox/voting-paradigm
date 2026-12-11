@@ -258,7 +258,7 @@ export function CityLiveFigure({ city, number }: { city: CityData; number: numbe
       caption={
         <>
           {ESSAY_FIGURES["city-live"].caption} {districts.length} districts of{" "}
-          {Math.round(city.district.length / districts.length)} residents. A dot&apos;s colour is that
+          {Math.round(city.district.length / districts.length)} residents. A dot&apos;s color is that
           resident&apos;s stand-in fidelity: of the questions they skip, the share where the ballot counted for them
           matches what they would have chosen.
         </>

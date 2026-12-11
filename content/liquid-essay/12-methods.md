@@ -31,7 +31,7 @@ In brief:
 - **Views.** A multidimensional probit item-response model fitted to the 36
   support-or-oppose policy items in the 2024 Cooperative Election Study,
   using all 60,000 respondents (57,969 of them answered all 36). Each city samples real
-  congressional districts, draws each district's centre from the fit, and
+  congressional districts, draws each district's center from the fit, and
   draws residents around it. Questions fall under eight topics and are
   drawn from each topic's measured items.
 - **Records.** Before the scored questions, the city runs 50 past questions
@@ -44,7 +44,7 @@ In brief:
   2016). Your own vote always overrides your stand-in's.
 - **Choosing.** A resident hands a topic to the candidate whose corrected
   record agrees with them most, if that beats their representative's. The
-  correction shrinks each estimate towards what's typical, by an amount
+  correction shrinks each estimate toward what's typical, by an amount
   estimated from the city's own records ([empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements)), so the luckiest
   of hundreds of candidates isn't taken at face value. The personal proxy
   makes one such choice for every topic, on the pooled record.
@@ -97,7 +97,7 @@ one vote per resident.
 ## The router test
 
 The router in section 7 is a hosted model, Jev, pinned to version 1.14.0
-and tested on 10 November 2026. The test uses 30 categories written the way
+and tested on November 10, 2026. The test uses 30 categories written the way
 a voter might write them (14 of them nested inside a broader one) and 68
 ballot questions, three of which belong to no category, and builds 544
 voters' category lists from them. I wrote all of them, and real voters'
@@ -149,7 +149,7 @@ before it ran. Its protocol, results and verdict are published unchanged on
   [doi:10.1007/s10602-014-9176-9](https://doi.org/10.1007/s10602-014-9176-9).
 - Andrew B. Hall and Sho Miyazaki, "What Happens When Anyone Can Be Your
   Representative? Studying the Use of Liquid Democracy for High-Stakes
-  Decisions in Online Platforms", working paper, 30 October 2024,
+  Decisions in Online Platforms", working paper, October 30, 2024,
   [PDF](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf).
 - Christoph Carl Kling, Jérôme Kunegis, Heinrich Hartmann, Markus
   Strohmaier and Steffen Staab, "Voting Behaviour and Power in Online

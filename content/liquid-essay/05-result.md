@@ -24,7 +24,7 @@ points more often. That isn't an average propped up by a few cities. Across
 the middle 95% of the 200 cities, the gain runs from 9.4 to 16.9 points.
 
 You can watch it happen in the example city. Switch between representatives
-and personal proxies and the residents' dots shift colour, district by
+and personal proxies and the residents' dots shift color, district by
 district.
 The city's total goes from 63% to 73%.
 

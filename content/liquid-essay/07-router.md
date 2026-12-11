@@ -61,7 +61,7 @@ pairs in the test it found 11, and it didn't invent any.
 
 I tested the router on its own. The [router test](#methods)
 has 68 ballot questions, 30 voter-style categories and 544 sample voters,
-each holding one to five of the categories. I wrote and labelled all of
+each holding one to five of the categories. I wrote and labeled all of
 them, which is the test's biggest limit.
 
 At the 0.7 threshold, the router sent 292 votes to a stand-in. Four of them
@@ -111,7 +111,7 @@ win. It shows what routing costs, not what it's for.
 The risk I worry about most is a question worded on purpose to reach a
 different set of stand-ins: a budget measure dressed up as an environmental
 one, say, so that it lands with people's environment delegates. The test
-doesn't cover that; its questions were written plainly. There are defences.
+doesn't cover that; its questions were written plainly. There are defenses.
 The router can read a neutral summary rather than the campaign's own title.
 Every voter can see why a question went where it did, and take it back at
 any point before the vote. And the city can check that several neutral
@@ -186,6 +186,6 @@ Facts and where they come from:
 - How the model applies router errors (false keeps only on delegated
   topics, false delegations only on kept ones, a related or random topic):
   model card, "Router error".
-- The defences and the planned adversarial test: outline section 7; model
+- The defenses and the planned adversarial test: outline section 7; model
   card, "Adversarial router test (2026-12-08)".
 -->
