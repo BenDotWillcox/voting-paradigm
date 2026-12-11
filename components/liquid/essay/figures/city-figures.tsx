@@ -94,18 +94,44 @@ export function OneResidentFigure({
     });
   }
 
-  // The rule: among residents who hand over every topic to the city's
-  // typical number of different people, the one whose representative's fit
-  // varies across topics by the median amount.
+  // The rule: the city's median case. Of the residents who choose both a
+  // personal proxy and a delegate on at least one topic, the one nearest the
+  // middle on all four of how well their representative fits them, how much
+  // their proxy beats their representative, how their choice per topic
+  // compares with their proxy (a kept topic counts the representative), and
+  // how many past questions they voted on. Each is ranked (ties by resident
+  // number); "nearest" is the largest distance from the middle rank, then the
+  // sum, then the resident number. Sums of whole thousandths, as
+  // scripts/build_liquid_essay_numbers.py computes them.
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const measured = profiles
+    .filter((profile) => profile.proxy !== null)
+    .map((profile) => {
+      const id = profile.id;
+      const representative = sum(expected.representative[id] as number[]);
+      const proxy = sum(expected.proxy[id] as number[]);
+      const split = sum(expected.delegate[id].map((value, topic) => value ?? (expected.representative[id][topic] as number)));
+      return {
+        profile,
+        measures: [representative, proxy - representative, split - proxy, sum(votes.record[id])],
+      };
+    });
+  if (measured.length === 0) throw new Error("model-city.json: no resident fits the figure's rule");
+  const distances = new Map<number, number[]>(measured.map((m) => [m.profile.id, []]));
+  for (let k = 0; k < 4; k += 1) {
+    [...measured]
+      .sort((a, b) => a.measures[k] - b.measures[k] || a.profile.id - b.profile.id)
+      .forEach((m, rank) => distances.get(m.profile.id)?.push(Math.abs(2 * rank - (measured.length - 1))));
+  }
+  const nearness = (id: number) => {
+    const d = distances.get(id) ?? [];
+    return [Math.max(...d), sum(d), id];
+  };
+  const picked = [...measured]
+    .map((m) => ({ profile: m.profile, key: nearness(m.profile.id) }))
+    .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2])[0].profile;
   const distinct = (profile: ResidentProfile) => new Set(profile.delegate.filter((d) => d !== null)).size;
-  const spread = (profile: ResidentProfile) =>
-    Math.max(...profile.representativeAgree) - Math.min(...profile.representativeAgree);
   const typical = median(profiles.map(distinct));
-  const candidates = profiles
-    .filter((profile) => profile.delegate.every((d) => d !== null) && distinct(profile) === typical)
-    .sort((a, b) => spread(a) - spread(b) || a.id - b.id);
-  if (candidates.length === 0) throw new Error("model-city.json: no resident fits the figure's rule");
-  const picked = candidates[Math.floor((candidates.length - 1) / 2)];
   if (picked.id !== numbers.city.featured.resident || typical !== numbers.city.one_or_many.different_people_median) {
     throw new Error(
       `Figure 1 picks resident ${picked.id}; essay-numbers.json features resident ${numbers.city.featured.resident}`
@@ -132,10 +158,11 @@ export function OneResidentFigure({
           {city.agreement_questions.toLocaleString("en-US")} new questions per topic drawn from the model, as the
           perfect-information choice is, not on the city&apos;s {perTopic} scored questions per topic: on so few,
           much of the difference between topics is chance. The top row averages the eight topics; the data table
-          adds the scored questions, which the choice of stand-in never saw. The first resident shown is picked by
-          a rule: of those who hand every topic to the city&apos;s typical number of different people ({typical}),
-          the one whose representative&apos;s fit varies across topics by the median amount. &ldquo;Another
-          resident&rdquo; steps through the other {rest.length} who delegate.
+          adds the scored questions, which the choice of stand-in never saw. The first resident shown is the
+          city&apos;s median case: of the {measured.length} who choose both a personal proxy and a delegate, the one
+          nearest the middle on how well their representative fits them, how much their proxy beats their
+          representative, how their delegates per topic compare with their proxy, and how much they have voted.
+          &ldquo;Another resident&rdquo; steps through the other {rest.length} who delegate.
         </>
       }
       table={{
