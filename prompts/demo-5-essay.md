@@ -138,7 +138,11 @@ something worth showing; trimming comes after the draft.
   account app at the end; v1's declared test mentioned once, briefly.
 - **Numbers.** Write them in your text as you like. When it is wired up, each
   number is bound to the generated data, so the page never carries a
-  hand-typed figure.
+  hand-typed figure. Most are read from `model.json` and `model-city.json`;
+  the rest (summaries of the example city, the winner's curse
+  illustration, the fitted belief model's structure) are computed by
+  `scripts/build_liquid_essay_numbers.py` into `essay-numbers.json`, and
+  each draft's notes say where each of its numbers is bound.
 
 ## Wording rules carried from the card
 
@@ -201,9 +205,9 @@ cut if a section runs long. Figure numbers follow page order.
   everything or topic by topic. In this model, choosing your own is the big
   win; splitting by topic needs more information than a voting record gives.
 - **Link:** "New to liquid democracy? A five-minute explainer" (your video).
-- **Draft:** `content/liquid-essay/drafts/opening-claude.md` predates the
-  reframe; its headline paragraph credits the per-topic choice and needs the
-  ladder's numbers instead.
+- **Draft:** `content/liquid-essay/drafts/opening-claude.md`, redone
+  2026-12-10 for the reframe: the headline is the personal proxy's lead, the
+  per-topic choice is the second step, and the close returns to Miller.
 
 ### 1. A representative costs you twice
 
@@ -248,8 +252,9 @@ cut if a section runs long. Figure numbers follow page order.
   per topic is you-and-many. The fourth cell, district-and-many, exists in
   real life as separately elected officials (school boards, sheriffs) but is
   not modelled. Direct democracy sits outside: you, or no one.
-- **Draft:** `content/liquid-essay/drafts/01-package-claude.md` already argues
-  most of this; its closing paragraph points to section 6.
+- **Draft:** `content/liquid-essay/drafts/01-two-costs-claude.md` (2026-12-10,
+  replacing the pre-reframe `01-package-claude.md`): the two costs with
+  resident 85, the two-by-two, and why the second cost is smaller.
 
 ### 2. Choosing someone who votes like you
 
@@ -269,9 +274,15 @@ cut if a section runs long. Figure numbers follow page order.
   delegates residents chose: the corrected estimate beside how often they
   actually matched on the scored questions, across the turnout dial. Static.
   Data: `model.json` (`chosen_estimate`, `chosen_delivered`). Numbers: at 50%,
-  75.9% estimated against 72.0% delivered under arrangement 4. Candidate
-  addition: the same for the personal proxy, whose estimate rests on eight
-  times the evidence.
+  75.9% estimated against 72.0% delivered under arrangement 4. *Built,
+  with the personal proxy (2026-12-10):* 76.8% estimated against 74.5%
+  delivered; its estimate rests on eight times the evidence.
+- **Draft:** `content/liquid-essay/drafts/02-choosing-claude.md` (2026-12-10):
+  the rule, smartvote as a real-world neighbour (Benesch et al. 2023), the
+  winner's curse with a back-of-envelope example, the correction, and
+  Figure 3's check, which now includes the personal proxy (promised 76.8%,
+  delivered 74.5%). Its notes explain why the per-topic shortfall grows with
+  turnout (an unpublished diagnostic on the example city).
 
 ### 3. When your stand-in doesn't vote
 
@@ -289,6 +300,12 @@ cut if a section runs long. Figure numbers follow page order.
   nobody. Interactive (step or play). Data: `model-city.json` (`decider`,
   `how`). Numbers: the fallback is worth 2.9 points at 10% turnout and 0.2 at
   90%.
+- **Draft:** `content/liquid-essay/drafts/03-chains-claude.md` (2026-12-10):
+  chains, loops, the two fallbacks, the example city's handed-on votes (79%
+  first step, 20% further, 1.5% fell back; `essay-numbers.json`,
+  `city.chains`), how often chains come up empty across
+  turnout, the fallback's value, and the abstention design's pickier choice
+  recovering 1.7 of its 2.9 points.
 
 ### 4. A city to try it in
 
@@ -314,6 +331,13 @@ cut if a section runs long. Figure numbers follow page order.
   why frequent voters can stand in for rare ones. Static. Data:
   `model-city.json` (`rate`).
 - **Link:** the model card, for the full method.
+- **Draft:** `content/liquid-essay/drafts/04-city-claude.md` (2026-12-10):
+  why a model (you can't run one city both ways), the city and its real
+  districts, the 50 past and 160 scored questions, Geneva's uneven turnout
+  and Figure 5, the generous representatives, what is compared, the
+  measure, why the comparison is fair, and two simplifications flagged in
+  place. Its new numbers (scored questions, rare and frequent voters) are
+  in `essay-numbers.json`.
 
 ### 5. Choosing your own stand-in is the big win
 
@@ -333,8 +357,8 @@ cut if a section runs long. Figure numbers follow page order.
   representative with direct voting, liquid with each fallback. Each resident
   is coloured by how often the ballot counted for them matches them, with a
   running total. Data: `model-city.json` (every resident at every level).
-  Candidate addition: the personal proxy in the switch, once the example
-  city carries it.
+  The personal proxy is in the switch (2026-12-10), second, and the figure
+  opens on it.
 - **Figure 7. Across 200 cities.** Stand-in fidelity across the turnout dial
   for representative democracy with direct voting, the personal proxy and
   liquid democracy one per topic, each also with perfect information (dashed),
@@ -355,7 +379,17 @@ cut if a section runs long. Figure numbers follow page order.
   (`versus_*`). Numbers at 50% (per topic): 22.3% turned to matching, 14.2%
   the other way. Stand-in fidelity rises for 70.7% of residents and falls for
   17.3%. Residents with no record keep everything with their representative.
-  Open: whether the ladder publishes the same for the personal proxy.
+  The ladder publishes the same for the personal proxy (at 50%: 23.1% turned
+  to matching, 12.5% the other way; fidelity rises for 78.2% and falls for
+  10.7%). The figure switches between the proxy (the default) and one per
+  topic (2026-12-10), with a first row for topics the resident has never
+  voted on, where only the proxy stands in (16.4% turned against them).
+- **Draft:** `content/liquid-essay/drafts/05-result-claude.md` (2026-12-10):
+  the baseline (60.2%), the proxy step (+12.9, the middle 95% of cities
+  and the example city), growth with turnout, the perfect-information gap,
+  per topic (+8.8, but 4.1 behind the proxy), who gains and who loses.
+  Figures 6 and 9 show the proxy. Its one new number, the example
+  city's stand-in fidelity per arrangement, is in `essay-numbers.json`.
 
 ### 6. Splitting by topic needs better information
 
@@ -394,6 +428,16 @@ cut if a section runs long. Figure numbers follow page order.
   topic at low turnout (19.0% against 19.1% at 10%, 4.7% against 4.9% at
   50%) and about the same above 60%. So concentration is not an argument for
   splitting in this model (Figure 13).
+- **Draft:** `content/liquid-essay/drafts/06-splitting-claude.md`
+  (2026-12-10): the puzzle (splitting could always pick the same person
+  but does 4.1 worse), perfect information (+0.8, about five people), why
+  it's small (one axis) and why records lose it (luck), then three tests:
+  longer records, views that cut across topics (in the synthetic
+  population, compared only within it) and judging by other topics too
+  (the design decision, why, and its cost). Concentration and expertise
+  close it. Every number is read straight from `model.json`; it quotes the
+  judging point as a change (+3.4 points, nearly three fewer people) so
+  that no derived value is needed.
 
 ### 7. Questions in your own words: the decision router
 
@@ -433,6 +477,14 @@ cut if a section runs long. Figure numbers follow page order.
   why a question went where it did, check several neutral rewordings) and the
   planned adversarial router test.
 - **Link:** the router test.
+- **Draft:** `content/liquid-essay/drafts/07-router-claude.md` (2026-12-10):
+  a fixed list is a bundle, so people write their own categories; a
+  personal proxy needs no router (the reframe); the five-step rule with the
+  tree-frog case and nesting detection; the router test's errors and the
+  threshold trade; repeat calls and recorded judgments; what routing costs
+  in the model and what it can't show; the open risk and its defences.
+  Numbers come from `router.json`, the router test's `summary.json` and
+  `model.json`; one (the test's cost) is from its README.
 
 ### 8. The costs: decisions that come to you, and votes that gather
 
@@ -463,6 +515,15 @@ cut if a section runs long. Figure numbers follow page order.
 - **Literature:** concentration in liquid democracy (Kahng, Mackenzie and
   Procaccia, 2018; to verify before citing); clumping on popular delegates in
   real DAOs (Hall and Miyazaki 2024).
+- **Draft:** `content/liquid-essay/drafts/08-costs-claude.md` (2026-12-10):
+  votes that gather (a district representative's 20% and its share with
+  direct voting, liquid's much lower shares, highest at low turnout, Hall
+  and Miyazaki's DAOs, a small city and few willing delegates); better
+  information gathers more, with the reason checked in the example city
+  (208 against 70 different people per topic, 57% against 95% of
+  delegations to residents who vote on more than nine questions in ten,
+  now in `essay-numbers.json` as `city.who_is_chosen`); decisions that come
+  to you (overhead, loops) and the effort the model can't measure.
 
 ### 9. What the result depends on
 
@@ -476,8 +537,10 @@ cut if a section runs long. Figure numbers follow page order.
 - **★ Figure 14. Every assumption, every result.** An explorer in the
   Economic Index style. Tabs for each assumption family; curves across the
   turnout dial; a measure switch (stand-in fidelity, lead over arrangement 3,
-  overhead, concentration, bundling). It shows every sweep, good and bad for
-  liquid democracy. Interactive. Data: `model.json` (`sweeps`). Numbers at
+  overhead, concentration, bundling); a stand-in switch (one per topic with
+  either fallback, and the personal proxy for the three families it was run
+  on: record length, belief structure, judging; added 2026-12-10). It shows
+  every sweep, good and bad for liquid democracy. Interactive. Data: `model.json` (`sweeps`). Numbers at
   50%: 10 past questions per topic cost 4.7 points and 100 add 1.9;
   interest-driven turnout costs 0.8 (moderate) or 2.3 (strong); a 10-point
   trust margin costs 1.7 and cuts overhead to 16.8%.
@@ -486,6 +549,15 @@ cut if a section runs long. Figure numbers follow page order.
   splitting); city size leaves averages alone and moves only concentration;
   where a misdirected vote goes barely matters because misdirected votes are
   rare.
+- **Draft:** `content/liquid-essay/drafts/09-sweeps-claude.md` (2026-12-10):
+  the direction never changes (smallest lead 1.0 point, 10 per topic at
+  10% turnout, with the middle 95% of cities still ahead; the proxy leads
+  wherever it was run); what moves it most (record length, with the proxy
+  far more robust to short records; more even turnout raises the lead;
+  interest-driven turnout); what it costs to be careful (trust margin,
+  willing, router error); what barely moves it (city size; views, where
+  only the proxy changes). Every number is read from `model.json`. Figure
+  14 now switches to the personal proxy where it was run.
 
 ### 10. Finding better stand-ins
 
@@ -510,6 +582,16 @@ cut if a section runs long. Figure numbers follow page order.
 - **Ending:** back to Miller. The console is here, and his plain version
   works in this model. What's missing for the rest of the idea is
   information about delegates, and evidence from real people.
+- **Draft:** `content/liquid-essay/drafts/10-better-claude.md` (2026-12-10):
+  what records cost (9.9 points for one per topic, 5.0 for the proxy at
+  50%; 13.3 at 10% turnout; fewer than half of topics handed on at 10%
+  against all but the representatives' with perfect information); records
+  have two sides (rare voters lose 14.9 points to records and would match
+  everyone else with perfect information); ways to know more (wait, borrow
+  across topics, know yourself better via the preferences demo, ask other
+  people), with the checkable-ranking test; the price of knowing more
+  (section 8's concentration); Miller. Every number is read from
+  `model.json` or earlier drafts' bound numbers.
 
 ### 11. What a model can't tell us
 
@@ -523,15 +605,39 @@ cut if a section runs long. Figure numbers follow page order.
   adversarial router test.
 - **Links:** the account app ("try it"), and one sentence on v1's declared test
   with a link to `/liquid/study`.
+- **Draft:** `content/liquid-essay/drafts/11-limits-claude.md` (2026-12-10):
+  the nine limits in four groups (whether people would use it, whom they
+  would trust, what stand-ins bring besides a vote, questions in your own
+  words), with Hall and Miyazaki's hub and active-voter findings as the
+  real-world hints; the two next studies (the app study, the adversarial
+  router test); one v1 sentence; "try it" linking `/liquid/votes`.
 
 ### Methods and sources (end matter)
 
 The model card, the runs (and how to reproduce them), the personal-proxy
 ladder, the router test, v1's study page, the CES and Geneva sources, and
-every work cited. Citations still to verify: Miller 1969 (quoted via
+every work cited. Draft: `content/liquid-essay/drafts/12-methods-claude.md`
+(2026-12-10): the model in brief, the three runs with commits and
+reproduction, how the essay's numbers are generated, the router test, one
+line on v1, the data sources and works cited; every reference's
+bibliographic details checked against Crossref, arXiv or Dataverse on
+2026-12-10 (claims read second-hand are flagged in its notes). Citations still to verify: Miller 1969 (quoted via
 Green-Armytage 2015), Shubik 1970, Converse 1964, Baldassarri and Gelman
 2008, Cohen 2003, Lenz 2012, Kling et al. 2015, Kahng, Mackenzie and
-Procaccia 2018, Hall and Miyazaki 2024.
+Procaccia 2018. Checked against the published text:
+Hall and Miyazaki, working paper, October 30, 2024, "What Happens When
+Anyone Can Be Your Representative?", section 3.2 and Table 2 (largest
+delegate almost always casts over 10% of votes, 35-37% at most; 18 DAOs,
+250,000+ voters, 1,700 proposals; section 8's draft); Benesch, Heim,
+Schelker and Schmid 2023, The Journal of Politics 85(2),
+684-700, doi:10.1086/723020 (smartvote; section 2's draft); Goldberg and
+Sciarini 2021, European Journal of Political Research,
+doi:10.1111/1475-6765.12493 (Geneva's register: under 10% always abstain,
+two-thirds to four-fifths occasional voters); Sciarini, Cappelletti,
+Goldberg and Lanz 2016, Swiss Political Science Review 22(1), 75-94, Table
+1, p. 83, doi:10.1111/spsr.12178 (20.2% none and 15.9% all of ten federal
+votes 2010-2013, mean 4.93, N = 195,936; exactly the targets the model's
+turnout spread is fitted to; section 4's draft).
 
 ## Figures at a glance
 
