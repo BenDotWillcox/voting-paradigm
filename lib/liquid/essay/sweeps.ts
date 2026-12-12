@@ -1,33 +1,42 @@
-import { ARRANGEMENTS, type ArrangementKey, type ValueFormat } from "@/lib/liquid/essay/arrangements";
+import type { ArrangementKey, ValueFormat } from "@/lib/liquid/essay/arrangements";
 
 /**
- * The measures and shapes the sweeps explorer (Figure 13) shares between
+ * The measures and shapes the sweeps explorer (Figure 14) shares between
  * its server data builder and its client chart. Kept out of the client
  * module so the server reads real values, not client references.
  */
 export const SWEEP_MEASURES = {
-  fidelity: { label: "Stand-in fidelity", format: "percent", axis: "Stand-in fidelity" },
   lead: {
-    label: "Lead over representative with direct voting",
+    label: "Lead",
     format: "points",
-    axis: "Stand-in fidelity, liquid minus representative with direct voting",
+    axis: "Lead (percentage points)",
+    description: "The lead is the gain in agreement on skipped questions over representative democracy with direct voting.",
+  },
+  fidelity: {
+    label: "Stand-in fidelity",
+    format: "percent",
+    axis: "Stand-in fidelity",
+    description: "Fidelity measures how often the ballot counted for a resident matched their preference on questions they skipped.",
   },
   overhead: {
     label: "Overhead",
     format: "percent",
-    axis: "Share of resident-questions that come to a resident to decide",
+    axis: "Share of questions",
+    description: "Overhead measures how often someone else’s vote reached a resident or their own vote looped back to them.",
   },
   concentration: {
     label: "Concentration",
     format: "percent",
-    axis: "Largest single decider's share of the worst question's votes",
+    axis: "Largest share of residents",
+    description: "Concentration measures the largest share of a city’s residents whose votes one person decided on a single question.",
   },
   bundling: {
     label: "Bundling",
     format: "count",
-    axis: "Different people a delegating resident's topics go to",
+    axis: "Different delegates",
+    description: "This counts how many different people a resident chose, averaged over residents who delegated at least one topic.",
   },
-} as const satisfies Record<string, { label: string; format: ValueFormat; axis: string }>;
+} as const satisfies Record<string, { label: string; format: ValueFormat; axis: string; description: string }>;
 
 export type SweepMeasure = keyof typeof SWEEP_MEASURES;
 
@@ -46,9 +55,10 @@ export const SWEEP_ARRANGEMENTS = {
 
 export type SweepArrangement = keyof typeof SWEEP_ARRANGEMENTS;
 
-/** An arrangement as every figure names it. */
+/** Short enough for the stand-in menu on a phone. */
 export function sweepArrangementLabel(arrangement: SweepArrangement): string {
-  return ARRANGEMENTS[SWEEP_ARRANGEMENTS[arrangement].key].label;
+  if (arrangement === "topic_abstention") return "By topic, no backup";
+  return arrangement === "topic" ? "One per topic" : "Personal proxy";
 }
 
 export type SweepValues = Record<SweepMeasure, Array<number | null>>;

@@ -11,8 +11,8 @@ export interface DataTableColumn {
 
 export interface DataTableProps {
   columns: DataTableColumn[];
-  /** Pre-formatted values; numbers are locale-formatted. */
-  rows: Array<Record<string, string | number>>;
+  /** Pre-formatted values or inline labels. Numbers are locale-formatted. */
+  rows: Array<Record<string, string | number | React.ReactElement>>;
   caption?: string;
 }
 

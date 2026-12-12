@@ -2,260 +2,186 @@
 
 import * as React from "react";
 
+import { FigureSelect } from "@/components/liquid/essay/charts/level-toggle";
 import { useReducedMotion } from "@/components/story/chart";
-import { ChoiceRow } from "@/components/liquid/essay/charts/level-toggle";
+import { formatLevel, formatValue } from "@/lib/liquid/essay/arrangements";
 import type { FollowExample, FollowOutcome } from "@/lib/liquid/essay/follow-vote";
+import { seriesColor } from "@/lib/story/palette";
 import { cn } from "@/lib/utils";
 
 export interface FollowQuestion {
   question: number;
   topic: string;
-  /** Examples by outcome, in the order "another resident" steps through. */
   examples: Partial<Record<FollowOutcome, FollowExample[]>>;
 }
 
-const OUTCOMES: Array<{ key: FollowOutcome; label: string }> = [
-  { key: "own", label: "Votes themself" },
-  { key: "delegate", label: "Their delegate votes" },
-  { key: "chain", label: "Passed along a chain" },
-  { key: "fallback", label: "No one along the chain votes" },
-  { key: "kept", label: "Topic kept with their representative" },
-];
+const labels: Record<FollowOutcome, string> = {
+  own: "Resident votes",
+  delegate: "First delegate votes",
+  chain: "A later delegate votes",
+  fallback: "Representative steps in",
+  kept: "Kept with representative",
+  none: "No ballot counted",
+};
+const routes = ["delegate", "chain", "fallback"] as const;
+export type RouteCounts = Record<typeof routes[number], number>;
 
-const word = (choice: "y" | "n") => (choice === "y" ? "Yes" : "No");
+const word = (ballot: FollowExample["ballot"]) => ballot === "y" ? "Yes" : "No";
 
-interface Node {
-  id: number;
-  role: string;
-  status: string;
-  voted: boolean;
-}
-
-interface Step {
-  /** Nodes shown once this step is reached. */
-  nodes: Node[];
-  text: string;
-}
-
-/** The steps of one example: who is asked, in order, and what happens. */
-function stepsOf(example: FollowExample, topic: string): Step[] {
-  const resident = example.resident;
-  const steps: Step[] = [];
-  if (example.outcome === "own") {
-    steps.push({
-      nodes: [{ id: resident, role: "the resident", status: `votes ${word(example.wants)}`, voted: true }],
-      text: `Resident ${resident} votes on this question themself, so their own ballot counts: ${word(example.wants)}.`,
-    });
-    return steps;
-  }
-  steps.push({
-    nodes: [{ id: resident, role: "the resident", status: "doesn't vote", voted: false }],
-    text: `Resident ${resident} doesn't vote on this ${topic.toLowerCase()} question. They would have chosen ${word(example.wants)}.`,
-  });
-  const representativeNode = (role: string): Node => ({
-    id: example.representative,
-    role,
-    status: example.representativeVoted && example.ballot ? `votes ${word(example.ballot)}` : "absent",
-    voted: example.representativeVoted,
-  });
-  if (example.chain.length === 1) {
-    steps.push({
-      nodes: [representativeNode("their representative")],
-      text: example.representativeVoted
-        ? `They kept ${topic.toLowerCase()} with their representative, resident ${example.representative}, who votes ${word(example.ballot ?? "n")}.`
-        : `They kept ${topic.toLowerCase()} with their representative, resident ${example.representative}, who is absent: no ballot is counted for them.`,
-    });
-  } else {
-    example.chain.slice(1).forEach((id, offset) => {
-      const index = offset + 1;
-      const from = example.chain[index - 1];
-      const voted = example.voted[index];
-      const last = index === example.chain.length - 1;
-      let text = `${index === 1 ? `Resident ${from} chose` : `It passes to the person resident ${from} chose,`} resident ${id}, for ${topic.toLowerCase()}. `;
-      if (voted && example.ballot) text += `Resident ${id} votes ${word(example.ballot)}, and that ballot counts for resident ${resident}.`;
-      else if (!last) text += `Resident ${id} doesn't vote either.`;
-      else if (example.end === "loop") {
-        text += `Resident ${id} doesn't vote, and their choice for ${topic.toLowerCase()} is resident ${example.loopsTo}, already in the chain: it loops.`;
-      } else text += `Resident ${id} doesn't vote, and kept ${topic.toLowerCase()} with their own representative, so the chain ends.`;
-      steps.push({
-        nodes: [
-          {
-            id,
-            role: index === 1 ? `chosen for ${topic.toLowerCase()}` : "their choice",
-            status: voted && example.ballot ? `votes ${word(example.ballot)}` : "doesn't vote",
-            voted,
-          },
-        ],
-        text,
-      });
-    });
-    if (example.end !== "voted") {
-      steps.push({
-        nodes: [representativeNode("fallback: their representative")],
-        text: example.representativeVoted
-          ? `No one along the chain voted, so resident ${resident}'s representative, resident ${example.representative}, casts the ballot: ${word(example.ballot ?? "n")}.`
-          : `No one along the chain voted, and resident ${resident}'s representative is absent: no ballot is counted for them.`,
-      });
-    }
-  }
-  steps.push({
-    nodes: [],
-    text:
-      example.ballot === null
-        ? `Resident ${resident} would have chosen ${word(example.wants)}; nothing was counted for them.`
-        : example.ballot === example.wants
-          ? `Resident ${resident} would have chosen ${word(example.wants)}: the ballot counted for them matches them.`
-          : `Resident ${resident} would have chosen ${word(example.wants)}: the ballot counted for them is against them.`,
-  });
-  return steps;
-}
-
-/**
- * Follow one resident's ballot on one question, a step at a time, through
- * the example city's real delegations.
- */
-export function FollowVote({ questions }: { questions: FollowQuestion[] }) {
+function VotePath({ example }: { example: FollowExample }) {
   const reduced = useReducedMotion();
-  const [questionIndex, setQuestionIndex] = React.useState(0);
-  const question = questions[questionIndex];
-  const available = OUTCOMES.filter((outcome) => (question.examples[outcome.key]?.length ?? 0) > 0);
-  const [outcome, setOutcome] = React.useState<FollowOutcome>("chain");
-  const active = available.some((entry) => entry.key === outcome) ? outcome : available[0].key;
-  const [pick, setPick] = React.useState(0);
-  const pool = question.examples[active] ?? [];
-  const example = pool[pick % pool.length];
-  const steps = React.useMemo(() => stepsOf(example, question.topic), [example, question.topic]);
-  const [rawStep, setStep] = React.useState(0);
-  const [playing, setPlaying] = React.useState(false);
-  const step = Math.min(rawStep, steps.length - 1);
-
-  const reset = () => {
-    setStep(0);
-    setPlaying(false);
-  };
+  const [step, setStep] = React.useState<number | null>(null);
+  const { chain, resident, ballot, wants, end, loopsTo, representative, voted } = example;
+  const needsRep = !voted[voted.length - 1];
+  const path = [...chain];
+  if (loopsTo !== null) path.push(loopsTo);
+  if (needsRep) path.push(representative);
+  const last = path.length - 1;
+  const choice = word(wants);
+  const decided = path[last];
+  const playing = step !== null && !reduced;
 
   React.useEffect(() => {
-    if (!playing) return;
-    if (reduced) {
-      setStep(steps.length - 1);
-      setPlaying(false);
-      return;
-    }
-    if (step >= steps.length - 1) {
-      setPlaying(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setStep((current) => current + 1), 1400);
+    if (step === null || reduced) return;
+    const timer = window.setTimeout(() => setStep(step < last ? step + 1 : null), 1150);
     return () => window.clearTimeout(timer);
-  }, [playing, reduced, step, steps.length]);
+  }, [step, last, reduced]);
 
-  const shown = steps.slice(0, step + 1).flatMap((entry) => entry.nodes);
-  const finished = step === steps.length - 1;
+  const ending = end === "loop"
+    ? `Resident ${chain[chain.length - 1]} chose ${loopsTo}, closing the loop. The vote goes back to ${resident}’s representative.`
+    : end === "kept"
+      ? `Resident ${chain[chain.length - 1]} chose no further delegate. The vote goes back to ${resident}’s representative.`
+      : example.outcome === "own"
+        ? "A resident’s own vote always comes first."
+        : needsRep
+          ? `Resident ${resident} kept this topic with their representative.`
+          : `Resident ${decided} is the first person in the chain to vote. Their ballot counts for ${resident}.`;
+
+  return (
+    <div className="@container">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium text-story-ink">
+          Resident {resident} {example.outcome === "own" ? "votes" : "would vote"} “{choice}”
+        </p>
+        {last > 0 && !reduced && (
+          <button
+            type="button"
+            className="rounded-full px-3 py-1 text-xs text-story-ink-2 ring-1 ring-story-grid hover:ring-story-axis"
+            onClick={() => setStep(playing ? null : 0)}
+          >
+            {playing ? "Show full path" : "Replay"}
+          </button>
+        )}
+      </div>
+      <ol
+        aria-label="Whose ballot counts"
+        className={cn("mt-4 flex flex-col", path.length <= 4 && "@xl:flex-row")}
+      >
+        {path.map((id, i) => {
+          const rep = i === last && needsRep;
+          const loop = loopsTo !== null && i === chain.length;
+          const role = loop ? "Loop back to" : rep ? `${resident}’s representative` :
+            i === 0 ? "Original voter" : i === 1 ? "First delegate" : `Delegate ${i}`;
+          const casts = i === last && ballot !== null;
+          const active = playing && step === i;
+          const horizontal = path.length <= 4;
+          return (
+            <li key={i} className={cn("flex flex-col", horizontal && "@xl:flex-1 @xl:flex-row @xl:items-stretch")}>
+              {i > 0 && (
+                <span aria-hidden="true" className={cn("pl-4 text-sm text-story-muted", horizontal && "@xl:flex @xl:items-center @xl:px-2")}>
+                  <span className={horizontal ? "@xl:hidden" : ""}>↓</span>
+                  {horizontal && <span className="hidden @xl:inline">→</span>}
+                </span>
+              )}
+              <div
+                className={cn(
+                  "flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 rounded-md px-3 py-2 text-[0.8125rem] ring-1 motion-safe:transition-all",
+                  horizontal && "@xl:flex-col @xl:items-start @xl:justify-center @xl:gap-1 @xl:py-3",
+                  casts ? "bg-story-ink text-story-surface ring-story-ink" : "text-story-ink ring-story-grid",
+                  active && "outline-2 outline-offset-2 outline-story-ink",
+                  playing && i > step && "opacity-30"
+                )}
+                style={!casts && i > 0 && !rep ? { background: `color-mix(in srgb, ${seriesColor(0)} 8%, transparent)` } : undefined}
+              >
+                <span><span className="block text-xs">{role}</span><strong className="font-semibold">Resident {id}</strong></span>
+                <span>{casts ? `Votes ${word(ballot)}` : rep ? "Absent" : loop ? "Already skipped" : "Skips"}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mt-4 space-y-1 text-sm leading-relaxed text-story-ink-2" aria-live="polite">
+        <p>{ending}</p>
+        <p className="font-semibold text-story-ink">
+          {ballot === null ? `No ballot counts for resident ${resident}.` :
+            `The “${word(ballot)}” ballot ${ballot === wants ? "matches" : "goes against"} resident ${resident}’s choice.`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Start with a complete chain. The three shortcuts always return to the same question. */
+export function FollowVote({ questions, counts, turnout }: {
+  questions: FollowQuestion[];
+  counts: RouteCounts;
+  turnout: number;
+}) {
+  const total = counts.delegate + counts.chain + counts.fallback;
+  const [questionIndex, setQuestion] = React.useState(0);
+  const [outcome, setOutcome] = React.useState<FollowOutcome>("chain");
+  const [pick, setPick] = React.useState(0);
+  const question = questions[questionIndex];
+  const options = (Object.keys(labels) as FollowOutcome[]).filter((key) => question.examples[key]?.length);
+  const pool = question.examples[outcome]!;
+  const example = pool[pick];
+
+  function show(next: number, route: FollowOutcome) {
+    const examples = questions[next].examples;
+    setQuestion(next);
+    setOutcome(examples[route]?.length ? route : "chain");
+    setPick(0);
+  }
 
   return (
     <div>
-      <div className="space-y-3">
-        <ChoiceRow
-          label="Question"
-          options={questions.map((_, index) => index)}
-          value={questionIndex}
-          onChange={(next) => {
-            setQuestionIndex(next);
-            setPick(0);
-            reset();
-          }}
-          format={(index) => questions[index].topic}
-        />
-        <ChoiceRow
-          label="A resident who"
-          options={available.map((entry) => entry.key)}
-          value={active}
-          onChange={(next) => {
-            setOutcome(next);
-            setPick(0);
-            reset();
-          }}
-          format={(key) => OUTCOMES.find((entry) => entry.key === key)?.label ?? key}
-        />
+      <h3 className="text-base font-semibold text-story-ink">Where do delegated votes go?</h3>
+      <p className="mt-1 text-xs text-story-muted">
+        {total.toLocaleString("en-US")} delegated votes across the example city · {formatLevel(turnout)} turnout
+      </p>
+      <div className="mt-4 grid grid-cols-3 gap-1.5" role="group" aria-label="Follow a vote on the civil rights question">
+        {routes.map((key, i) => (
+          <button
+            key={key} type="button" aria-pressed={outcome === key && questionIndex === 0}
+            onClick={() => show(0, key)}
+            className="flex flex-col items-center gap-1 rounded-md px-1 py-2 text-center text-xs text-story-ink-2 ring-1 ring-story-grid hover:ring-story-axis aria-pressed:bg-story-ink aria-pressed:text-story-surface aria-pressed:ring-story-ink"
+          >
+            <span className="text-base font-semibold tabular-nums">{formatValue(counts[key] / total, "percent")}</span>
+            {["First delegate", "Further along", "No delegate votes"][i]}
+          </button>
+        ))}
       </div>
-
-      <div className="mt-5 rounded-md p-4 ring-1 ring-story-grid">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-[0.8125rem] text-story-ink-2">
-            Scored question {question.question + 1}, on {question.topic.toLowerCase()} · resident {example.resident}
-          </p>
-          {pool.length > 1 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setPick(pick + 1);
-                reset();
-              }}
-              className="rounded-full px-3 py-1 text-[0.8125rem] text-story-ink-2 ring-1 ring-story-grid hover:text-story-ink hover:ring-story-axis"
-            >
+      <div className="mt-5 border-t border-story-grid pt-4">
+        <p className="mb-2 text-xs text-story-muted">
+          {question.topic} · Question {question.question + 1}{example.end === "loop" ? " · A loop" : ""}
+        </p>
+        <VotePath example={example} key={`${question.question}-${example.resident}`} />
+      </div>
+      <details className="mt-4 border-t border-story-grid pt-3 text-[0.8125rem] text-story-ink-2">
+        <summary className="cursor-pointer font-medium hover:text-story-ink">Explore other votes</summary>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <FigureSelect label="Topic" options={questions.map((_, i) => i)} format={(i) => questions[i].topic}
+            value={questionIndex} onChange={(next) => show(next, outcome)} />
+          <FigureSelect label="Outcome" options={options} format={(key) => labels[key]}
+            value={outcome} onChange={(next) => show(questionIndex, next)} />
+          {pool.length > 1 && (
+            <button type="button" onClick={() => setPick((pick + 1) % pool.length)}
+              className="rounded-full px-3 py-1.5 ring-1 ring-story-grid hover:ring-story-axis">
               Another resident
             </button>
-          ) : null}
+          )}
         </div>
-        <ol className="mt-4 flex flex-wrap items-center gap-y-3" aria-label="Where the ballot goes">
-          {shown.map((node, index) => (
-            <li key={`${node.id}-${index}`} className="flex items-center">
-              {index > 0 ? (
-                <span aria-hidden="true" className="px-2 text-story-muted">
-                  →
-                </span>
-              ) : null}
-              <span
-                className={cn(
-                  "rounded-md px-3 py-2 text-[0.8125rem] leading-tight",
-                  node.voted ? "bg-story-ink text-story-surface" : "ring-1 ring-story-axis text-story-ink"
-                )}
-              >
-                <span className="block font-semibold">Resident {node.id}</span>
-                <span className={cn("block text-[0.6875rem]", node.voted ? "opacity-80" : "text-story-muted")}>
-                  {node.role}
-                </span>
-                <span className="block">{node.status}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-4 min-h-[3rem] text-[0.9375rem] leading-snug text-story-ink" aria-live="polite">
-          {steps[step].text}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setStep(Math.max(0, step - 1))}
-            disabled={step === 0}
-            className="rounded-full px-3 py-1 text-[0.8125rem] text-story-ink-2 ring-1 ring-story-grid enabled:hover:text-story-ink disabled:opacity-40"
-          >
-            Back
-          </button>
-          <button
-            type="button"
-            onClick={() => setStep(Math.min(steps.length - 1, step + 1))}
-            disabled={finished}
-            className="rounded-full bg-story-ink px-3 py-1 text-[0.8125rem] text-story-surface disabled:opacity-40"
-          >
-            Next step
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (finished) setStep(0);
-              setPlaying(true);
-            }}
-            disabled={playing}
-            className="rounded-full px-3 py-1 text-[0.8125rem] text-story-ink-2 ring-1 ring-story-grid enabled:hover:text-story-ink disabled:opacity-40"
-          >
-            {finished ? "Replay" : "Play"}
-          </button>
-          <span className="self-center text-[0.75rem] text-story-muted tabular-nums">
-            Step {step + 1} of {steps.length}
-          </span>
-        </div>
-      </div>
+      </details>
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 import * as React from "react";
 
-import { ChoiceRow } from "@/components/liquid/essay/charts/level-toggle";
-import { formatLevel, formatValue } from "@/lib/liquid/essay/arrangements";
+import { FigureSelect, TurnoutSelect } from "@/components/liquid/essay/charts/level-toggle";
+import { formatValue } from "@/lib/liquid/essay/arrangements";
 import { INK, SEQUENTIAL } from "@/lib/story/palette";
 
 export interface CityLiveLevel {
@@ -24,6 +24,7 @@ export interface CityLiveProps {
   comparator: string;
   levels: CityLiveLevel[];
   initialLevel: number;
+  initialResident: number;
   initialArrangement: string;
 }
 
@@ -61,114 +62,107 @@ export function CityLive({
   levels,
   initialLevel,
   initialArrangement,
+  initialResident,
 }: CityLiveProps) {
-  const [levelIndex, setLevelIndex] = React.useState(initialLevel);
-  const [arrangement, setArrangement] = React.useState(initialArrangement);
+  const [turnout, setTurnout] = React.useState(levels[initialLevel].level);
+  const [choice, setChoice] = React.useState(initialArrangement);
+  const [showBaseline, setShowBaseline] = React.useState(false);
+  const [selected, setSelected] = React.useState(() => Math.max(0, ids.indexOf(initialResident)));
   const [hover, setHover] = React.useState<number | null>(null);
-  const level = levels[levelIndex];
-  const label = (key: string) => arrangements.find((entry) => entry.key === key)?.label ?? key;
-
-  const fidelity = cityFidelity(level, arrangement);
+  const level = levels.find((entry) => entry.level === turnout) ?? levels[initialLevel];
+  const label = (key: string) => key === comparator ? "Representative" :
+    arrangements.find((entry) => entry.key === key)?.label ?? key;
+  const arrangement = showBaseline ? comparator : choice;
   const baseline = cityFidelity(level, comparator);
+  const fidelity = cityFidelity(level, choice);
+  const index = hover ?? selected;
+  const skipped = level.standIn[index];
+  const match = level.match[arrangement][index];
   const everyQuestion = level.standIn.filter((value) => value === 0).length;
-
-  const detail = (() => {
-    if (hover === null) return "Hover over a resident to see their numbers.";
-    const id = ids[hover];
-    const rate = Math.round(level.rate[hover] / 10);
-    const standIn = level.standIn[hover];
-    if (standIn === 0) return `Resident ${id} votes on every question at this turnout, so no one stands in for them.`;
-    const match = level.match[arrangement][hover];
-    return `Resident ${id} votes on ${rate}% of questions. Of the ${standIn} they skip, the ballot counted for them matches them on ${match} (${Math.round((match / standIn) * 100)}%).`;
-  })();
+  const percent = (value: number) => formatValue(value, "percent");
 
   return (
-    <div>
-      <div className="space-y-3">
-        <ChoiceRow
-          label="Arrangement"
-          options={arrangements.map((entry) => entry.key)}
-          value={arrangement}
-          onChange={setArrangement}
-          format={label}
-        />
-        <label className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase">
-            Average turnout
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={levels.length - 1}
-            step={1}
-            value={levelIndex}
-            onChange={(event) => setLevelIndex(Number(event.target.value))}
-            className="w-48 accent-[var(--story-ink)]"
-            aria-valuetext={`${formatLevel(level.level)} average turnout`}
-          />
-          <span className="text-sm font-medium tabular-nums text-story-ink">{formatLevel(level.level)}</span>
-        </label>
+    <div className="@container text-story-ink tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">Agreement on skipped questions</h3>
+        <TurnoutSelect levels={levels.map(({ level }) => level)} value={turnout} onChange={setTurnout} />
       </div>
-
-      <div className="mt-5 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">{formatValue(fidelity, "percent")}</p>
-          <p className="mt-1 text-story-ink-2">stand-in fidelity, whole city</p>
-        </div>
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">
-            {arrangement === comparator ? "—" : formatValue(fidelity - baseline, "points")}
-          </p>
-          <p className="mt-1 text-story-ink-2">against {label(comparator).toLowerCase()}</p>
-        </div>
-        <div className="col-span-2 rounded-md p-3 ring-1 ring-story-grid sm:col-span-1">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">{everyQuestion}</p>
-          <p className="mt-1 text-story-ink-2">residents vote on every question</p>
-        </div>
-      </div>
-
-      <div className="mt-6 grid grid-cols-5 gap-2 sm:gap-4" onPointerLeave={() => setHover(null)}>
-        {districts.map((district) => (
-          <div key={district.name}>
-            <p className="mb-1.5 text-[0.6875rem] text-story-muted">{district.name}</p>
-            <div className="grid grid-cols-10 gap-[2px]">
-              {Array.from({ length: district.count }, (_, offset) => {
-                const index = district.start + offset;
-                return (
-                  <span
-                    key={ids[index]}
-                    onPointerEnter={() => setHover(index)}
-                    className="aspect-square rounded-full transition-colors duration-300 motion-reduce:transition-none"
-                    style={{
-                      background: binColor(level.match[arrangement][index], level.standIn[index]),
-                      boxShadow: hover === index ? `0 0 0 2px ${INK.primary}` : undefined,
-                    }}
-                  />
-                );
-              })}
-            </div>
-          </div>
+      <p className="mt-2 text-[0.8125rem] text-story-ink-2">Select a score to see the same {ids.length} residents under each rule.</p>
+      <div role="group" aria-label="Show resident dots for" className="mt-3 grid gap-2 @min-[18rem]:grid-cols-2">
+        {[comparator, choice].map((key) => (
+          <button
+            key={key} type="button" aria-pressed={arrangement === key} onClick={() => setShowBaseline(key === comparator)}
+            className="flex min-w-0 items-center justify-between gap-2 rounded-md @min-[18rem]:flex-col @min-[18rem]:items-start p-3 text-left text-xs text-story-ink-2 ring-1 ring-story-grid hover:ring-story-axis aria-pressed:bg-story-ink aria-pressed:text-story-surface aria-pressed:ring-story-ink @sm:text-sm"
+          >
+            <span>{label(key)}</span>
+            <span className="text-xl font-semibold">{percent(key === comparator ? baseline : fidelity)}</span>
+          </button>
         ))}
       </div>
-      <p className="mt-2 text-[0.6875rem] text-story-muted">
-        In each district, the rarest voters sit top left and the most frequent bottom right.
+      <p className="mt-2 text-[0.8125rem] text-story-ink-2" aria-live="polite">
+        {label(choice)} vs. representative <strong className="ml-1 whitespace-nowrap font-semibold text-story-ink">{formatValue(fidelity - baseline, "points")}</strong>
       </p>
-      <p className="mt-3 min-h-[2.5rem] text-[0.8125rem] text-story-ink-2" aria-live="polite">
-        {detail}
-      </p>
-
-      <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[0.75rem] text-story-ink-2" aria-label="Legend">
-        {BINS.map((bin) => (
+      <div data-city className="mt-5 grid gap-4 @xl:grid-cols-5 @xl:gap-3" onPointerLeave={() => setHover(null)}>
+        {districts.map(({ name, start, count }) => {
+          const total = level.standIn.slice(start, start + count).reduce((a, b) => a + b, 0);
+          const matches = level.match[arrangement].slice(start, start + count).reduce((a, b) => a + b, 0);
+          return (
+            <div key={name}>
+              <p className="mb-1.5 flex flex-wrap justify-between gap-1 text-xs text-story-muted">
+                <span>{name}</span><span className="font-medium text-story-ink">{total ? percent(matches / total) : "—"}</span>
+              </p>
+              <div className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-0.5 @xl:grid-cols-10">
+                {Array.from({ length: count }, (_, offset) => {
+                  const i = start + offset;
+                  const n = level.standIn[i];
+                  const m = level.match[arrangement][i];
+                  return (
+                    <button
+                      type="button" key={ids[i]} tabIndex={selected === i ? 0 : -1}
+                      aria-label={`Resident ${ids[i]}, ${name}, ${n ? m + " matches on " + n + " skipped questions" : "voted on every question"}`}
+                      onClick={() => setSelected(i)}
+                      onFocus={() => { setSelected(i); setHover(null); }}
+                      onPointerEnter={(event) => { if (event.pointerType === "mouse") setHover(i); }}
+                      onKeyDown={(event) => {
+                        const el = event.currentTarget;
+                        const cols = getComputedStyle(el.parentElement!).gridTemplateColumns.split(" ").length;
+                        const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols };
+                        if (!(event.key in step)) return;
+                        event.preventDefault();
+                        const target = i + step[event.key];
+                        const buttons = el.closest("[data-city]")?.querySelectorAll<HTMLButtonElement>("button");
+                        buttons?.[target]?.focus();
+                      }}
+                      className="aspect-square min-w-0 cursor-pointer rounded-full motion-safe:transition-colors motion-safe:duration-200"
+                      style={{ background: binColor(m, n), boxShadow: index === i ? `0 0 0 2px ${INK.primary}` : undefined }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <ul className="mt-4 flex flex-wrap gap-x-3 gap-y-1 text-xs text-story-ink-2" aria-label="Agreement on skipped questions">
+        {[...BINS, { label: `Voted on all questions (${everyQuestion})`, color: INK.empty }].map((bin) => (
           <li key={bin.label} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: bin.color }} />
-            {bin.label}
+            <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: bin.color }} />{bin.label}
           </li>
         ))}
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: INK.empty }} />
-          Votes on every question
-        </li>
       </ul>
+      <p className="mt-4 border-t border-story-grid pt-3 text-[0.8125rem] text-story-ink-2">
+        <strong className="font-semibold text-story-ink">Resident {ids[index]}</strong>
+        {skipped ? ` skipped ${skipped} ${skipped === 1 ? "question" : "questions"}. Their stand-in matched them on ${match} of ${skipped} (${percent(match / skipped)}).` :
+          " voted on every question. No stand-in was needed."}
+      </p>
+      <p className="mt-1 text-xs text-story-muted">Tap a dot or use the arrow keys to inspect a resident.</p>
+      <div className="mt-4">
+        <FigureSelect
+          label="Compare the representative with" value={choice}
+          options={arrangements.map(({ key }) => key).filter((key) => key !== comparator)}
+          format={label} onChange={(next) => { setChoice(next); setShowBaseline(false); }}
+        />
+      </div>
     </div>
   );
 }

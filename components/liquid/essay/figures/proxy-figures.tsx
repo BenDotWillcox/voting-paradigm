@@ -5,7 +5,7 @@ import { TwoStepsChart, type StepChange, type StepsLevel } from "@/components/li
 import { EssayFigure } from "@/components/liquid/essay/essay-figure";
 import { ARRANGEMENTS, formatLevel, formatValue, type ArrangementKey } from "@/lib/liquid/essay/arrangements";
 import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
-import { mainMeasure, type ModelData, type SweepPoint } from "@/lib/liquid/essay/model-data";
+import { mainMeasure, standInLevels, type ModelData, type SweepPoint } from "@/lib/liquid/essay/model-data";
 import { INK } from "@/lib/story/palette";
 
 /**
@@ -14,15 +14,6 @@ import { INK } from "@/lib/story/palette";
  * steps from a representative to a stand-in of your own and then to one per
  * topic, and one stand-in against many.
  */
-
-/** The levels a figure lets the reader step through. */
-const STEPS = ["0.1", "0.3", "0.5", "0.7", "0.9"] as const;
-
-function levelIndex(model: ModelData, level: string): number {
-  const index = model.levels.indexOf(level);
-  if (index < 0) throw new Error(`model.json: no level ${level}`);
-  return index;
-}
 
 function need(value: number | null | undefined, what: string): number {
   if (value === null || value === undefined) throw new Error(`model.json: no value for ${what}`);
@@ -48,10 +39,9 @@ const range = (step: StepChange) =>
 
 /** Figure 8: the two steps, choosing from records and with perfect information. */
 export function TwoStepsFigure({ model, number }: { model: ModelData; number: number }) {
-  const levels: StepsLevel[] = STEPS.map((level) => {
-    const index = levelIndex(model, level);
+  const levels: StepsLevel[] = standInLevels(model).map((index) => {
     return {
-      level: Number(level),
+      level: Number(model.levels[index]),
       start: mean(model, "representative_with_direct", index),
       record: [mean(model, "proxy_representative_fallback", index), mean(model, "liquid_representative_fallback", index)],
       perfect: [
@@ -67,10 +57,20 @@ export function TwoStepsFigure({ model, number }: { model: ModelData; number: nu
   return (
     <EssayFigure
       number={number}
-      caption={
+      caption={ESSAY_FIGURES["two-steps"].caption}
+      method={
         <>
-          {ESSAY_FIGURES["two-steps"].caption} Every choice has the representative fallback. Averages over{" "}
-          {model.cities} cities; in brackets, the middle 95% of cities&apos; own change.
+          <p>
+            Each point gives the average share of skipped questions where the ballot counted for a resident
+            matched how they would have voted, across {model.cities} simulated cities. Residents can vote
+            directly in all three arrangements. If nobody in a delegation chain votes, the representative
+            gets the last chance to vote for them.
+          </p>
+          <p>
+            The solid line shows choices based on past votes. The dashed line shows what residents could do
+            if they knew everyone’s true views. Each change compares adjacent points on the same line, in
+            percentage points. The ranges show how much that change varies across cities.
+          </p>
         </>
       }
       table={{
@@ -105,13 +105,9 @@ export function TwoStepsFigure({ model, number }: { model: ModelData; number: nu
         levels={levels}
         initial={Number(model.quoted_level)}
         columns={[
-          {
-            label: "Representative, with direct voting",
-            narrow: ["Representative,", "direct voting"],
-            color: ARRANGEMENTS.representative_with_direct.color,
-          },
-          { label: "Personal proxy", narrow: ["Personal", "proxy"], color: ARRANGEMENTS.proxy_representative_fallback.color },
-          { label: "One per topic", narrow: ["One per", "topic"], color: ARRANGEMENTS.liquid_representative_fallback.color },
+          { label: "Representative", short: "Rep.", color: ARRANGEMENTS.representative_with_direct.color },
+          { label: "Personal proxy", short: "Proxy", color: ARRANGEMENTS.proxy_representative_fallback.color },
+          { label: "One per topic", short: "By topic", color: ARRANGEMENTS.liquid_representative_fallback.color },
         ]}
       />
     </EssayFigure>
@@ -121,31 +117,31 @@ export function TwoStepsFigure({ model, number }: { model: ModelData; number: nu
 const DESIGN_STYLES: Record<DesignKey, DesignStyle> = {
   proxy: {
     label: "Personal proxy",
-    short: ["Personal proxy"],
+    short: "Proxy",
     color: ARRANGEMENTS.proxy_representative_fallback.color,
     hollow: false,
   },
   judged: {
-    label: "One per topic, judged by other topics too",
-    short: ["Per topic, judged", "by other topics too"],
+    label: "By topic, using all topics",
+    short: "All topics",
     color: INK.primary,
     hollow: false,
   },
   topic: {
-    label: "One per topic",
-    short: ["One per topic"],
+    label: "By topic, using that topic alone",
+    short: "Topic only",
     color: ARRANGEMENTS.liquid_representative_fallback.color,
     hollow: false,
   },
   perfect_proxy: {
-    label: "Personal proxy, perfect information",
-    short: ["Personal proxy,", "perfect information"],
+    label: "Personal proxy",
+    short: "Proxy",
     color: ARRANGEMENTS.proxy_representative_fallback.color,
     hollow: true,
   },
   perfect_topic: {
-    label: "One per topic, perfect information",
-    short: ["One per topic,", "perfect information"],
+    label: "One per topic",
+    short: "By topic",
     color: ARRANGEMENTS.liquid_representative_fallback.color,
     hollow: true,
   },
@@ -169,10 +165,9 @@ export function OneOrManyFigure({ model, number }: { model: ModelData; number: n
     people: judgingValue(point, key, "bundling_distinct", index, alone),
     fidelity: judgingValue(point, key, "stand_in_fidelity", index, alone),
   });
-  const levels: ManyLevel[] = STEPS.map((level) => {
-    const index = levelIndex(model, level);
+  const levels: ManyLevel[] = standInLevels(model).map((index) => {
     return {
-      level: Number(level),
+      level: Number(model.levels[index]),
       points: {
         proxy: design("proxy_representative_fallback", index),
         judged: design("liquid_representative_fallback", index),
@@ -186,30 +181,42 @@ export function OneOrManyFigure({ model, number }: { model: ModelData; number: n
   return (
     <EssayFigure
       number={number}
-      caption={
+      caption={ESSAY_FIGURES["one-or-many"].caption}
+      method={
         <>
-          {ESSAY_FIGURES["one-or-many"].caption} Every design has the representative fallback. These run on
-          the {point.cities} cities of the judging sweep point, so values differ slightly from the main
-          run&apos;s {model.cities} cities.
+          <p>
+            Read right for more people chosen and up for more matches. Each dot represents one rule.
+            The solid line connects choices made from records. The dashed line connects choices made
+            with perfect information about everyone’s views.
+          </p>
+          <p>
+            The horizontal axis counts the different people chosen per resident who delegated at least
+            one topic. A person chosen several times counts once. The vertical axis includes all skipped
+            questions, even on topics kept with the representative. The representative is the fallback if
+            nobody in the chain votes.
+          </p>
+          <p>
+            The model tested all five rules in the same {point.cities} cities. The main comparison uses{" "}
+            {model.cities} cities, so its averages differ slightly.
+          </p>
         </>
       }
       table={{
         caption: "Stand-in fidelity and different people a delegating resident's topics go to, by design and turnout",
         columns: [
           { key: "level", label: "Turnout" },
-          ...order.flatMap((key) => [
-            { key: `${key}_fidelity`, label: `${DESIGN_STYLES[key].label}: fidelity`, numeric: true },
-            { key: `${key}_people`, label: `${DESIGN_STYLES[key].label}: people`, numeric: true },
-          ]),
+          { key: "information", label: "Information" },
+          { key: "choice", label: "Choice" },
+          { key: "people", label: "People chosen", numeric: true },
+          { key: "fidelity", label: "Stand-in fidelity", numeric: true },
         ],
-        rows: levels.map((entry) => {
-          const row: Record<string, string> = { level: formatLevel(entry.level) };
-          for (const key of order) {
-            row[`${key}_fidelity`] = formatValue(entry.points[key].fidelity, "percent");
-            row[`${key}_people`] = formatValue(entry.points[key].people, "count");
-          }
-          return row;
-        }),
+        rows: levels.flatMap((entry) => order.map((key) => ({
+          level: formatLevel(entry.level),
+          information: DESIGN_STYLES[key].hollow ? "Perfect information" : "Voting records",
+          choice: DESIGN_STYLES[key].label,
+          people: formatValue(entry.points[key].people, "count"),
+          fidelity: formatValue(entry.points[key].fidelity, "percent"),
+        }))),
       }}
     >
       <OneOrManyChart levels={levels} styles={DESIGN_STYLES} initial={Number(model.quoted_level)} />

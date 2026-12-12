@@ -16,24 +16,24 @@ serve. That's 20 variations in all, each run on 48 of the cities across the
 whole turnout dial. Figure 14 shows every one, including the ones that are
 bad for liquid democracy.
 
-The direction never changes. In every variation, at every turnout level,
-choosing one stand-in per topic leads representative democracy with direct
-voting. The smallest lead anywhere is 1.0 point, with only 10 past questions
-per topic and residents voting on one question in ten, and even there the
-middle 95% of cities are ahead. Where I also ran the personal proxy, it
-leads everywhere too; Figure 14's stand-in switch shows it for those
-variations. What changes is the size of the lead.
+At every turnout level in every variation, choosing one stand-in per topic
+with the representative as backup beats representative democracy with
+direct voting on average. The smallest lead is 1.0 point, with only 10 past
+questions per topic and residents voting on one question in ten. Even
+there the middle 95% of cities are ahead. The personal proxy also leads at every
+turnout level in the seven variations where I tested it. What changes is
+the size of the lead.
 
 {{figure: sweeps-explorer}}
 
 ## What moves it most: the record
 
-The biggest lever is how much of a record people have to choose with. With
-10 past questions per topic, instead of the main run's 50, one per topic
-leads by 4.7 points less at 50% turnout; with 100, by 1.9 more. A personal
-proxy, which pools the whole record, holds up far better on short records:
-with 10 per topic it still leads by 9.0 points, where one per topic leads by
-4.1. That's section 6's luck again.
+The largest drop at 50% turnout comes from shortening voting records.
+With 10 past questions per topic instead of the main run's 50, the lead
+for one per topic falls by 4.7 points. With 100, it grows by 1.9 points.
+A personal proxy pools the whole record and holds up far better on short
+records. With 10 questions per topic it still leads by 9.0 points, where
+one per topic leads by 4.1. That's section 6's luck again.
 
 How unevenly people vote matters in a way I didn't expect. The main run is
 as uneven as Geneva. In a more even city, the lead grows by 3.0 points at 50%
@@ -56,9 +56,9 @@ pull toward favorite topics and 2.3 with a strong one.
 
 People may not leave a representative they know for a stranger who looks
 only slightly better. If a stand-in must look 10 points better before anyone
-switches, the lead falls by 1.7 points, and far fewer people end up holding
-others' votes: the share of questions where someone else's vote reaches a
-resident falls by 12.2 points, to 16.8%. A 5-point margin, or a margin of
+switches, the lead falls by 1.7 points. The share of questions where
+someone else's vote reaches a resident or their own vote loops back
+falls by 12.2 points, to 16.8%. A 5-point margin, or a margin of
 each resident's own anywhere from 0 to 10, costs about half a point.
 
 If only a fifth of residents publish their records and can be chosen, the
@@ -68,17 +68,17 @@ And routing errors at the rates the router test measured cost 0.6 points,
 
 ## What barely moves it
 
-City size moves the lead by half a point or less either way; what it moves
-is concentration, as section 8 showed.
+At 50% turnout, changing city size moves the lead by about half a point
+or less. It has a bigger effect on concentration, as section 8 showed.
 
-How views hang together barely matters either, which may be the most
-surprising result. In the synthetic population of section 6, the lead of one
-per topic over representatives is the same to within 0.1 points whether
-views line up on one axis, line up more tightly, or fall into two blocks.
-When views come apart, what changes is the personal proxy, which loses about
-a point; that's why splitting looks relatively better in section 6. One per
-topic itself stays put, and so do representatives. That fits sections 5 and
-6: the gain comes from choosing your own stand-in, not from splitting.
+The three synthetic populations in section 6 all give one per topic a
+lead about two and a half points smaller than the survey fit does. Within
+those populations the lead barely changes. It stays within 0.1 points
+whether views line up on one axis, line up more tightly, or fall into two
+blocks. When views come apart, the personal proxy loses about a point of
+agreement. That's why splitting looks relatively better in section 6.
+One per topic itself stays put, and so do representatives. That fits
+sections 5 and 6, where choosing your own stand-in explains most of the gain.
 
 So the result is robust in direction and sensitive in size, and what it's
 most sensitive to is information: how much of a record people have to choose
@@ -94,14 +94,9 @@ synthetic population needs no note (44); the text now points to Figure 14's
 stand-in switch (45).
 
 Things to decide:
-1. Figure 14 now has a stand-in switch: one per topic with either
-   fallback, and the personal proxy for record length, how views hang
-   together and how candidates are judged, the only families it was run on
-   (added 2026-12-10). On the other tabs the switch offers one per topic
-   only, and the caption says why. The data table has a column for the
-   proxy's lead, with — where it wasn't run. The text says "where I also
-   ran the personal proxy, it leads everywhere too"; you could point
-   readers to the switch there.
+1. Figure 14 opens on the range of leads across all variations. The
+   personal proxy is available for the seven tested variations across
+   record length, views and judging. The data table shows its lead there.
 2. The even-turnout explanation ("it does better when everyone has some
    record to choose with") is an inference from two measured facts: the
    lead grows with more even turnout, and rare voters gain least in the main
@@ -114,8 +109,8 @@ Things to decide:
    taste.
 5. The belief-structure sentence quotes the per-topic lead within the
    synthetic population; the synthetic population's lead is 2.4 points
-   lower than the CES-fitted city's on the same cities, which the text
-   doesn't mention. Worth a note if a reader compares Figure 14's lines.
+   lower than the CES-fitted city's on the same cities. Both comparisons
+   are now explicit in the text.
 
 Where the numbers are bound (2026-12-10). model.json, sweeps[point]: .own
 is the point's own result, .gap the city-by-city change from its baseline

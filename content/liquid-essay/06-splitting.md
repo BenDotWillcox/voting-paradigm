@@ -32,8 +32,6 @@ their records promised; a personal proxy, judged on everything, falls about
 2 short. Eight noisy choices lose more than one careful one gains, and the
 small prize goes with them.
 
-{{figure: one-or-many}}
-
 ## Would a longer record fix it?
 
 If luck is the problem, more evidence should help, and it does, slowly. I
@@ -77,11 +75,13 @@ all-purpose delegate. That's the bundle again, and unbundling is the point
 of splitting by topic. So the main runs judge each topic on its own record,
 and accept what that costs.
 
-Here's what it costs. On 48 cities, judging by other topics too lifts one
+Here's what it costs. In a test across 48 cities, judging by other topics too lifts one
 per topic by 3.4 points at 50% turnout, to 72.5%, within 0.6 of the proxy.
 It doesn't overtake it at any turnout level. And it gathers each resident's
 topics onto nearly three fewer people: 3.8 on average. The rule that comes
 closest to the proxy is the one that most resembles it.
+
+{{figure: one-or-many}}
 
 That's the lesson of all three tests. In a public like the CES's, what you've
 voted on elsewhere is the best evidence you have about who agrees with you

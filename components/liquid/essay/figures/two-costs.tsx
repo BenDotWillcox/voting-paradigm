@@ -1,22 +1,21 @@
 import * as React from "react";
 
 import { EssayFigure } from "@/components/liquid/essay/essay-figure";
+import { ARRANGEMENTS } from "@/lib/liquid/essay/arrangements";
 import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
-import { seriesColor } from "@/lib/story/palette";
 
 /**
  * Figure 2: the two costs of a representative as a quadrant chart, in the
  * manner of a political-spectrum plot. The vertical axis is who chooses your
- * stand-in (your district, or you); the horizontal axis is how many you have
- * (one for everything, or one per topic). Each quadrant is one combination,
- * tinted by both: a neutral wash where your district chooses and a green one
- * where you do, deeper for one per topic. Representative democracy, the
+ * stand-in (your district, or you). Moving right allows different stand-ins
+ * by topic. Colours follow Figure 1's arrangements and letters identify
+ * people, including the representative on retained topics. Representative democracy, the
  * personal proxy and one per topic are the three the model compares; the
  * fourth quadrant exists in real life but is not modelled. Liquid democracy
  * is the bottom half. A drawing: no data.
  */
 
-/** Who casts your ballot on each of eight topics. Letters name people, so colour is never the only cue. */
+/** Who stands in for you on each of eight topics. */
 type Strip = readonly string[];
 
 const REPRESENTATIVE: Strip = ["R", "R", "R", "R", "R", "R", "R", "R"];
@@ -24,23 +23,21 @@ const PROXY: Strip = ["A", "A", "A", "A", "A", "A", "A", "A"];
 const PER_TOPIC: Strip = ["A", "B", "A", "C", "D", "B", "R", "E"];
 const ELECTED_PER_JOB: Strip = ["W", "W", "X", "Y", "W", "Z", "X", "Y"];
 
-const PERSON_SLOT: Record<string, number> = { A: 0, B: 1, C: 2, D: 3, E: 6 };
-
-function ringFor(person: string, muted: boolean): string {
-  if (muted || person === "R" || !(person in PERSON_SLOT)) return "var(--story-axis)";
-  return seriesColor(PERSON_SLOT[person]);
-}
-
-function TopicStrip({ people, label, muted = false }: { people: Strip; label: string; muted?: boolean }) {
+function TopicStrip({ people, stripLabel, color, muted }: Cell) {
+  // All four strips share the quadrant grid's width. Topic positions stay
+  // aligned even when the dividing line costs the left cells two pixels.
   return (
-    <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={label}>
+    <ul
+      className="mx-auto mt-3 grid w-fit grid-cols-4 gap-1.5 @max-[18rem]:gap-1 @max-[13.5rem]:grid-cols-2"
+      aria-label={stripLabel}
+    >
       {people.map((person, index) => (
         <li
           key={index}
-          className={`flex size-6 items-center justify-center rounded-full text-[0.6875rem] font-semibold ${
+          className={`flex size-6 items-center justify-center rounded-full text-[0.6875rem] font-semibold @max-[18rem]:size-5 ${
             muted ? "border border-dashed border-story-axis text-story-muted" : "text-story-ink"
           }`}
-          style={muted ? undefined : { boxShadow: `inset 0 0 0 2px ${ringFor(person, muted)}` }}
+          style={muted ? undefined : { boxShadow: `inset 0 0 0 2px ${person === "R" ? CELLS.representative.color : color}` }}
           title={`Topic ${index + 1}: ${person === "R" ? "your representative" : `person ${person}`}`}
         >
           {person}
@@ -57,6 +54,8 @@ interface Cell {
   text: string;
   people: Strip;
   stripLabel: string;
+  color: string;
+  tint: number;
   note?: string;
   muted?: boolean;
 }
@@ -67,12 +66,16 @@ const CELLS: Record<Quadrant, Cell> = {
     text: "Your district elects one person, who votes for you on every topic.",
     people: REPRESENTATIVE,
     stripLabel: "All eight topics go to your representative",
+    color: ARRANGEMENTS.representative_with_direct.color,
+    tint: 5,
   },
   elected: {
     name: "Separately elected offices",
     text: "Your district elects someone for each job, such as a school board or a sheriff.",
     people: ELECTED_PER_JOB,
     stripLabel: "Topics go to different people your district elected",
+    color: "var(--story-axis)",
+    tint: 28,
     note: "Not in the model",
     muted: true,
   },
@@ -81,21 +84,17 @@ const CELLS: Record<Quadrant, Cell> = {
     text: "You choose one person, by their voting record, to vote for you on every topic. Close to what James C. Miller III proposed in 1969.",
     people: PROXY,
     stripLabel: "All eight topics go to one person you chose",
+    color: ARRANGEMENTS.proxy_representative_fallback.color,
+    tint: 10,
   },
   perTopic: {
     name: "One per topic",
-    text: "You choose a different person for each topic, or keep a topic with your representative.",
+    text: "You choose separately for each topic. You can choose the same person for several topics or keep your representative.",
     people: PER_TOPIC,
-    stripLabel: "Topics go to different people you chose, one kept with your representative",
+    stripLabel: "A and B each cover two topics. One topic stays with your representative.",
+    color: ARRANGEMENTS.liquid_representative_fallback.color,
+    tint: 10,
   },
-};
-
-/** The quadrant's wash: hue by who chooses, depth by how many stand-ins. */
-const WASH: Record<Quadrant, string> = {
-  representative: "color-mix(in srgb, var(--story-axis) 14%, var(--story-surface))",
-  elected: "color-mix(in srgb, var(--story-axis) 28%, var(--story-surface))",
-  proxy: "color-mix(in srgb, var(--story-series-3) 9%, var(--story-surface))",
-  perTopic: "color-mix(in srgb, var(--story-series-3) 18%, var(--story-surface))",
 };
 
 /** The two axes, drawn through the middle of the chart. */
@@ -105,14 +104,16 @@ function QuadrantCell({ quadrant, className }: { quadrant: Quadrant; className: 
   const cell = CELLS[quadrant];
   return (
     <section
-      className={`flex min-h-[11rem] flex-col p-3 sm:p-4 ${className}`}
+      className={`flex min-h-[11rem] min-w-0 flex-col p-3 [overflow-wrap:anywhere] @max-[18rem]:px-1.5 @xs:p-4 ${className}`}
       style={{
-        backgroundColor: WASH[quadrant],
+        backgroundColor: `color-mix(in srgb, ${cell.color} ${cell.tint}%, var(--story-surface))`,
         ...(quadrant === "representative" || quadrant === "proxy" ? { borderRight: AXIS_LINE } : {}),
         ...(quadrant === "representative" || quadrant === "elected" ? { borderBottom: AXIS_LINE } : {}),
       }}
     >
-      <h3 className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-ink uppercase">{cell.name}</h3>
+      <h3 className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-ink uppercase @max-[18rem]:tracking-normal">
+        {cell.name}
+      </h3>
       {cell.note ? (
         <p className="mt-1 font-story-mono text-[0.625rem] tracking-[0.08em] text-story-muted uppercase">
           {cell.note}
@@ -122,7 +123,7 @@ function QuadrantCell({ quadrant, className }: { quadrant: Quadrant; className: 
         {cell.text}
       </p>
       <div className="mt-auto">
-        <TopicStrip people={cell.people} label={cell.stripLabel} muted={cell.muted} />
+        <TopicStrip {...cell} />
       </div>
     </section>
   );
@@ -153,9 +154,9 @@ export function TwoCostsFigure({ number }: { number: number }) {
         <div className="grid items-center gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_7rem]">
           <div className="hidden sm:block">{left}</div>
           <div
-            className="grid grid-cols-2 overflow-hidden rounded-md ring-1 ring-story-grid"
+            className="@container grid grid-cols-2 overflow-hidden rounded-md ring-1 ring-story-grid"
             role="group"
-            aria-label="Four ways to be represented: who chooses your stand-in, against how many you have"
+            aria-label="Four ways to be represented, grouped by who chooses and whether topics can go to different people"
           >
             <QuadrantCell quadrant="representative" className="" />
             <QuadrantCell quadrant="elected" className="" />
@@ -173,8 +174,7 @@ export function TwoCostsFigure({ number }: { number: number }) {
           or the question goes uncounted for you.
         </p>
         <p className="mt-1 text-story-muted">
-          Each circle is one of your eight topics, lettered by who casts your ballot on it. R is your
-          representative.
+          Each circle is one of your eight topics. The same letter means the same person. R is your representative.
         </p>
       </div>
     </EssayFigure>

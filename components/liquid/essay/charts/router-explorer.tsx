@@ -2,9 +2,9 @@
 
 import * as React from "react";
 
+import { FigureSelect } from "@/components/liquid/essay/charts/level-toggle";
 import { routeQuestion } from "@/lib/liquid/essay/route";
 import { INK, seriesColor } from "@/lib/story/palette";
-import { cn } from "@/lib/utils";
 
 export interface RouterCategory {
   key: string;
@@ -18,162 +18,127 @@ export interface RouterQuestion {
   summary: string;
   acceptable: string[];
   scores: number[];
+  example: string[];
 }
 
-const SHOWN = 8;
-
-/**
- * One question, the categories a voter holds, and where the router sends
- * the question: by highest score alone, and with the narrower-category
- * rule. Readers change the question and which categories they hold.
- */
+/** Show the categories from the example first. Custom selections carry over between questions. */
 export function RouterExplorer({
   categories,
   questions,
   threshold,
   initialQuestion,
-  initialKeys,
 }: {
   categories: RouterCategory[];
   questions: RouterQuestion[];
   threshold: number;
   initialQuestion: string;
-  initialKeys: string[];
 }) {
   const [questionId, setQuestionId] = React.useState(initialQuestion);
-  const [held, setHeld] = React.useState<string[]>(initialKeys);
-  const [showAll, setShowAll] = React.useState(false);
+  const [custom, setCustom] = React.useState<string[] | null>(null);
   const question = questions.find((entry) => entry.id === questionId) ?? questions[0];
-  const index = React.useMemo(() => new Map(categories.map((category, position) => [category.key, position])), [categories]);
-  const byKey = React.useMemo(() => new Map(categories.map((category) => [category.key, category])), [categories]);
-  const scoreOf = (key: string) => question.scores[index.get(key) ?? 0];
-  const parentOf = (key: string) => byKey.get(key)?.parent ?? null;
-  const textOf = (key: string) => byKey.get(key)?.text ?? key;
+  const held = custom ?? question.example;
+  const byKey = new Map(categories.map((category, i) => [category.key, { ...category, score: question.scores[i] }]));
+  const scoreOf = (key: string) => byKey.get(key)!.score;
+  const parentOf = (key: string) => byKey.get(key)!.parent;
+  const textOf = (key: string) => byKey.get(key)!.text;
 
   const plain = routeQuestion(held, scoreOf, parentOf, threshold, false);
   const rule = routeQuestion(held, scoreOf, parentOf, threshold, true);
-
-  const ranked = [...categories].sort((a, b) => scoreOf(b.key) - scoreOf(a.key) || a.key.localeCompare(b.key));
-  const visible = showAll
-    ? ranked
-    : ranked.filter((category, rank) => rank < SHOWN || held.includes(category.key));
-
-  const toggle = (key: string) =>
-    setHeld((current) => (current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key]));
-
-  const verdict = (chosen: string | null) => {
-    if (chosen !== null) return question.acceptable.includes(chosen) ? "the right delegate" : "a wrong delegate";
-    return held.some((key) => question.acceptable.includes(key))
-      ? "kept, though one of your categories fits"
-      : "kept, as none of your categories fits";
-  };
-  const outcome = (chosen: string | null) =>
-    chosen === null
-      ? "You keep the decision"
-      : `Your delegate for “${textOf(chosen)}” (${scoreOf(chosen).toFixed(2)})`;
-
-  const winner = seriesColor(0);
+  const changed = plain.chosen !== rule.chosen;
+  const fits = (key: string) => question.acceptable.includes(key);
+  const verdict = rule.chosen === null
+    ? held.some(fits)
+      ? "The representative keeps the vote, even though a selected category fits."
+      : "The representative keeps the vote. None of the selected categories fit."
+    : !fits(rule.chosen)
+      ? "The chosen category doesn’t fit this question according to the test labels."
+      : changed && plain.chosen !== null && plain.chosen === parentOf(rule.chosen) && fits(plain.chosen)
+        ? "Both categories fit. The rule gives the vote to the more specific delegate."
+        : "The chosen category fits this question according to the test labels.";
 
   return (
-    <div>
-      <label className="block">
-        <span className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase">Question</span>
-        <select
-          value={question.id}
-          onChange={(event) => setQuestionId(event.target.value)}
-          className="mt-1.5 block w-full rounded-md bg-story-surface px-3 py-2 text-[0.875rem] text-story-ink ring-1 ring-story-grid"
-        >
-          {questions.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {entry.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="mt-2 text-[0.8125rem] leading-snug text-story-ink-2">{question.summary}</p>
-
-      <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        {[
-          { name: "Highest score only", result: plain },
-          { name: "With the narrower-category rule", result: rule },
-        ].map(({ name, result }) => (
-          <div key={name} className="rounded-md p-3 ring-1 ring-story-grid">
-            <p className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase">{name}</p>
-            <p className="mt-1.5 text-[0.875rem] leading-snug font-medium text-story-ink">{outcome(result.chosen)}</p>
-            <p className="mt-1 text-[0.75rem] text-story-ink-2">{held.length ? verdict(result.chosen) : "hold a category to route"}</p>
-          </div>
-        ))}
+    <div className="@container">
+      <h3 className="text-base font-semibold text-story-ink">Which delegate gets this question?</h3>
+      <div className="mt-3">
+        <FigureSelect
+          label="Ballot question" hideLabel
+          value={question.id} onChange={setQuestionId}
+          options={questions.map((entry) => entry.id)}
+          format={(id) => questions.find((entry) => entry.id === id)!.title}
+        />
       </div>
-
-      <div className="mt-5 flex items-baseline justify-between gap-3">
-        <p className="text-[0.8125rem] text-story-ink-2">
-          Your categories: click to hold or drop one. Scores are the model&apos;s; the line marks the{" "}
-          {threshold.toFixed(1)} threshold.
-        </p>
+      <p className="mt-2 text-sm leading-snug text-story-ink-2">{question.summary}</p>
+      <div className="mt-5 flex flex-wrap justify-between gap-1 border-b border-story-grid pb-2 text-xs text-story-muted">
+        <span>Category scores</span>
+        <span className="flex items-center gap-2 tabular-nums">
+          <span aria-hidden="true" className="h-3.5 w-px bg-story-ink" />
+          Threshold {threshold.toFixed(2)}
+        </span>
       </div>
-      <ul className="mt-3 space-y-1.5">
-        {visible.map((category) => {
-          const score = scoreOf(category.key);
-          const isHeld = held.includes(category.key);
-          const wins = rule.chosen === category.key;
-          const gaveWay = rule.setAside.includes(category.key);
-          const fits = question.acceptable.includes(category.key);
+      <ul>
+        {held.map((key) => {
+          const score = scoreOf(key);
+          const chosen = key === rule.chosen;
+          const gaveWay = rule.setAside.includes(key);
+          const parent = parentOf(key);
+          const status = chosen
+            ? changed ? "Gets the vote with the rule" : "Gets the vote either way"
+            : gaveWay
+              ? plain.chosen === key ? "Wins on score alone" : "Gives way to a narrower category"
+              : score < threshold ? "Below threshold" : "Clears the threshold";
           return (
-            <li key={category.key}>
-              <button
-                type="button"
-                aria-pressed={isHeld}
-                onClick={() => toggle(category.key)}
-                className={cn(
-                  "grid w-full grid-cols-[minmax(0,1fr)_6rem_2.25rem] items-center gap-2 rounded-md px-2 py-1.5 text-left sm:grid-cols-[minmax(0,1fr)_9rem_2.25rem]",
-                  isHeld ? "bg-story-surface ring-1 ring-story-axis" : "hover:bg-story-surface/60"
-                )}
-              >
-                <span className="min-w-0">
-                  <span className={cn("block truncate text-[0.8125rem]", isHeld ? "text-story-ink" : "text-story-muted")}>
-                    {isHeld ? "● " : "○ "}
-                    {category.text}
-                  </span>
-                  <span className="block text-[0.6875rem] text-story-muted">
-                    {[
-                      category.parent ? `inside “${textOf(category.parent)}”` : null,
-                      fits ? "fits this question" : null,
-                      isHeld && wins ? "gets the question" : null,
-                      isHeld && gaveWay ? "gives way to a narrower category" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || " "}
-                  </span>
-                </span>
-                <span className="relative flex h-4 items-center">
-                  <span className="absolute inset-y-0 left-0 w-full rounded-[2px] bg-story-grid/50" aria-hidden="true" />
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 rounded-[2px]"
-                    style={{
-                      width: `${(score * 100).toFixed(1)}%`,
-                      background: wins && isHeld ? winner : isHeld ? INK.secondary : INK.axis,
-                    }}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute -inset-y-1 w-px"
-                    style={{ left: `${threshold * 100}%`, background: INK.primary }}
-                  />
-                </span>
-                <span className="text-right text-[0.6875rem] tabular-nums text-story-ink">{score.toFixed(2)}</span>
-              </button>
+            <li key={key} className="border-b border-story-grid/70 py-3">
+              <div className="flex items-start justify-between gap-3 text-sm font-medium text-story-ink">
+                <span>{textOf(key)}</span>
+                <span className="tabular-nums">{score.toFixed(2)}</span>
+              </div>
+              <div aria-hidden="true" className="relative my-2 h-2.5 rounded-xs bg-story-grid/50">
+                <div
+                  className="h-full rounded-xs"
+                  style={{ width: `${100 * score}%`, background: chosen ? seriesColor(0) : gaveWay ? INK.secondary : INK.axis }}
+                />
+                <span className="absolute -inset-y-1 w-px bg-story-ink ring-1 ring-story-surface/60" style={{ left: `${100 * threshold}%` }} />
+              </div>
+              <p className="text-xs text-story-muted">
+                <span className={chosen ? "font-semibold text-story-ink" : undefined}>{status}</span>
+                {parent && held.includes(parent) ? ` · Inside “${textOf(parent)}”` : null}
+              </p>
             </li>
           );
         })}
       </ul>
-      <button
-        type="button"
-        onClick={() => setShowAll(!showAll)}
-        className="mt-3 text-[0.8125rem] text-story-ink-2 underline decoration-story-axis underline-offset-4 hover:text-story-ink"
-      >
-        {showAll ? `Show the top ${SHOWN} and your own` : `Show all ${categories.length} categories`}
-      </button>
+      <p className="mt-3 text-sm leading-snug text-story-ink-2" aria-live="polite" aria-atomic="true">
+        {held.length ? verdict : "No categories selected. The representative keeps the vote."}
+        <span className="sr-only">
+          {plain.chosen && ` By score alone, ${textOf(plain.chosen)}.`}
+          {rule.chosen && ` With the rule, ${textOf(rule.chosen)}.`}
+        </span>
+      </p>
+      <details className="mt-4 text-[0.8125rem] text-story-ink-2">
+        <summary className="cursor-pointer font-medium hover:text-story-ink">Change categories ({held.length} selected)</summary>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-story-muted">Your selection carries over to other questions.</p>
+          {custom !== null && (
+            <button type="button" onClick={() => setCustom(null)} className="underline underline-offset-4">
+              Restore example categories
+            </button>
+          )}
+        </div>
+        <div className="mt-2 grid gap-x-6 @min-[36rem]:grid-cols-2">
+          {categories.map(({ key, text }) => (
+            <label key={key} className="flex cursor-pointer items-start gap-2 border-b border-story-grid/60 py-2 pointer-coarse:min-h-11">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 shrink-0 accent-[var(--story-ink)]"
+                checked={held.includes(key)}
+                onChange={(event) => setCustom(event.target.checked ? [...held, key] : held.filter((item) => item !== key))}
+              />
+              <span className="grow">{text}{fits(key) && <span className="block text-xs text-story-muted">Fits in the test</span>}</span>
+              <span className="text-xs tabular-nums">{scoreOf(key).toFixed(2)}</span>
+            </label>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }
