@@ -53,7 +53,7 @@ can test, and some it can only point at.
 **Wait.** Records grow. Doubling the record, from 50 past questions per
 topic to 100, lifts one per topic by 1.9 points at 50% turnout. That's
 about a fifth of what perfect information adds, and in a real city it
-would take years.
+would likely take years.
 
 **Borrow across topics.** Judge a candidate on housing partly by how they
 vote on everything else. In this model it's the cheapest improvement, 3.4
@@ -74,8 +74,9 @@ each could be wrong in ways a record isn't: a statement costs nothing to
 make, and an endorsement spreads whoever is already popular.
 
 Whatever the source, I'd hold any ranking of delegates to one test: a voter
-should be able to check it against their own record. "She voted with you on
-17 of the 20 housing questions you both voted on" can be checked. A score
+should be able to check it against their own record. Something like "She
+voted with you on 17 of the 20 housing questions you both voted on" can be
+checked. A score
 from a model nobody can inspect can't, and a ranking that can be steered can
 be used to steer people. Even the order of a list nudges.
 
@@ -109,14 +110,14 @@ Things to decide:
    suggestion the model doesn't test. Cut it if you'd rather the section
    stay descriptive.
 3. The "17 of the 20 housing questions" example is invented to show what a
-   checkable ranking looks like; it isn't from the data. Rephrase as a
-   hypothetical if that's clearer ("something like ...").
+   checkable ranking looks like; it isn't from the data, so it's now
+   introduced with "something like" (2026-12-11, open question 47).
 4. The preferences demo is described only as building a model of a
    person's preferences from a few questions; nothing is claimed about its
    accuracy. If the demo's page changes name or route, update the link.
-5. "In a real city it would take years" is a judgment, not a number: it
-   depends on how many ballot questions a city has. Cut it if you'd rather
-   not guess.
+5. "In a real city it would likely take years" is a judgment, not a
+   number: it depends on how many ballot questions a city has. Softened
+   with "likely" (open question 48).
 6. No new figure, as the outline says: the text points at Figure 7's dashed
    lines and Figure 8's hollow points. The rare-voter and reach
    numbers aren't in any figure.

@@ -25,9 +25,9 @@ that delegation rose, and so did overall voting. But those are token
 holders, not citizens.
 
 Nor does the model count the effort of choosing stand-ins, watching them and
-changing them (section 8). And it doesn't let turnout depend on opinion: in
-real elections, people who feel strongly about a question are more likely to
-show up for it.
+changing them (section 8). And it doesn't let turnout depend on opinion,
+though you would expect people who feel strongly about a question to be
+more likely to show up for it.
 
 ## Whom people would trust
 
@@ -66,7 +66,8 @@ and would aim at the close questions where it matters most.
 
 ## What comes next
 
-These need real people, so the next steps are two studies.
+These need real people. Two studies would be natural extensions of this
+work.
 
 The first is an app study: a simple interface, real people writing their
 own categories and choosing their own stand-ins, then telling me whether
@@ -74,16 +75,13 @@ each question routed to a category belonged there. That way voters, not I,
 judge the router's mistakes. It can also ask whether the system's
 complexity makes people vote less.
 
-The second is an adversarial test of the router. I'll reword questions from
-the router test to steer them into a chosen wrong category without changing
-what they do, count how often the router follows, and then try defences:
+The second is an adversarial test of the router. It would reword questions
+from the router test to steer them into a chosen wrong category without
+changing what they do, count how often the router follows, and then try
+defenses:
 routing on a neutral summary the city writes, showing every voter why a
 question went where it did, and checking that several neutral rewordings
 route the same way.
-
-This essay started from an earlier study of liquid democracy, with its test
-declared before it ran. Building it taught me most of what's here, and it's
-published in full on [its own page](/liquid/study).
 
 In the meantime, you can [try it](/liquid/votes). The app is an account in
 a small simulated city: write your own categories, hand them to people you
@@ -94,24 +92,21 @@ votes are made up. The routing is real.
 NOTES FOR BEN
 
 Things to decide:
-1. The v1 sentence ("This essay started from an earlier study ... Building
-   it taught me most of what's here") follows your framing that building
-   the demo is what taught you; it says nothing about v1's result. Rewrite
-   in your own words; the outline asks for one sentence.
+1. The v1 sentence is gone from here (2026-12-11, open question 5): the
+   methods section's "first study" line is now the essay's only mention.
 2. "Hand them to people you trust" and "the routing is real" follow the
    app's own header. The app's city has 240 residents, not the model's
    500; the text says "a small simulated city" to avoid comparing them.
    The app's screens need the Python service at request time, so the
    link only works where the service runs.
-3. "In real elections, people who feel strongly about a question are more
-   likely to show up for it" is stated as common knowledge, not cited. Cut
-   it, soften it, or I can look for a source.
+3. Turnout depending on opinion is softened to an expectation ("you would
+   expect ...", open question 13), so it needs no source.
 4. "Writing the questions" as part of a representative's work fits a
    legislature better than a city's ballot questions. Adjust to the
    setting you have in mind.
-5. The two studies are described as plans ("I'll", "the first is"). The
-   model card plans both; if either has a timeline or a home on the site,
-   link it.
+5. The two studies are posed as potential extensions of the work (open
+   question 52); the model card plans both, and neither is built. The app
+   link stays and will be live (open question 50).
 6. Expertise was already flagged in the opening and section 6. It appears
    here as the one paragraph the outline's list asks for; cut the earlier
    mentions or this one if it reads as repetition.
@@ -119,7 +114,7 @@ Things to decide:
    headings.
 
 Facts and where they come from:
-- The nine limits and the two planned studies, including the defences:
+- The nine limits and the two planned studies, including the defenses:
   model card, "What the model cannot tell" and "Follow-up questions".
 - Hall and Miyazaki (working paper, October 30, 2024): abstract, "More
   active voters receive more delegations" and online hubs to coordinate

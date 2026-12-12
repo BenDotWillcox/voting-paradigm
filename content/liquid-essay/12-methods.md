@@ -25,11 +25,13 @@ In brief:
 
 - **The city.** 500 residents in five districts, with one representative
   each, elected by plurality on honest platforms and voting sincerely.
-  Representatives vote on 96% of questions.
+  Representatives vote on 96% of questions: members of the 118th House
+  cast a yea or nay on 96.2% of the roll calls held while they served
+  (Voteview).
 - **Views.** A multidimensional probit item-response model fitted to the 36
   support-or-oppose policy items in the 2024 Cooperative Election Study,
-  answered in full by 57,969 respondents. Each city samples real
-  congressional districts, draws each district's centre from the fit, and
+  using all 60,000 respondents (57,969 of them answered all 36). Each city samples real
+  congressional districts, draws each district's center from the fit, and
   draws residents around it. Questions fall under eight topics and are
   drawn from each topic's measured items.
 - **Records.** Before the scored questions, the city runs 50 past questions
@@ -42,8 +44,8 @@ In brief:
   2016). Your own vote always overrides your stand-in's.
 - **Choosing.** A resident hands a topic to the candidate whose corrected
   record agrees with them most, if that beats their representative's. The
-  correction shrinks each estimate towards what's typical, by an amount
-  estimated from the city's own records (empirical Bayes), so the luckiest
+  correction shrinks each estimate toward what's typical, by an amount
+  estimated from the city's own records ([empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements)), so the luckiest
   of hundreds of candidates isn't taken at face value. The personal proxy
   makes one such choice for every topic, on the pooled record.
 - **Perfect information.** The same rule, applied to everyone's true views
@@ -85,14 +87,22 @@ They're built by `scripts/build_liquid_story.py`,
 `scripts/build_liquid_essay_numbers.py`, and a manifest records a hash of
 every input and output. Every figure has a data table one click away.
 
+One comparison needs a caveat. Section 8 sets Figure 13 beside Hall and
+Miyazaki's study of crypto delegation, but the two measure different
+things. Theirs is the largest delegate's share of the tokens voted on a
+proposal, averaged over proposals, with one token one vote. Figure 13's is
+the largest single decider's share of the residents' votes on a question,
+one vote per resident.
+
 ## The router test
 
 The router in section 7 is a hosted model, Jev, pinned to version 1.14.0
-and tested on 10 November 2026. The test uses 30 categories written the way
+and tested on November 10, 2026. The test uses 30 categories written the way
 a voter might write them (14 of them nested inside a broader one) and 68
 ballot questions, three of which belong to no category, and builds 544
 voters' category lists from them. I wrote all of them, and real voters'
-categories will be messier. It made 690 requests, about a cent and a half at
+categories will be messier. The 0.7 threshold was set before the data was
+seen. It made 690 requests, about a cent and a half at
 list price. The recorded answers, every reported number and the command
 that rebuilds them without calling the model are in
 [`delegation_router_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_router_v1).
@@ -115,13 +125,13 @@ before it ran. Its protocol, results and verdict are published unchanged on
   "The Underexplored Species: Selective Participation in Direct Democratic
   Votes", *Swiss Political Science Review* 22(1) (2016), 75–94, Table 1,
   [doi:10.1111/spsr.12178](https://doi.org/10.1111/spsr.12178).
+- Jeffrey B. Lewis, Keith Poole, Howard Rosenthal, Adam Boche, Aaron
+  Rudkin and Luke Sonnet, *Voteview: Congressional Roll-Call Votes
+  Database* (2026), [voteview.com](https://voteview.com/): the 118th
+  House's member and roll-call files.
 
 ## Works cited
 
-- Delia Baldassarri and Andrew Gelman, "Partisans without Constraint:
-  Political Polarization and Trends in American Public Opinion", *American
-  Journal of Sociology* 114(2) (2008), 408–446,
-  [doi:10.1086/590649](https://doi.org/10.1086/590649).
 - Christine Benesch, Rino Heim, Mark Schelker and Lukas Schmid, "Do Voting
   Advice Applications Change Political Behavior?", *The Journal of
   Politics* 85(2) (2023), 684–700,
@@ -130,12 +140,16 @@ before it ran. Its protocol, results and verdict are published unchanged on
   David E. Apter (ed.), *Ideology and Discontent* (1964); reprinted in
   *Critical Review* 18(1–3) (2006), 1–74,
   [doi:10.1080/08913810608443650](https://doi.org/10.1080/08913810608443650).
+- Andreas C. Goldberg and Pascal Sciarini, "Voter turnout in direct
+  democracy: A joint analysis of individual, referendum and community
+  factors", *European Journal of Political Research* 62(1) (2023), 25–46,
+  [doi:10.1111/1475-6765.12493](https://doi.org/10.1111/1475-6765.12493).
 - James Green-Armytage, "Direct voting and proxy voting", *Constitutional
   Political Economy* 26(2) (2015), 190–220,
   [doi:10.1007/s10602-014-9176-9](https://doi.org/10.1007/s10602-014-9176-9).
 - Andrew B. Hall and Sho Miyazaki, "What Happens When Anyone Can Be Your
   Representative? Studying the Use of Liquid Democracy for High-Stakes
-  Decisions in Online Platforms", working paper, 30 October 2024,
+  Decisions in Online Platforms", working paper, October 30, 2024,
   [PDF](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf).
 - Christoph Carl Kling, Jérôme Kunegis, Heinrich Hartmann, Markus
   Strohmaier and Steffen Staab, "Voting Behaviour and Power in Online
@@ -144,9 +158,6 @@ before it ran. Its protocol, results and verdict are published unchanged on
 - James C. Miller III, "A Program for Direct and Proxy Voting in the
   Legislative Process", *Public Choice* 7(1) (1969), 107–113,
   [doi:10.1007/BF01718736](https://doi.org/10.1007/BF01718736).
-- Martin Shubik, "On Homo Politicus and the Instant Referendum", *Public
-  Choice* 9(1) (1970), 79–84,
-  [doi:10.1007/BF01718192](https://doi.org/10.1007/BF01718192).
 
 <!--
 NOTES FOR BEN
@@ -155,17 +166,18 @@ Things to decide:
 1. Bibliographic details (authors, titles, journals, volumes, pages, DOIs)
    were checked on 2026-12-10 against Crossref, the arXiv record and the
    Harvard Dataverse record. That checks the references, not every claim
-   the essay makes from them. Still read only second-hand: Miller and
-   Shubik (both via Green-Armytage, pp. 4-5), Converse (not read), and
-   Baldassarri and Gelman (abstract and summaries). Kling et al. is cited
-   in the opening for the Pirate Party working through "thousands of
-   policy issues", which hasn't been checked against the paper.
-2. Works cited lists only works the drafts cite in their text. Left out:
-   Goldberg and Sciarini (European Journal of Political Research 62(1),
-   25-46; online 2021, issue 2023, doi:10.1111/1475-6765.12493), which
-   section 4's draft mentions only in its notes; and Kahng et al. 2018,
-   Cohen 2003 and Lenz 2012, which the drafts leave out as unverified. The
+   the essay makes from them. Updated 2026-12-11: Baldassarri and Gelman
+   and Shubik are no longer cited (open questions 11 and 16). Converse is
+   now read in the 2006 reprint (Tables 7-8; section 1 cites both the
+   original and the reprint). Kling et al. is checked against its Table 1
+   (the opening's 3,565 issues over three years). Goldberg and Sciarini
+   2023 is read on the publisher's page and cited in section 4. Miller is
+   still read only via Green-Armytage, pp. 4-5.
+2. Works cited lists only works the essay cites in its text. Left out:
+   Kahng et al. 2018, Cohen 2003 and Lenz 2012, unverified. The
    preferences demo and the app are linked in the text, not listed here.
+   The Voteview citation follows the "Please cite the dataset as" text on
+   voteview.com/data (read 2026-12-11), which dates it by year of access.
 3. The Sciarini et al. paper appeared online in September 2015; the issue
    is 2016, which the essay uses.
 4. "I wrote the card and settled it before writing any of the essay's
@@ -173,26 +185,37 @@ Things to decide:
    section drafts); the card was revised twice after that (Revisions 11
    and 12 added the personal proxy runs). Reword if "settled" overstates
    it.
-5. The router paragraph doesn't say the test was declared in advance. The
-   model card calls it pre-declared ("strict, pre-declared rigor stays
-   where something real is measured"), but its README only points at the
-   design document, so I left the claim out. Add it back if the design was
-   fixed before collection.
+5. The router paragraph claims only what the README documents (open
+   question 15): "The 0.7 used here was set before the data was seen." It
+   doesn't call the whole test pre-declared.
 6. "About a cent and a half": the README's "about $0.015 at list price"
    for 690 requests and 365,220 input tokens. Section 7's draft uses the
    same phrase.
 7. The heading in this draft is "Methods and sources", matching
    12-methods.md.
-8. "Representatives vote on 96% of questions": the model card's
-   office-holder rate (0.96), which the first study's design calls
-   "measured". I didn't find what it was measured on, so the text gives
-   the number without a source.
+8. "Representatives vote on 96% of questions" now has its source (open
+   question 14). It isn't the USAFacts article: its 3.8% is how often
+   House members crossed party lines, not how often they missed votes. The
+   design doc gives the real one (prompts/demo-5-liquid-democracy.md,
+   amendment A1, checked 2026-11-16): on Voteview, members of the 118th
+   House cast a yea or nay on 96.2% of the roll calls held while they
+   served (median member 97.5%, 10th percentile 91.1%), computed by
+   scripts/voteview_house_rates.py from hash-checked cached files. The
+   117th House (98.0%) isn't the anchor because its pandemic proxy-voting
+   rule was itself a form of delegation.
+9. The Hall and Miyazaki caveat is spelled out (open question 18).
+10. "Empirical Bayes" links to the model card (open question 26).
 
 Where the facts come from (2026-12-10):
 - The city, views, records, turnout, choosing, perfect information: model
   card, "The city", "The start", "Arrangements", "Measures"; the item
   count and 57,969 respondents: prompts/demo-5-liquid-democracy.md, "The
-  file as downloaded"; the belief model: delegation/comparison/beliefs.py.
+  file as downloaded"; all 60,000 in the fit: the district counts in
+  delegation/data/beliefs_ces2024_v2.json sum to 60,000; the belief model:
+  delegation/comparison/beliefs.py.
+- Hall and Miyazaki's measure: their paper (largest delegate's share of
+  tokens voted, averaged over proposals); Figure 13's: model card,
+  "Measures", "Concentration".
 - Runs, commits, timings, determinism, verification, local city records:
   each run's README (eval/benchmarks/delegation_model_v1,
   delegation_model_proxy_v1, delegation_model_proxy_record_v1).

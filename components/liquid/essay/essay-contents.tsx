@@ -1,93 +1,97 @@
 "use client";
 
 import * as React from "react";
+import { ChevronDown } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { MotionButton } from "./liquid-motion";
+import styles from "./essay.module.css";
 
-export interface ContentsEntry {
+interface ContentsEntry {
   id: string;
   title: string;
 }
 
-/**
- * The essay's contents in a sticky side column, with the section being read
- * marked, as on the DeepMind Institute's essay pages. Shown from the large
- * breakpoint up; narrower screens get the list under the title block.
- */
 export function EssayContents({ entries }: { entries: ContentsEntry[] }) {
-  const [current, setCurrent] = React.useState<string | null>(null);
+  const [current, setCurrent] = React.useState(0);
+  const list = React.useRef<HTMLOListElement>(null);
+  const mobile = React.useRef<HTMLDetailsElement>(null);
 
   React.useEffect(() => {
-    const targets = entries
-      .map((entry) => document.getElementById(entry.id))
-      .filter((element): element is HTMLElement => element !== null);
-    if (targets.length === 0) return;
-
-    // The current section is the last one whose top has passed a line a
-    // third of the way down the window.
-    const update = () => {
+    const targets = entries.map(({ id }) => document.getElementById(id));
+    function update() {
       const line = window.innerHeight / 3;
-      let reached: string | null = null;
-      for (const target of targets) {
-        if (target.getBoundingClientRect().top <= line) reached = target.id;
+      let reached = 0;
+      for (const [index, target] of targets.entries()) {
+        if (target && target.getBoundingClientRect().top <= line) reached = index;
       }
       setCurrent(reached);
-    };
+    }
+
+    // The charts acquire their heights after the server HTML arrives.
+    const observer = new ResizeObserver(update);
+    for (const target of targets) if (target) observer.observe(target);
     update();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     return () => {
+      observer.disconnect();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
   }, [entries]);
 
-  return (
-    <nav aria-label="Contents" className="sticky top-8">
-      <p className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase">
-        Contents
-      </p>
-      <ol className="mt-4 border-l border-story-grid">
-        {entries.map((entry) => {
-          const active = entry.id === current;
-          return (
-            <li key={entry.id}>
-              <a
-                href={`#${entry.id}`}
-                aria-current={active ? "location" : undefined}
-                className={cn(
-                  "-ml-px block border-l py-1.5 pl-4 font-story-serif text-[0.9375rem] leading-snug transition-colors",
-                  active
-                    ? "border-story-ink text-story-ink"
-                    : "border-transparent text-story-muted hover:text-story-ink"
-                )}
-              >
-                {entry.title}
-              </a>
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
+  React.useEffect(() => {
+    // On short screens, scroll just the list. The document stays at the reader's place.
+    const menu = list.current;
+    const item = menu?.children[current] as HTMLElement | undefined;
+    if (!menu || !item || !menu.clientHeight) return;
+    const top = item.offsetTop;
+    const bottom = top + item.offsetHeight;
+    if (top < menu.scrollTop) menu.scrollTop = top;
+    if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+  }, [current]);
 
-/** The same list for narrow screens, folded under the title block. */
-export function EssayContentsInline({ entries }: { entries: ContentsEntry[] }) {
+  const items = entries.map(({ id, title }, index) => (
+    <li key={id}>
+      <a
+        href={`#${id}`}
+        aria-current={index === current ? "location" : undefined}
+        onClick={() => {
+          if (mobile.current) mobile.current.open = false;
+        }}
+      >
+        <span aria-hidden>{String(index).padStart(2, "0")}</span>
+        {title}
+      </a>
+    </li>
+  ));
+
   return (
-    <details className="group/contents border-y border-story-grid py-3 lg:hidden">
-      <summary className="cursor-pointer font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase select-none">
-        Contents
-      </summary>
-      <ol className="mt-3 space-y-1.5">
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <a href={`#${entry.id}`} className="font-story-serif text-base text-story-ink-2 hover:text-story-ink">
-              {entry.title}
-            </a>
-          </li>
-        ))}
-      </ol>
-    </details>
+    <nav className={styles.contents} aria-label="Contents">
+      <div className={styles.desktop}>
+        <p>Contents</p>
+        <ol ref={list}>{items}</ol>
+      </div>
+      <details
+        ref={mobile}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }
+        }}
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+            event.currentTarget.open = false;
+          }
+        }}
+      >
+        <summary>
+          Contents <span>{entries[current]?.title}</span> <ChevronDown size={16} aria-hidden />
+        </summary>
+        <ol>{items}</ol>
+      </details>
+      <MotionButton />
+    </nav>
   );
 }

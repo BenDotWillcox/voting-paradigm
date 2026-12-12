@@ -26,23 +26,27 @@ five topics in the model, and they won't fit you equally well on all of
 them. For a typical resident, their representative's best topic and worst
 topic are about 20 points apart.
 
-Meet resident 85, who lives in District 1. Their representative is
-resident 3, who won the district's election. Across the eight topics,
-resident 3 would vote the way resident 85 would about 73% of the time: 87%
-of the time on reproductive rights, but only 66% on housing and on taxes.
+Meet resident 283, who lives in District 3. Their representative is
+resident 209, who won the district's election. Across the eight topics,
+resident 209 would vote the way resident 283 would about 63% of the time:
+74% of the time on reproductive rights, but only 55% on the environment.
 
-Now let resident 85 choose. Asked for one person to vote for them on
-everything, they'd pick resident 470, whose past votes match their own more
-closely than anyone else's. Resident 470 would vote their way 80% of the
-time, and more often than resident 3 on every one of the eight topics.
-Asked to choose topic by topic instead, they'd hand their eight topics to
-seven different people, who between them would vote their way 81% of the
-time.
+Now let resident 283 choose. Asked for one person to vote for them on
+everything, they'd pick resident 288, whose past votes match their own more
+closely than anyone else's. Resident 288 would vote their way 72% of the
+time, and more often than resident 209 on seven of the eight topics; on
+immigration the two are about even. Asked to choose topic by topic instead,
+they'd hand their eight topics to eight different people, who between them
+would vote their way 69% of the time.
 
 {{figure: one-resident}}
 
-In the first respect resident 85 is typical. Of the city's 500 residents,
-483 would choose someone over their representative. The other 17 are the
+Resident 283 is the city's median case: their representative fits them
+about as well as most residents' do, and their choices gain and lose about
+as much as most residents' choices do.
+
+Across the city, 483 of the 500 residents would choose someone over their
+representative. The other 17 are the
 five representatives themselves and twelve people who'd keep theirs. On
 average the person a resident chooses would vote their way 75% of the time,
 against 64% for their representative, and for more than half of them that
@@ -51,22 +55,21 @@ one in ten, the person who looked best on the record actually agrees with
 them less than their representative does. That's bad luck in the record,
 and the next section is about it.
 
-In the second respect resident 85 is less typical. Their seven people edge
-out their one. For about four residents in five it goes the other way: the
-one person they'd choose for everything agrees with them at least as often
-as the several they'd choose topic by topic. I'll come back to why.
+And for about four residents in five, resident 283 among them, the one
+person they'd choose for everything agrees with them at least as often as
+the several they'd choose topic by topic. I'll come back to why.
 
 So a representative costs you twice, and liquid democracy can remove each
 cost separately. Choosing your own stand-in removes the first: they're
 yours, not your district's. Choosing a different one for each topic removes
 the second. Cross the two and you get four ways to be represented.
-Representative democracy is the district choosing one person for you. A
-personal proxy, one person you choose for everything, is Miller's version.
-Liquid democracy as it's usually described is you choosing one per topic.
-The fourth corner, where your district chooses several people for different
-jobs, exists whenever voters elect a school board or a sheriff separately,
-but I haven't modelled it. Direct democracy sits outside the grid: nobody
-stands in for you.
+Representative democracy is the district choosing one person for you.
+Liquid democracy is the two ways of choosing for yourself: a personal
+proxy, one person for everything, which is Miller's version, or one person
+per topic. The fourth quadrant, where your district chooses several people
+for different jobs, exists whenever voters elect a school board or a
+sheriff separately, but I haven't modeled it. Direct democracy sits off the
+chart: nobody stands in for you.
 
 {{figure: two-costs}}
 
@@ -83,19 +86,18 @@ them on any one topic.
 Up close, the package falls apart. Take two specific yes-or-no questions on
 different topics, and how someone answers one tells you only a little about
 how they'll answer the other: in the CES the correlation is about 0.38.
-Political scientists have known this for a long time. Philip Converse found
-in 1964 that most voters' positions hang together far more loosely than a
-left-right label suggests. Delia Baldassarri and Andrew Gelman [found in
-2008](https://sites.stat.columbia.edu/gelman/surveys.course/BaldassarriGelman2008.pdf)
-that Americans had sorted into parties more neatly over three decades
-without their views on different issues becoming much more tied to each
-other.
+Political scientists have known this for a long time. In 1964 [Philip
+Converse](https://doi.org/10.1080/08913810608443650) showed that ordinary
+voters' positions on specific issues hang together far more loosely than
+politicians' do: his measure of how closely positions on two domestic
+issues went together was more than twice as high among the 1958 candidates
+for Congress as among a national sample of voters.
 
 Put the two together. Even the person you'd choose yourself votes against
 you on a scatter of questions, and the scatter is spread across every
-topic. Resident 470 disagrees with resident 85 on about one question in
-five: on 7% of reproductive-rights questions, and on as many as 26% of
-housing questions, but on some of every topic. A different person for each
+topic. Resident 288 disagrees with resident 283 on a little over one
+question in four: on 17% of reproductive-rights questions, and on as many
+as 38% of civil-rights questions, but on some of every topic. A different person for each
 topic helps where your disagreement with someone piles up in one place. It
 can't do much about a scatter. If topics themselves pulled apart, as they
 might in a public less sorted than the one the survey shows, splitting
@@ -114,32 +116,27 @@ What changed from the old draft (01-package-claude.md):
   Figure 2.
 - Every Figure 1 number is now agreement on the model's 1,000 new questions
   per topic, as the figure shows, not the 20 scored questions per topic.
-- Resident 85 replaces 436 (the figure's rule now picks 85).
+- Resident 283 replaces 85 (2026-12-11, open question 20): Figure 1 now
+  opens on the city's median case. Of the 480 residents with both a
+  personal proxy and a delegate, it picks the one nearest the middle rank
+  on four measures: their representative's agreement, the proxy's gain
+  over the representative, per topic minus the proxy, and how many past
+  questions they voted on. Resident 283 is within 8.4 percentile points of
+  the middle on all four. "Another resident" still steps through the rest.
 - The "package" argument now explains why the second cost is smaller,
   rather than why a representative fits badly.
 
-Things to decide:
-1. Resident 85 is atypical in one way the draft says out loud: their seven
-   per-topic people edge out their one proxy (81% against 80%), which is
-   true for only about one resident in five. If you'd rather the featured
-   resident show the typical case, the figure's rule could be changed to
-   pick from residents whose proxy beats their per-topic choice. I'd keep
-   the rule and say it, as the draft does, but it's your call.
-2. Baldassarri and Gelman cut both ways. Their weakly aligned issues are why
-   question-level views scatter (used here), and the model card also cites
-   them for the two-blocks sweep point, a public where topics pull apart
-   and splitting pays more. The last paragraph but one hints at that; keep
-   it in mind for section 6.
-3. "The fourth corner ... school board or a sheriff" is from the outline's
-   description of Figure 2; check you're happy with it as a real-world
-   example.
-4. Measures: this section uses agreement (how often a person would vote the
-   way the resident would), not stand-in fidelity (whether the ballot that
-   counted matched, after chains and fallbacks). The two give different
-   numbers: per topic here is 72% city-wide at 50% turnout, against 69%
-   stand-in fidelity across 200 cities in section 5. Keep the words apart
-   ("would vote the way they would" here; "the ballot counted for them"
-   for fidelity).
+Answered 2026-12-11 (open questions 10, 11, 20-22): Converse is now
+checked against the text and Baldassarri and Gelman are dropped; Figure 1
+opens on the median case; the school board and sheriff stay; Figure 2 is
+a quadrant chart. Still worth keeping in mind as you rewrite:
+- Measures: this section uses agreement (how often a person would vote the
+  way the resident would), not stand-in fidelity (whether the ballot that
+  counted matched, after chains and fallbacks). The two give different
+  numbers: per topic here is 72% city-wide at 50% turnout, against 69%
+  stand-in fidelity across 200 cities in section 5. Keep the words apart
+  ("would vote the way they would" here; "the ballot counted for them"
+  for fidelity).
 
 Where the numbers are bound (2026-12-10). Paths into
 public/data/liquid-story/essay-numbers.json
@@ -148,13 +145,14 @@ public/data/liquid-story/essay-numbers.json
   .below_half_share; about 20 points .topic_spread_median.
 - District of 100 and three candidates: model-city.json (district,
   candidates).
-- Resident 85, District 1, resident 3: city.featured.resident, .district,
-  .representative. 73%, 87%, 66%, 66%: .representative_agreement_mean and
-  .representative_agreement[6] (reproductive rights), [4] (housing), [7]
-  (taxes).
-- Resident 470, 80%, all eight topics: city.featured.proxy,
-  .proxy_agreement_mean, .proxy_better_topics. Seven people, 81%:
-  .different_delegates, .delegate_agreement_mean.
+- Resident 283, District 3, resident 209: city.featured.resident,
+  .district, .representative. 63%, 74%, 55%: .representative_agreement_mean
+  and .representative_agreement[6] (reproductive rights), [1]
+  (environment).
+- Resident 288, 72%, seven of eight topics: city.featured.proxy,
+  .proxy_agreement_mean, .proxy_better_topics; immigration "about even" is
+  .proxy_agreement[5] 0.664 against .representative_agreement[5] 0.667.
+  Eight people, 69%: .different_delegates, .delegate_agreement_mean.
 - 500, 483, 17, five, twelve: city.residents, city.proxy.residents,
   .without, .without_representatives, .without_kept. 75% against 64%:
   .agreement_mean, .representative_agreement_mean. More than half:
@@ -162,8 +160,9 @@ public/data/liquid-story/essay-numbers.json
 - Four in five: city.one_or_many.proxy_at_least_as_good_share.
 - 82%: beliefs.topic_direction_first_axis_share. 0.38:
   beliefs.between_topic_item_correlation_median.
-- One question in five, 7%, 26%: city.featured.proxy_disagreement_mean,
-  .proxy_disagreement[6], [4] (0.255, so 26% only when rounding half up).
+- A little over one question in four, 17%, 38%:
+  city.featured.proxy_disagreement_mean (0.276), .proxy_disagreement[6],
+  [0].
 - 200 cities: model.json.
 
 Facts and where they come from. Example city = public/data/liquid-story/
@@ -185,15 +184,15 @@ the representative.
   of their representative's agreement, 20.5 points (median best 76.6%,
   median worst 56.3%). On scored questions it would be 35 points, mostly
   noise.
-- Resident 85: District 1 (survey code 12-23), representative resident 3
-  (candidates 62, 3, 52). Representative by topic: civil rights 71,
-  environment 69, guns and policing 77, health care 74, housing 66,
-  immigration 74, reproductive rights 87, taxes 66; mean 72.9%. Proxy
-  resident 470: 81, 76, 81, 79, 74, 80, 93, 77; mean 80.2%; higher than the
-  representative on all eight. Per topic: residents 399, 138, 239, 182,
-  288, 13, 399, 154 (seven people; 399 takes civil rights and reproductive
-  rights); 76, 76, 80, 82, 84, 77, 93, 81; mean 81.2%. Scored questions:
-  representative 73% of 160, proxy 83%.
+- Resident 283: District 3, representative resident 209 (candidates 209,
+  236, 258). Representative by topic: civil rights 60, environment 55, guns
+  and policing 68, health care 63, housing 65, immigration 67, reproductive
+  rights 74, taxes 57; mean 63.4%. Proxy resident 288: 62, 74, 74, 73, 72,
+  66, 83, 74; mean 72.4%; higher than the representative on seven
+  (immigration 66.4 against 66.7). Per topic: residents 220, 104, 98, 257,
+  127, 188, 429, 408 (eight people); 61, 70, 73, 71, 59, 63, 85, 72; mean
+  69.3%. Past votes 251 of 400. Scored questions: representative 57.5% of
+  160, proxy 71.3%.
 - 483 of 500 have a proxy (163 different people chosen); the 17 without
   are the 5 representatives and 12 who keep theirs. Their proxies' mean
   agreement 74.8% against 64.2% for their representatives. Proxy beats the
@@ -216,15 +215,16 @@ the representative.
   underlying leanings, so the answers themselves correlate less. (An earlier
   note here gave 0.379 for both the CES data and the fitted population; that
   0.379 was a simulated-city summary, not the survey.)
-- Resident 470's disagreement: 100% minus their agreement, by topic: 19%
-  civil rights, 24% environment, 19% guns, 21% health care, 26% housing,
-  20% immigration, 7% reproductive rights, 23% taxes; 20% overall.
-- Converse, "The Nature of Belief Systems in Mass Publics" (1964), in Apter
-  (ed.), Ideology and Discontent. Not checked against the text; verify.
-- Baldassarri and Gelman, "Partisans without Constraint", American Journal
-  of Sociology 114(2) (2008), 408-446: issue partisanship rose in NES data
-  1972-2004 while issue alignment (correlation between pairs of issues)
-  barely changed. Checked against the abstract and secondary summaries, not
-  the full text.
+- Resident 288's disagreement: 100% minus their agreement, by topic: 38%
+  civil rights, 26% environment, 26% guns, 27% health care, 28% housing,
+  34% immigration, 17% reproductive rights, 26% taxes; 28% overall.
+- Converse, "The Nature of Belief Systems in Mass Publics" (1964), in
+  Apter (ed.), Ideology and Discontent; reprinted in Critical Review
+  18(1-3) (2006), 1-74, doi:10.1080/08913810608443650. Read 2026-12-11 in
+  the reprint Ben supplied, Tables 7 and 8 (reprint pp. 31-32): average
+  tau-gamma between pairs of domestic issues .53 for 1958 congressional
+  candidates and .23 for the 1958 national cross-section, hence "more than
+  twice as high". A different measure from the CES correlation above, so
+  the text doesn't set the numbers side by side.
 - Bind every number to the data before publishing.
 -->
