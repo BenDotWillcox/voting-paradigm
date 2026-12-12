@@ -16,7 +16,7 @@ skip.
 Take the two costs from section 1 one at a time. First, let each resident
 choose one stand-in for everything, by the rule in section 2: the person
 whose past votes match theirs best, if they beat the representative. That's
-Miller's proposal, and liquid democracy used with one delegate.
+the personal proxy, Miller's version.
 
 It's a big change. Stand-in fidelity rises from 60.2% to 73.1%: on the
 questions residents skip, the ballot counted for them matches them 12.9
@@ -24,7 +24,7 @@ points more often. That isn't an average propped up by a few cities. Across
 the middle 95% of the 200 cities, the gain runs from 9.4 to 16.9 points.
 
 You can watch it happen in the example city. Switch between representatives
-and personal proxies and the residents' dots shift colour, district by
+and personal proxies and the residents' dots shift color, district by
 district.
 The city's total goes from 63% to 73%.
 
@@ -47,8 +47,8 @@ more than choosing from the record. That gap is the price of learning from
 a record, and section 10 asks how to shrink it.
 
 Now the second step: let residents choose a different stand-in for each
-topic. That's liquid democracy as it's usually described, and it's still
-well ahead of the representative: 69.0%, 8.8 points better, with the middle
+topic, the other version of liquid democracy. It's still well ahead of
+the representative: 69.0%, 8.8 points better, with the middle
 95% of cities ahead at every turnout level. But it's 4.1 points behind one
 proxy for everything. Splitting by topic, chosen from records, gives back
 part of what choosing your own stand-in won. Section 6 is about why.
@@ -62,14 +62,15 @@ gone against them. On 12.5%, it goes the other way. Most residents come out
 ahead: stand-in fidelity rises for 78% of them and falls for 11%. Losses are
 more common where residents have voted little: with one to four past votes
 on a topic, 14.1% of handed-over questions turn against them, against 10.5%
-with 25 or more. Choosing one per topic, more residents lose: fidelity
+with 25 or more. On topics they've never voted on, where only a proxy can
+stand in, it's 16.4%. Choosing one per topic, more residents lose: fidelity
 rises for 71% and falls for 17%.
 
 {{figure: gains-losses}}
 
-So in this model, Miller's plain version is where the gain comes from: one
-stand-in you choose yourself, with your own vote first. Splitting by topic
-is what liquid democracy can add on top. The next section asks when it pays.
+So in this model, the gain comes from choosing your own stand-in, with your
+own vote first. Splitting by topic is a further step, and the next section
+asks when it pays.
 
 <!--
 NOTES FOR BEN
@@ -84,20 +85,14 @@ Things to decide:
    fallback", the shared label every figure uses, while Figure 9 says
    "One per topic". Worth making the shared labels match the essay's
    words in one pass.
-2. "Liquid democracy as it's usually described" for one delegate per
-   topic: the opening frames both as liquid democracy (Miller's one proxy
-   and the per-topic version); check it reads as you'd like.
-3. The proxy stands in even on topics a resident has never voted on
-   (one per topic can't: there's no record to choose from). There it turns
-   20.4% of handed-over questions to matching and 16.4% against, the
-   highest loss rate of any record length
-   (proxy_representative_fallback.versus_*_0 at 50%). Figure 9's first row
-   now shows it. A possible sentence after "with 25 or more": "On topics
-   they've never voted on, where only a proxy can stand in, 16.4% turn
-   against them." Left out of the text for now.
-4. The last paragraph hands off to section 6; it overlaps the opening's
-   close ("Miller's console is here, and in this model his plain version
-   works"). Keep one of them strong.
+2. Liquid democracy now names both versions throughout (2026-12-11, open
+   question 2): the personal proxy and one per topic.
+3. The never-voted sentence is in (open question 31): 16.4% is
+   proxy_representative_fallback.versus_matching_to_against_0 at 50% (20.4%
+   go the other way), the highest loss rate of any record length; Figure
+   9's first row shows it.
+4. Miller now closes only in section 10 (open question 3); this section
+   just names the proxy as his version.
 
 Where the numbers are bound (2026-12-10). model.json paths are
 main.arrangements.<key>.<measure> or main.contrasts.<name>.stand_in_fidelity

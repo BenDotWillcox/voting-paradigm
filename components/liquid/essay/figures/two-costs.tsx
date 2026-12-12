@@ -5,11 +5,15 @@ import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
 import { seriesColor } from "@/lib/story/palette";
 
 /**
- * Figure 2: the two costs of a representative as a two-by-two. Rows: who
- * chooses your stand-in (your district, or you). Columns: how many you have
- * (one for everything, or one per topic). Representative democracy, the
- * personal proxy and liquid democracy are the three the model compares; the
- * fourth cell exists in real life but is not modelled. A drawing: no data.
+ * Figure 2: the two costs of a representative as a quadrant chart, in the
+ * manner of a political-spectrum plot. The vertical axis is who chooses your
+ * stand-in (your district, or you); the horizontal axis is how many you have
+ * (one for everything, or one per topic). Each quadrant is one combination,
+ * tinted by both: a neutral wash where your district chooses and a green one
+ * where you do, deeper for one per topic. Representative democracy, the
+ * personal proxy and one per topic are the three the model compares; the
+ * fourth quadrant exists in real life but is not modelled. Liquid democracy
+ * is the bottom half. A drawing: no data.
  */
 
 /** Who casts your ballot on each of eight topics. Letters name people, so colour is never the only cue. */
@@ -46,6 +50,8 @@ function TopicStrip({ people, label, muted = false }: { people: Strip; label: st
   );
 }
 
+type Quadrant = "representative" | "elected" | "proxy" | "perTopic";
+
 interface Cell {
   name: string;
   text: string;
@@ -55,7 +61,7 @@ interface Cell {
   muted?: boolean;
 }
 
-const CELLS: Record<"representative" | "elected" | "proxy" | "liquid", Cell> = {
+const CELLS: Record<Quadrant, Cell> = {
   representative: {
     name: "Representative democracy",
     text: "Your district elects one person, who votes for you on every topic.",
@@ -76,20 +82,35 @@ const CELLS: Record<"representative" | "elected" | "proxy" | "liquid", Cell> = {
     people: PROXY,
     stripLabel: "All eight topics go to one person you chose",
   },
-  liquid: {
-    name: "Liquid democracy, topic by topic",
+  perTopic: {
+    name: "One per topic",
     text: "You choose a different person for each topic, or keep a topic with your representative.",
     people: PER_TOPIC,
     stripLabel: "Topics go to different people you chose, one kept with your representative",
   },
 };
 
-function CellCard({ cell }: { cell: Cell }) {
+/** The quadrant's wash: hue by who chooses, depth by how many stand-ins. */
+const WASH: Record<Quadrant, string> = {
+  representative: "color-mix(in srgb, var(--story-axis) 14%, var(--story-surface))",
+  elected: "color-mix(in srgb, var(--story-axis) 28%, var(--story-surface))",
+  proxy: "color-mix(in srgb, var(--story-series-3) 9%, var(--story-surface))",
+  perTopic: "color-mix(in srgb, var(--story-series-3) 18%, var(--story-surface))",
+};
+
+/** The two axes, drawn through the middle of the chart. */
+const AXIS_LINE = "2px solid var(--story-ink-2)";
+
+function QuadrantCell({ quadrant, className }: { quadrant: Quadrant; className: string }) {
+  const cell = CELLS[quadrant];
   return (
     <section
-      className={`flex h-full flex-col rounded-md p-4 ${
-        cell.muted ? "border border-dashed border-story-axis" : "ring-1 ring-story-grid"
-      }`}
+      className={`flex min-h-[11rem] flex-col p-3 sm:p-4 ${className}`}
+      style={{
+        backgroundColor: WASH[quadrant],
+        ...(quadrant === "representative" || quadrant === "proxy" ? { borderRight: AXIS_LINE } : {}),
+        ...(quadrant === "representative" || quadrant === "elected" ? { borderBottom: AXIS_LINE } : {}),
+      }}
     >
       <h3 className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-ink uppercase">{cell.name}</h3>
       {cell.note ? (
@@ -107,77 +128,43 @@ function CellCard({ cell }: { cell: Cell }) {
   );
 }
 
-function AxisHeader({ title, cost }: { title: string; cost: string }) {
+function AxisEnd({ title, detail, align = "center" }: { title: string; detail: string; align?: "left" | "right" | "center" }) {
+  const text = align === "left" ? "text-left" : align === "right" ? "text-right" : "text-center";
   return (
-    <div>
+    <div className={text}>
       <p className="text-[0.8125rem] font-semibold leading-snug text-story-ink">{title}</p>
-      <p className="font-story-mono text-[0.625rem] tracking-[0.08em] text-story-muted uppercase">{cost}</p>
+      <p className="font-story-mono text-[0.625rem] tracking-[0.08em] text-story-muted uppercase">{detail}</p>
     </div>
   );
 }
-
-function Step({ label, detail, direction }: { label: string; detail: string; direction: "down" | "right" }) {
-  return (
-    <div
-      className={`flex items-center justify-center gap-1.5 text-center ${direction === "right" ? "flex-col" : ""}`}
-    >
-      <span aria-hidden="true" className="text-sm leading-none text-story-ink-2">
-        {direction === "down" ? "↓" : "→"}
-      </span>
-      <span className="text-[0.6875rem] leading-tight text-story-ink-2">
-        <span className="font-semibold text-story-ink">{label}</span>
-        <span className="block text-story-muted">{detail}</span>
-      </span>
-    </div>
-  );
-}
-
-const STEP_ONE = { label: "Step 1", detail: "you choose: no dilution" };
-const STEP_TWO = { label: "Step 2", detail: "one per topic: no bundling" };
 
 export function TwoCostsFigure({ number }: { number: number }) {
+  const left = <AxisEnd title="One stand-in for everything" detail="Bundled" align="left" />;
+  const right = <AxisEnd title="A stand-in for each topic" detail="Unbundled" align="right" />;
   return (
     <EssayFigure number={number} caption={ESSAY_FIGURES["two-costs"].caption}>
-      {/* Wide screens: the two-by-two, with the model's two steps drawn between cells. */}
-      <div
-        className="hidden gap-x-3 gap-y-2 sm:grid"
-        style={{ gridTemplateColumns: "7.5rem minmax(0,1fr) 5.5rem minmax(0,1fr)" }}
-      >
-        <div />
-        <AxisHeader title="One stand-in for everything" cost="Bundled" />
-        <div />
-        <AxisHeader title="A stand-in for each topic" cost="Unbundled" />
-
-        <div className="self-center">
-          <AxisHeader title="Your district chooses" cost="Shared: diluted" />
+      <div className="space-y-2">
+        <AxisEnd title="Your district chooses" detail="Shared: diluted" />
+        {/* Narrow screens put the horizontal axis's ends above the chart. */}
+        <div className="flex justify-between gap-4 sm:hidden">
+          {left}
+          {right}
         </div>
-        <CellCard cell={CELLS.representative} />
-        <div />
-        <CellCard cell={CELLS.elected} />
-
-        <div />
-        <Step {...STEP_ONE} direction="down" />
-        <div />
-        <div />
-
-        <div className="self-center">
-          <AxisHeader title="You choose" cost="Your own" />
+        <div className="grid items-center gap-3 sm:grid-cols-[7rem_minmax(0,1fr)_7rem]">
+          <div className="hidden sm:block">{left}</div>
+          <div
+            className="grid grid-cols-2 overflow-hidden rounded-md ring-1 ring-story-grid"
+            role="group"
+            aria-label="Four ways to be represented: who chooses your stand-in, against how many you have"
+          >
+            <QuadrantCell quadrant="representative" className="" />
+            <QuadrantCell quadrant="elected" className="" />
+            <QuadrantCell quadrant="proxy" className="" />
+            <QuadrantCell quadrant="perTopic" className="" />
+          </div>
+          <div className="hidden sm:block">{right}</div>
         </div>
-        <CellCard cell={CELLS.proxy} />
-        <Step {...STEP_TWO} direction="right" />
-        <CellCard cell={CELLS.liquid} />
-      </div>
-
-      {/* Narrow screens: the model's path in order, then the cell it leaves out. */}
-      <div className="space-y-2 sm:hidden">
-        <CellCard cell={CELLS.representative} />
-        <Step {...STEP_ONE} direction="down" />
-        <CellCard cell={CELLS.proxy} />
-        <Step {...STEP_TWO} direction="down" />
-        <CellCard cell={CELLS.liquid} />
-        <div className="pt-2">
-          <CellCard cell={CELLS.elected} />
-        </div>
+        <AxisEnd title="You choose" detail="Your own: liquid democracy" />
       </div>
 
       <div className="mt-5 border-t border-story-grid pt-3 text-[0.75rem] leading-snug text-story-ink-2">

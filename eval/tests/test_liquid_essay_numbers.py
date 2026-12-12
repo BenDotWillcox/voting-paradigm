@@ -6,7 +6,7 @@ The essay's computed numbers (scripts/build_liquid_essay_numbers.py):
 - its counts add up: the city's residents, the proxy's choosers, and every
   handed-on vote under arrangement 4 (first delegate, further along a chain,
   or nobody who voted);
-- the featured resident is the one Figure 1's rule picks, and their numbers
+- the featured resident is the city's median case Figure 1's rule picks, and their numbers
   are the city file's;
 - the example city's stand-in fidelity is Figure 6's running total;
 - who is chosen as a delegate adds up, and perfect information chooses
@@ -137,9 +137,17 @@ def test_featured_resident_is_the_city_files(committed: dict[str, Any], city: di
     assert featured["representative"] == level["representatives"][city["district"][resident]]
     assert featured["proxy"] == votes["proxy"]["proxy_representative_fallback"][resident]
     assert featured["delegates"] == votes["delegate"]["liquid_representative_fallback"][resident]
-    # Figure 1's rule: every topic handed over, to the typical number of people
-    assert all(d != -1 for d in featured["delegates"])
-    assert featured["different_delegates"] == committed["city"]["one_or_many"]["different_people_median"]
+    # Figure 1's rule picks from residents with a proxy and at least one
+    # delegate, the one nearest the middle on four measures
+    assert featured["proxy"] != -1 and any(d != -1 for d in featured["delegates"])
+    assert featured["different_delegates"] == len({d for d in featured["delegates"] if d != -1})
+    records = sorted(
+        sum(votes["record"][i])
+        for i, row in enumerate(votes["delegate"]["liquid_representative_fallback"])
+        if any(d != -1 for d in row) and votes["proxy"]["proxy_representative_fallback"][i] != -1
+    )
+    rank = records.index(featured["record_total"]) / len(records)
+    assert 0.35 < rank < 0.65
     assert featured["representative_agreement"] == [
         v / 1000 for v in votes["agreement"]["representative"][resident]
     ]

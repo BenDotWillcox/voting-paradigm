@@ -20,10 +20,13 @@ nothing gets passed anywhere. The same goes for everyone along the chain.
 The first person on it who votes decides, for themselves and for everyone
 whose votes reached them.
 
-Chains can loop. Suppose that on housing, resident A hands their vote to B,
-B to C, and C back to A. If any of them votes, the others' votes reach
-whoever does. A loop only causes trouble when none of them votes, and then
-it's just one more way for a chain to come up empty.
+Chains can loop. People who vote alike often choose each other: in the
+example city, residents 204 and 395 each hand their civil-rights vote to the
+other. If either of them votes, the other's vote reaches them. A loop only
+causes trouble when nobody in it votes, and then it's just one more way for
+a chain to come up empty. On the civil-rights question in Figure 4, neither
+votes, so each of their votes falls back to their own representative; pick
+that question and "No one along the chain votes" to follow them.
 
 When a chain does come up empty, something has to happen. One option is
 that your vote isn't counted, as in a direct democracy when you skip a
@@ -57,7 +60,7 @@ question in ten, by 0.9 points at half, and by 0.2 points at nine in ten.
 There's a twist. Without a fallback, it pays to be pickier about whom you
 choose. In the model's abstention arrangement, a candidate's skipped
 questions count against them when residents compare records, so residents
-favour people who reliably vote and hand over fewer topics (21% of them
+favor people who reliably vote and hand over fewer topics (21% of them
 rather than 44% at one question in ten). That recovers more than half of
 what dropping the fallback cost: 1.7 of those 2.9 points. Once residents
 vote on about a third of questions, the two designs are within a fraction
@@ -80,11 +83,19 @@ Things to decide:
    model.json and agrees.
 2. "The one this essay uses" (Ben, 2026-12-10), replacing "the one I think
    liquid democracy should use".
-3. Loops use residents A, B and C. Named residents from the example city
-   would work too, if Figure 4 can show a loop.
-4. The proxy chains in this model pass through each person's own proxy
-   (one person for everything at every step). Worth a sentence if a reader
-   might wonder.
+3. Loops now use real residents (2026-12-11, open question 27): 204 and
+   395 hand civil rights to each other (votes.delegate, topic 0), and on
+   Figure 4's civil-rights question (scored question 11, the one with the
+   most chains) neither votes, so both are its only two "No one along the
+   chain votes" examples, each falling back to their own representative
+   (districts 3 and 4 as the essay numbers them).
+4. Open question 28, put more plainly: under the personal proxy, a chain
+   follows proxies. If your proxy skips a question, your vote goes to your
+   proxy's proxy, and so on, whatever the question's topic. Under one per
+   topic it follows each person's choice for that question's topic. The
+   section describes only the per-topic chain. A sentence such as "With a
+   personal proxy, the chain simply follows each person's proxy" would
+   cover the other.
 
 Where the numbers are bound (2026-12-10). Paths into
 public/data/liquid-story/essay-numbers.json

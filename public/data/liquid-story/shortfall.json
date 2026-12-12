@@ -1,0 +1,75 @@
+{
+  "artifact_version": 1,
+  "generator": "scripts/build_liquid_shortfall.py",
+  "source": "delegation/model, main run, city 1",
+  "arrangement": "liquid_representative_fallback",
+  "within": 0.03,
+  "levels": {
+    "0.1": {
+      "delegations": 1745,
+      "contenders_median": 3,
+      "prior_strength_median": 22.432,
+      "shortfall_mean": 0.004912
+    },
+    "0.2": {
+      "delegations": 2490,
+      "contenders_median": 4,
+      "prior_strength_median": 19.132,
+      "shortfall_mean": 0.013605
+    },
+    "0.3": {
+      "delegations": 2876,
+      "contenders_median": 5,
+      "prior_strength_median": 19.762,
+      "shortfall_mean": 0.016504
+    },
+    "0.4": {
+      "delegations": 3088,
+      "contenders_median": 7,
+      "prior_strength_median": 14.729,
+      "shortfall_mean": 0.035279
+    },
+    "0.45": {
+      "delegations": 3368,
+      "contenders_median": 7,
+      "prior_strength_median": 17.934,
+      "shortfall_mean": 0.024494
+    },
+    "0.5": {
+      "delegations": 3475,
+      "contenders_median": 8,
+      "prior_strength_median": 17.097,
+      "shortfall_mean": 0.027075
+    },
+    "0.6": {
+      "delegations": 3690,
+      "contenders_median": 9,
+      "prior_strength_median": 15.57,
+      "shortfall_mean": 0.036455
+    },
+    "0.7": {
+      "delegations": 3833,
+      "contenders_median": 11,
+      "prior_strength_median": 14.168,
+      "shortfall_mean": 0.042637
+    },
+    "0.8": {
+      "delegations": 3864,
+      "contenders_median": 13,
+      "prior_strength_median": 12.91,
+      "shortfall_mean": 0.051591
+    },
+    "0.9": {
+      "delegations": 3942,
+      "contenders_median": 16,
+      "prior_strength_median": 11.916,
+      "shortfall_mean": 0.054281
+    },
+    "everyone": {
+      "delegations": 3948,
+      "contenders_median": 20,
+      "prior_strength_median": 10.411,
+      "shortfall_mean": 0.056277
+    }
+  }
+}

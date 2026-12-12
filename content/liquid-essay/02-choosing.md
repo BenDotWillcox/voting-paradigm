@@ -16,7 +16,7 @@ replaces their representative's for them. Those direct votes are the record.
 There are 50 past questions on each of the eight topics, and residents vote
 on as many as they feel like: at the turnout level I quote most, the typical
 resident has voted on about 24 questions per topic, some on none at all.
-Resident 85, from the last section, has voted on 303 of the 400.
+Resident 283, from the last section, has voted on 251 of the 400.
 
 The rule for choosing is simple. For each candidate, count how often their
 past ballots matched yours, on the questions you voted on. Count your
@@ -51,7 +51,7 @@ median resident.
 There's a catch, and it's luck.
 
 Suppose you've voted on 24 housing questions, and you look through the
-records of 499 neighbours. Imagine every one of them, in truth, agrees with
+records of 499 neighbors. Imagine every one of them, in truth, agrees with
 you 65% of the time. By chance alone, the best-looking of them will have
 matched you on about 22 of your 24 questions: 92%. Hand them your vote and
 you'll be disappointed. It's called the winner's curse: the winner of any
@@ -62,17 +62,17 @@ the best of hundreds, so their record is as likely to flatter them as to
 undersell them. Compare the two raw numbers and you'd hand votes to lucky
 candidates over and over.
 
-So before comparing, the model pulls each estimate towards what's typical: a
-candidate's towards how often two residents usually agree on that topic,
-your representative's towards how often residents usually agree with their
+So before comparing, the model pulls each estimate toward what's typical: a
+candidate's toward how often two residents usually agree on that topic,
+your representative's toward how often residents usually agree with their
 own representative. How hard to pull is learned from the city's own records,
-a method called [empirical Bayes](#methods). The more people's agreement
+a method called [empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements). The more people's agreement
 genuinely varies on a topic, the less it pulls. The fewer of your own votes
 an estimate rests on, the more.
 
 That last part matters more than it might seem. Run the same thought
 experiment over a whole record of about 200 questions, the typical record
-across all eight topics, and the best of 499 neighbours who agree with you
+across all eight topics, and the best of 499 neighbors who agree with you
 65% of the time looks like 75%, not 92%. Luck does far more damage to a
 choice made on one topic's record than to one made on everything you've
 voted on. That will come back in section 6.
@@ -97,6 +97,20 @@ about 4 points short of what their records promised. But they deliver about
 whose estimate rests on eight times the evidence, the shortfall is about 2
 points: promised 76.8%, delivered 74.5%.
 
+The per-topic shortfall also grows with turnout: 2.8 points when residents
+vote on one question in ten, 5.7 when they vote on nine in ten. The proxy's
+stays between 2 and 2.4. The example city shows why. When few people vote,
+most candidates' records are mostly their representative's ballots, so few
+of them stand out: for the typical topic a resident hands on, 3 candidates
+would truly deliver within three points of the best. When most people
+vote, 16 would, and the more near-ties there are at the top, the more the
+winner is simply the luckiest of them. Meanwhile the correction pulls less.
+It's tuned to how much agreement varies across the whole city, and that
+widens as more people cast their own ballots, so it counts what's typical
+as worth about 22 past questions at 10% turnout but only 12 at 90%. The
+proxy escapes this, because its record pools all eight topics: with that
+much evidence on each person, near-ties are rarely settled by luck.
+
 Choosing by record works, then, as long as the choice allows for luck. It
 doesn't need anyone to be an expert, just a record of your own and a way to
 compare it with other people's. That's the first piece of machinery liquid
@@ -117,10 +131,11 @@ Things to decide:
 3. The 24-question thought experiment is a back-of-envelope binomial
    (independent candidates, all truly at 65%), not a model result. The text
    says "imagine" and "by chance alone"; keep that framing.
-4. Why the shortfall grows with turnout (2.8 points at 10%, 3.9 at 50%,
-   5.7 at 90% for per-topic delegates; flat at about 2 for the proxy). A
-   diagnostic on the example city, not published (scratch script
-   curse_trend.py; one city, so read it as a mechanism, not a measurement):
+4. Why the shortfall grows with turnout (2.8 points at 10%, 4.0 at 50%,
+   5.7 at 90% for per-topic delegates; flat at about 2 for the proxy). Now
+   in the text (item 7). The original diagnostic on the example city, kept
+   for the reasoning (one city, so read it as a mechanism, not a
+   measurement):
    - It isn't the resident's own record. Uncorrected, the winner's curse
      shrinks as records lengthen (raw estimate minus delivered: 26.6, 18.1,
      12.3 points at 10%, 50%, 90%). And holding the resident's record fixed
@@ -153,8 +168,13 @@ Things to decide:
    turnout, but more modified ballots, mostly panache votes (candidates from
    other parties). Wikipedia adds that up to 20% of eligible voters used it
    in 2023; not used, since only Wikipedia was seen for it.
-6. "[empirical Bayes](#methods)" is a placeholder link to the methods
-   section or the model card.
+6. "empirical Bayes" now links to the model card's Arrangements section,
+   where the correction is described (2026-12-11, open question 26).
+7. The paragraph on why the shortfall grows with turnout was added
+   2026-12-11 (open question 23). Its example-city numbers are in
+   public/data/liquid-story/shortfall.json (scripts/build_liquid_shortfall.py,
+   pinned in the story manifest); one city, so it explains the mechanism
+   rather than measuring it.
 
 Where the numbers are bound (2026-12-10). Paths into
 public/data/liquid-story/essay-numbers.json
@@ -162,7 +182,17 @@ public/data/liquid-story/essay-numbers.json
 - 50 past questions, eight topics, 400: city.records.past_per_topic,
   city.topics, city.records.past_total.
 - About 24 per topic, some on none: city.records.median_per_topic,
-  .empty_topic_share. Resident 85's 303: city.featured.record_total.
+  .empty_topic_share. Resident 283's 251: city.featured.record_total.
+- 2.8 and 5.7, between 2 and 2.4: model.json, main.arrangements,
+  chosen_estimate minus chosen_delivered (means over 200 cities), for
+  liquid_representative_fallback at 0.1 and 0.9 and
+  proxy_representative_fallback across the dial (2.0 to 2.4).
+- 3 and 16 candidates within three points of the best, about 22 and 12
+  past questions: shortfall.json, levels["0.1"] and ["0.9"],
+  .contenders_median and .prior_strength_median (22.4 and 11.9). "Truly
+  deliver" there is a simple expected agreement from the model's new
+  questions (the candidate's own vote at their rate, the resident's
+  representative's otherwise; chains ignored).
 - 97% and 49%: city.rates.proxy_median, .resident_median.
 - 24, 499, 65%, 22, 92%: winners_curse.one_topic.questions, .candidates,
   .imagined_agreement (a stated, imagined value), one_topic.expected_best,
@@ -177,15 +207,15 @@ Facts and where they come from:
   voted on, beat your representative or keep them, no votes on a topic
   keeps it), skipped votes counting as the representative's ballot under
   the representative fallback, and the luck correction (beta-binomial
-  empirical Bayes, candidates towards pairwise agreement on the topic, the
-  representative towards resident-representative agreement):
+  empirical Bayes, candidates toward pairwise agreement on the topic, the
+  representative toward resident-representative agreement):
   prompts/demo-5-model.md, "The start" and "Rules shared by 4 and 5".
 - 50 past questions per topic: model-city.json past_per_topic.
 - Record sizes at the quoted level (0.5), example city
   (by_level["0.5"].votes.record, 500 residents x 8 topics): median 24 per
   topic (mean 24.6, quartiles 6 and 44), 8.4% empty; whole record median
-  198. Resident 85: 303 past votes (40, 38, 41, 39, 30, 36, 43, 36 by
-  topic), voting rate 75.8%.
+  198. Resident 283: 251 past votes (38, 33, 30, 30, 34, 29, 28, 29 by
+  topic), voting rate 65.4%.
 - Proxies vote a lot: example city at 0.5, voting rates (by_level rate):
   median personal proxy 96.5% (483 residents' proxies), median resident
   48.6% (the lower median; 49.0% averaging the middle two); 77% of proxies

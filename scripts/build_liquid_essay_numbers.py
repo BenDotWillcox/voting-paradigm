@@ -11,10 +11,10 @@ so the page never carries a hand-typed figure:
 - the example city at the quoted level (50%), from model-city.json:
   - how well residents' representatives would vote their way, on the
     model's new questions per topic, and how much that varies by topic;
-  - the resident Figure 1 features, by the figure's own rule
-    (components/liquid/essay/figures/city-figures.tsx, which checks its pick
-    against this file), with their representative, personal proxy and
-    delegates per topic;
+  - the resident Figure 1 features, the city's median case, by the figure's
+    own rule (components/liquid/essay/figures/city-figures.tsx, which checks
+    its pick against this file), with their representative, personal proxy
+    and delegates per topic;
   - who chooses a personal proxy, and how the proxies compare with the
     representatives they replace and with one delegate per topic;
   - how much residents have voted on (their past records), how often the
@@ -113,6 +113,8 @@ GENEVA_SOURCE: Final = "Sciarini, Cappelletti, Goldberg and Lanz 2016, Table 1 (
 # Figure 5's rare and frequent voters: under one question in ten, over nine
 RARE: Final = 0.1
 FREQUENT: Final = 0.9
+# Figure 1's median case is typical on these four (_featured)
+FEATURED_MEASURES: Final = ("representative", "gain", "split", "record")
 
 
 def _share(value: float) -> float:
@@ -136,24 +138,28 @@ def sha256(path: Path) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _featured(
-    profiles: list[dict[str, Any]],
-) -> tuple[dict[str, Any], int]:
+def _featured(profiles: list[dict[str, Any]]) -> dict[str, Any]:
     """
-    Figure 1's rule (city-figures.tsx): among residents who hand over every
-    topic to the city's typical number of different people, the one whose
-    representative's fit varies across topics by the median amount. Spread
-    is computed on fractions exactly as the figure computes it, so ties
-    break the same way.
+    Figure 1's rule (city-figures.tsx): the city's median case. Of the
+    residents who choose both a personal proxy and a delegate on at least one
+    topic, the one nearest the middle on all four of how well their
+    representative fits them, how much their proxy beats their
+    representative, how their choice per topic compares with their proxy (a
+    topic kept counts the representative), and how many past questions they
+    voted on. Each is ranked (ties by resident number) and "nearest" is the
+    largest of the four distances from the middle rank, then their sum, then
+    the resident number. Agreement is summed in the city file's whole
+    thousandths, exactly as the figure sums it, so both pick the same
+    resident.
     """
-    typical = _lower_median([p["distinct"] for p in profiles])
-    candidates = sorted(
-        (p for p in profiles if all(d != KEEP for d in p["delegates"]) and p["distinct"] == typical),
-        key=lambda p: (p["spread"], p["id"]),
-    )
-    if not candidates:
+    n = len(profiles)
+    if n == 0:
         raise ValueError("no resident fits Figure 1's rule")
-    return candidates[(len(candidates) - 1) // 2], typical
+    distance: dict[int, list[int]] = {p["id"]: [] for p in profiles}
+    for key in FEATURED_MEASURES:
+        for rank, p in enumerate(sorted(profiles, key=lambda p: (p[key], p["id"]))):
+            distance[p["id"]].append(abs(2 * rank - (n - 1)))
+    return min(profiles, key=lambda p: (max(distance[p["id"]]), sum(distance[p["id"]]), p["id"]))
 
 
 def _trace(
@@ -299,22 +305,31 @@ def city_numbers(city: dict[str, Any]) -> dict[str, Any]:
         values = agreement["delegate"][i]
         return [rep_agree[i][t] if values[t] is None else values[t] / 1000 for t in range(topics)]
 
+    # Figure 1's candidates, in the city file's whole thousandths
     profiles = []
-    for i in range(residents):
+    for i in with_proxy:
         if not any(d != KEEP for d in delegates[i]):
             continue
-        fit = [v / 1000 for v in agreement["representative"][i]]
+        rep_sum = sum(agreement["representative"][i])
+        proxy_sum = sum(agreement["proxy"][i])
+        split_sum = sum(
+            agreement["representative"][i][t] if v is None else v for t, v in enumerate(agreement["delegate"][i])
+        )
         profiles.append(
             {
                 "id": i,
-                "delegates": delegates[i],
                 "distinct": len({d for d in delegates[i] if d != KEEP}),
-                "spread": max(fit) - min(fit),
+                "representative": rep_sum,
+                "gain": proxy_sum - rep_sum,
+                "split": split_sum - proxy_sum,
+                "record": sum(votes["record"][i]),
             }
         )
     both = [i for i in with_proxy if any(d != KEEP for d in delegates[i])]
     split_better = sum(np.mean(per_topic(i)) > np.mean(proxy_agree[i]) for i in both)
-    picked, typical = _featured(profiles)
+    picked = _featured(profiles)
+    # How many different people a resident who delegates hands topics to
+    typical = _lower_median([len({d for d in row if d != KEEP}) for row in delegates if any(d != KEEP for d in row)])
     one_or_many = {
         "residents": len(both),
         "per_topic_better": int(split_better),
