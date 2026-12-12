@@ -87,7 +87,7 @@ function DemoNav({ current }: { current?: Demo }) {
         onClick={() => setOpen(!open)}
       >
         {demo && <CurrentMark demo={demo} />}
-        {current?.label ?? "Demos"}
+        <span className={styles.label}>{current?.label ?? "Demos"}</span>
         <ChevronDown size={16} aria-hidden className={styles.chevron} />
       </button>
       <ul id={listId} className={cn(styles.list, demo === "districts" && "dd-segmented")}>
@@ -100,7 +100,7 @@ function DemoNav({ current }: { current?: Demo }) {
               onClick={() => setOpen(false)}
             >
               {demo === id && <CurrentMark demo={id} />}
-              {label}
+              <span className={styles.label}>{label}</span>
             </Link>
           </li>
         ))}
