@@ -270,10 +270,13 @@ cut if a section runs long. Figure numbers follow page order.
   more the shorter the record, which is why it comes back in section 6.
 - **Claim:** choosing by record finds people who vote like you, as long as the
   choice corrects for luck.
-- **Figure 3. What a record promises and what it delivers.** For the
-  delegates residents chose: the corrected estimate beside how often they
-  actually matched on the scored questions, across the turnout dial. Static.
-  Data: `model.json` (`chosen_estimate`, `chosen_delivered`). Numbers: at 50%,
+- **Figure 3. What a record promises and what it delivers.** One plot per
+  choice, with a shared turnout control. Open circles show corrected estimates,
+  filled circles show delivered agreement and horizontal marks show delivered
+  agreement for the same residents’ representatives. Each panel reports the
+  shortfall and the gain over its own representative comparison.
+  Data: `model.json` (`chosen_estimate`, `chosen_delivered`,
+  `chosen_representative_estimate`, `chosen_representative_delivered`). At 50%,
   75.9% estimated against 72.0% delivered under arrangement 4. *Built,
   with the personal proxy (2026-12-10):* 76.8% estimated against 74.5%
   delivered; its estimate rests on eight times the evidence.
@@ -645,7 +648,7 @@ turnout spread is fitted to; section 4's draft).
 |---|---|---|---|---|
 | 1 ★ | One resident and their stand-ins | Static | `model-city.json` | Built: representative, proxy, per topic, on agreement on new questions |
 | 2 | Two costs, four arrangements | Diagram | none | Built |
-| 3 | What a record promises and delivers | Static | `model.json` | Built |
+| 3 | What a record promises and delivers | Interactive paired plots | `model.json` | Built |
 | 4 ★ | Follow one vote | Interactive stepper | `model-city.json` | Built |
 | 5 | Who votes, and how often | Static | `model-city.json` | Built |
 | 6 ★ | The city, live | Interactive (signature) | `model-city.json` | Built; proxy switch optional |
@@ -675,7 +678,8 @@ the proxy to its switch from the same data.
 
 **Colours.** The representative is neutral grey everywhere (the starting
 point), the personal proxy orange, liquid democracy one per topic blue;
-perfect information is the same colour dashed or hollow. The proxy took the
+perfect information is the same colour dashed or hollow where shown.
+In Figure 3 the open circles denote record estimates. The proxy took the
 orange because no free colour stayed distinct from both the old orange
 representative and the blue under simulated colour blindness in both
 themes.

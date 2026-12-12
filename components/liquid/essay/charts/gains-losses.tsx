@@ -2,9 +2,9 @@
 
 import * as React from "react";
 
-import { ChoiceRow } from "@/components/liquid/essay/charts/level-toggle";
+import { TurnoutSelect } from "@/components/liquid/essay/charts/level-toggle";
 import { formatLevel, formatValue } from "@/lib/liquid/essay/arrangements";
-import { DIVERGING, INK } from "@/lib/story/palette";
+import { DIVERGING } from "@/lib/story/palette";
 
 export interface GainsRow {
   label: string;
@@ -23,107 +23,106 @@ export interface GainsLevel {
 
 /** One way of choosing a stand-in, at every level the figure steps through. */
 export interface GainsArrangement {
-  key: string;
+  color: string;
   label: string;
   levels: GainsLevel[];
 }
 
-/**
- * Both directions of change against representative democracy with direct
- * voting, by the length of a resident's own record on the topic: gains to
- * the right, losses to the left of a shared zero. A switch chooses how the
- * stand-in is chosen; every arrangement has the same rows, so switching
- * keeps them in place.
- */
+const percent = (value: number | null) => value === null ? "—" : formatValue(value, "percent");
+
+/** Reserve the numeric labels' width before scaling either bar. */
+function ChangeBars({ row, max }: { row: GainsRow; max: number }) {
+  if (row.loss === null && row.gain === null) {
+    return <p className="text-center text-xs text-story-muted">Kept with representative</p>;
+  }
+  return (
+    <div className="relative grid grid-cols-[3rem_1fr_1fr_3rem] items-center text-xs text-story-ink">
+      <span className="pr-1.5 text-right"><span className="sr-only">Turned against </span>{percent(row.loss)}</span>
+      <div
+        aria-hidden="true"
+        className="h-3.5 justify-self-end rounded-l-sm"
+        style={{ width: `${((row.loss ?? 0) / max) * 100}%`, background: DIVERGING.negative }}
+      />
+      <div
+        aria-hidden="true"
+        className="h-3.5 rounded-r-sm"
+        style={{ width: `${((row.gain ?? 0) / max) * 100}%`, background: DIVERGING.positive }}
+      />
+      <span className="pl-1.5"><span className="sr-only">Became a match </span>{percent(row.gain)}</span>
+      <div className="absolute -inset-y-1 left-1/2 w-px bg-story-axis" aria-hidden="true" />
+    </div>
+  );
+}
+
+/** Distinguish people gaining overall from questions where a ballot changes sides. */
 export function GainsLossesChart({
   arrangements,
-  initialArrangement,
   initialLevel,
 }: {
   arrangements: GainsArrangement[];
-  initialArrangement: string;
   initialLevel: number;
 }) {
-  const [arrangementKey, setArrangementKey] = React.useState(initialArrangement);
   const [level, setLevel] = React.useState(initialLevel);
-  const arrangement = arrangements.find((entry) => entry.key === arrangementKey) ?? arrangements[0];
-  const levels = arrangement.levels;
-  const current = levels.find((entry) => entry.level === level) ?? levels[0];
-  const label = (key: string) => arrangements.find((entry) => entry.key === key)?.label ?? key;
-  // Every bar shares one scale, so rows compare by length.
-  const max = 0.3;
-  const width = (value: number | null) => `${Math.min(1, (value ?? 0) / max) * 80}%`;
-
+  const levels = arrangements[0].levels.map((entry) => entry.level);
+  const index = Math.max(0, levels.indexOf(level));
+  // Keep the scale identical across both arrangements, all record bins and turnout levels.
+  const max = Math.max(...arrangements.flatMap((arrangement) =>
+    arrangement.levels.flatMap((entry) => entry.rows.map((row) => Math.max(row.loss ?? 0, row.gain ?? 0)))
+  ));
   return (
-    <div>
-      <div className="space-y-3">
-        <ChoiceRow
-          label="Stand-in"
-          options={arrangements.map((entry) => entry.key)}
-          value={arrangement.key}
-          onChange={setArrangementKey}
-          format={label}
-        />
-        <ChoiceRow
-          label="Turnout"
-          options={levels.map((entry) => entry.level)}
-          value={level}
-          onChange={setLevel}
-          format={formatLevel}
-        />
+    <div className="@container tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-story-ink">Who gains and who loses?</h3>
+        <TurnoutSelect levels={levels} value={level} onChange={setLevel} />
       </div>
-      <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">
-            {current.residentsRise === null ? "—" : formatValue(current.residentsRise, "percent")}
-          </p>
-          <p className="mt-1 text-story-ink-2">of residents: stand-in fidelity rises</p>
-        </div>
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">
-            {current.residentsFall === null ? "—" : formatValue(current.residentsFall, "percent")}
-          </p>
-          <p className="mt-1 text-story-ink-2">of residents: stand-in fidelity falls</p>
-        </div>
-      </div>
-      <div className="mt-6 grid grid-cols-2 text-[0.8125rem] text-story-ink-2">
-        <p className="pr-3 text-right">
-          <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-sm" style={{ background: DIVERGING.negative }} />
-          Matching → against
-        </p>
-        <p className="pl-3">
-          <span aria-hidden="true" className="mr-1.5 inline-block size-2.5 rounded-sm" style={{ background: DIVERGING.positive }} />
-          Against → matching
-        </p>
-      </div>
-      <ul className="mt-2 space-y-3">
-        {current.rows.map((row) => (
-          <li key={row.label}>
-            <p className="mb-1 text-[0.8125rem] text-story-ink">{row.label}</p>
-            <div className="relative grid h-6 grid-cols-2">
-              <div className="flex items-center justify-end gap-2 pr-px">
-                <span className="text-xs tabular-nums text-story-ink">
-                  {row.loss === null ? "—" : formatValue(row.loss, "percent")}
-                </span>
-                <div
-                  className="h-full rounded-l-[3px]"
-                  style={{ width: width(row.loss), background: DIVERGING.negative }}
-                />
+      <p className="mt-2 text-[0.8125rem] text-story-ink-2">
+        Compared with keeping the district representative on skipped questions
+      </p>
+      <div className="mt-5 grid gap-6 @min-[38rem]:grid-cols-2">
+        {arrangements.map(({ label, color, levels: series }) => {
+          const { residentsFall, residentsRise, rows } = series[index];
+          const unchanged = residentsFall === null || residentsRise === null ? null : 1 - residentsFall - residentsRise;
+          return (
+            <section key={label} aria-label={label} className="min-w-0 @max-[38rem]:last:border-t @max-[38rem]:last:border-story-grid @max-[38rem]:last:pt-5">
+              <h4 className="flex items-center gap-2 text-base font-semibold text-story-ink">
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
+                {label}
+              </h4>
+              <p className="mt-2 text-[0.8125rem] font-medium text-story-ink">Share of residents by change in fidelity</p>
+              <dl className="mt-2 grid grid-cols-3 gap-2 text-xs text-story-muted" aria-live="polite" aria-atomic="true">
+                <div>
+                  <dt>Lower</dt>
+                  <dd className="mt-1 text-base font-semibold text-story-ink">{percent(residentsFall)}</dd>
+                </div>
+                <div className="text-center">
+                  <dt>No change</dt>
+                  <dd className="mt-1 text-base font-semibold text-story-ink">{percent(unchanged)}</dd>
+                </div>
+                <div className="text-right">
+                  <dt>Higher</dt>
+                  <dd className="mt-1 text-base font-semibold text-story-ink">{percent(residentsRise)}</dd>
+                </div>
+              </dl>
+              <p className="mt-4 border-t border-story-grid pt-3 text-[0.8125rem] font-medium text-story-ink">
+                Share of skipped questions on delegated topics
+              </p>
+              <div className="mt-2 flex justify-between gap-3 text-xs text-story-ink-2">
+                <span><span className="mr-1.5 inline-block size-2 rounded-sm" style={{ background: DIVERGING.negative }} />Turned against</span>
+                <span className="text-right"><span className="mr-1.5 inline-block size-2 rounded-sm" style={{ background: DIVERGING.positive }} />Became a match</span>
               </div>
-              <div className="flex items-center gap-2 pl-px">
-                <div
-                  className="h-full rounded-r-[3px]"
-                  style={{ width: width(row.gain), background: DIVERGING.positive }}
-                />
-                <span className="text-xs tabular-nums text-story-ink">
-                  {row.gain === null ? "—" : formatValue(row.gain, "percent")}
-                </span>
-              </div>
-              <div className="absolute inset-y-[-4px] left-1/2 w-px" style={{ background: INK.axis }} aria-hidden="true" />
-            </div>
-          </li>
-        ))}
-      </ul>
+              <ul className="mt-4 space-y-3.5">
+                {rows.map((row) => (
+                  <li key={row.label} className="last:border-t last:border-story-grid last:pt-3 last:font-semibold">
+                    <p className="mb-1.5 text-xs text-story-ink-2">{row.label}</p>
+                    <ChangeBars row={row} max={max} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      <p className="sr-only" aria-live="polite">{formatLevel(level)} turnout</p>
     </div>
   );
 }

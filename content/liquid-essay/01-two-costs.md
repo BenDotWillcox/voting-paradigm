@@ -41,13 +41,13 @@ would vote their way 69% of the time.
 
 {{figure: one-resident}}
 
-Resident 283 is the city's median case: their representative fits them
-about as well as most residents' do, and their choices gain and lose about
-as much as most residents' choices do.
+Look at reproductive rights. There, the person resident 283 chose for that
+topic agrees with them more often than their personal proxy does. Across
+all eight topics, the proxy comes out ahead.
 
-Across the city, 483 of the 500 residents would choose someone over their
-representative. The other 17 are the
-five representatives themselves and twelve people who'd keep theirs. On
+Across the city, 483 of the 500 residents would choose a personal proxy
+over their representative. The other 17 are the five representatives
+themselves and twelve people who'd keep theirs. On
 average the person a resident chooses would vote their way 75% of the time,
 against 64% for their representative, and for more than half of them that
 person does better on every topic. Not every choice works out: for about
@@ -55,9 +55,10 @@ one in ten, the person who looked best on the record actually agrees with
 them less than their representative does. That's bad luck in the record,
 and the next section is about it.
 
-And for about four residents in five, resident 283 among them, the one
-person they'd choose for everything agrees with them at least as often as
-the several they'd choose topic by topic. I'll come back to why.
+Of the 480 residents who chose both a personal proxy and at least one
+topic delegate, 380 did at least as well overall with one person for
+everything. That's about four in five, resident 283 among them. I'll
+come back to why.
 
 So a representative costs you twice, and liquid democracy can remove each
 cost separately. Choosing your own stand-in removes the first: they're
@@ -157,7 +158,9 @@ public/data/liquid-story/essay-numbers.json
   .without, .without_representatives, .without_kept. 75% against 64%:
   .agreement_mean, .representative_agreement_mean. More than half:
   .better_on_every_topic_share. One in ten: .worse_overall_share.
-- Four in five: city.one_or_many.proxy_at_least_as_good_share.
+- Reproductive rights: city.featured.delegate_agreement[6] and .proxy_agreement[6].
+- 480 and 380: city.one_or_many.residents and .residents minus .per_topic_better.
+  Four in five: city.one_or_many.proxy_at_least_as_good_share.
 - 82%: beliefs.topic_direction_first_axis_share. 0.38:
   beliefs.between_topic_item_correlation_median.
 - A little over one question in four, 17%, 38%:

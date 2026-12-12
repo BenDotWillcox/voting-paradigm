@@ -21,66 +21,65 @@ export interface EssayFigurePlan {
 export const ESSAY_FIGURES = {
   "one-resident": {
     title: "One resident and their stand-ins",
-    caption:
-      "How often one resident's representative would vote as they would, beside the one person they would choose for everything and the people they would choose topic by topic.",
-    kind: "static",
+    caption: "How often would each stand-in agree?",
+    kind: "interactive",
     plan:
-      "One resident of the example city, picked by a stated rule: how often their representative, their personal proxy and their delegate per topic would vote as they would on new questions from the model, averaged over the topics first, then topic by topic.",
+      "Compare agreement with the representative, a personal proxy and one stand-in per topic for individual residents or the average among those who chose both ways.",
     data: "public/data/liquid-story/model-city.json (agreement on new questions, chosen delegates and personal proxies at 50% turnout)",
   },
   "two-costs": {
     title: "Two costs, four arrangements",
     caption:
-      "Who chooses your stand-in, and how many you have. Choosing your own removes dilution; choosing one per topic removes bundling.",
+      "Two choices determine how you're represented. Moving down the diagram changes who chooses your stand-in. Moving right lets different people represent you on different topics. The bottom half shows the two forms of liquid democracy.",
     kind: "diagram",
     plan:
-      "A quadrant chart in the manner of a political-spectrum plot: your district or you choosing (vertical), against one stand-in for everything or one per topic (horizontal), each quadrant tinted by both. Representative democracy, the personal proxy and one per topic are the three the model compares; separately elected offices are the fourth quadrant, not modeled. Liquid democracy is the bottom half.",
+      "Four quadrants compare who chooses the stand-in and whether topics can go to different people. Letters identify people and colors match the arrangements in Figure 1. Separately elected offices sit outside the model.",
     data: null,
   },
   "record-promise": {
     title: "What a record promises and what it delivers",
     caption:
-      "For the stand-ins residents chose, one for everything or one per topic, the corrected estimate of how often they would match, beside how often they did.",
-    kind: "static",
-    plan: "Estimate and delivered agreement for the chosen personal proxies and per-topic delegates, and for the representatives they replaced, across the turnout dial.",
+      "Voting records predict more agreement than chosen stand-ins deliver, especially when residents choose separately by topic. Even so, both kinds of stand-in agree with residents more often than the representatives they replace.",
+    kind: "interactive",
+    plan: "Two plots share a turnout control. Each compares estimates with delivered agreement and shows the shortfall and the gain over the same residents’ representatives.",
     data: "public/data/liquid-story/model.json (chosen_estimate, chosen_delivered and the representative's, for the personal proxy and one per topic)",
   },
   "follow-one-vote": {
     title: "Follow one vote",
     caption:
-      "Where one resident's ballot ends up: themselves, their delegate, someone further along, their representative, or nobody.",
+      "The first person in the chain who votes decides. If nobody votes, the original resident’s representative gets the vote. Select “No delegate votes” to follow the loop between residents 204 and 395.",
     kind: "interactive",
-    plan: "Pick a question and a resident in the example city, then step or play through where their ballot goes.",
+    plan: "Follow three paths from one civil rights question, replay a path or explore other residents and topics.",
     data: "public/data/liquid-story/model-city.json (decider, how)",
   },
   "who-votes": {
     title: "Who votes, and how often",
-    caption: "Residents' voting rates: a few vote on almost everything, many rarely.",
-    kind: "static",
-    plan: "The spread of residents' voting rates at the quoted turnout level.",
+    caption:
+      "At 50% turnout, just as many residents in the example city vote on fewer than one question in ten as on more than nine in ten. Most fall somewhere in between.",
+    kind: "interactive",
+    plan: "Compare the distribution of voting rates at each turnout, with counts and the two ends highlighted.",
     data: "public/data/liquid-story/model-city.json (rate)",
   },
   "city-live": {
     title: "The city, live",
     caption:
-      "The example city's 500 residents, colored by how often the ballot counted for them matches them, as turnout and the arrangement change.",
+      "Each dot is a resident. Darker dots show more matches on the questions that resident skipped.",
     kind: "interactive",
-    plan:
-      "The signature interactive: residents grouped by district, a turnout slider, a switch between arrangements, and a running total of stand-in fidelity.",
+    plan: "Compare two arrangements side by side in the summary and switch the district displays between them, with resident details.",
     data: "public/data/liquid-story/model-city.json (every resident at every level)",
   },
   "across-cities": {
     title: "Across 200 cities",
     caption:
-      "Stand-in fidelity across the turnout dial: representative democracy with direct voting, a personal proxy, and liquid democracy one per topic, each choice also with perfect information.",
-    kind: "static",
-    plan: "One line per arrangement, with the perfect-information lines dashed.",
+      "At every turnout tested, a personal proxy chosen from voting records matches residents more often than a delegate chosen separately for each topic. Both improve on the representative on average.",
+    kind: "interactive",
+    plan: "Choose a turnout to read gains and the middle 95% of city differences. Add perfect-information benchmarks.",
     data: "public/data/liquid-story/model.json (main run)",
   },
   "two-steps": {
     title: "Two steps",
     caption:
-      "From representative democracy with direct voting to your own stand-in for everything, then to one stand-in per topic, choosing from records and with perfect information.",
+      "Choosing a personal proxy improves the match on skipped questions. Splitting by topic gives back some of that gain when residents choose from records, but adds a little with perfect information.",
     kind: "interactive",
     plan:
       "The personal-proxy ladder as two steps (dilution, then bundling), by record and with perfect information side by side, with a turnout control.",
@@ -89,15 +88,15 @@ export const ESSAY_FIGURES = {
   "gains-losses": {
     title: "Who gains and who loses",
     caption:
-      "On questions a resident skips, how often delegation turns a ballot against them into one that matches them, and the reverse, by the length of their record.",
-    kind: "static",
+      "More residents gain than lose under either rule. At 50% turnout, ballots on delegated topics turn against residents more often when they have few past votes on that topic.",
+    kind: "interactive",
     plan: "Both directions of change against representative democracy with direct voting, by record length, for a personal proxy and for one stand-in per topic.",
     data: "public/data/liquid-story/model.json (versus_* measures)",
   },
   "one-or-many": {
     title: "One stand-in or many",
     caption:
-      "Each design as a point: stand-in fidelity against how many different people a resident's topics go to. Filled points choose from voting records; hollow ones have perfect information.",
+      "Across 48 simulated cities, using evidence from other topics brings the per-topic choice closer to the personal proxy. Residents also end up choosing fewer different people.",
     kind: "interactive",
     plan: "The personal proxy, per topic judged also by other topics, per topic alone, and both perfect-information choices, with a turnout control.",
     data: "public/data/liquid-story/model.json (the judging sweep point, with the proxy from the ladder's record run)",
@@ -105,15 +104,15 @@ export const ESSAY_FIGURES = {
   "routing-one": {
     title: "Routing one question",
     caption:
-      "Each category's score for one question, the 0.7 threshold, and the narrower-category rule deciding where the vote goes.",
+      "When both categories clear the threshold, the broader one gives way to the narrower one, even if the broader one scores higher.",
     kind: "interactive",
-    plan: "Pick a question from the router test; the tree-frog questions show the narrower-category rule at work.",
+    plan: "Compare the highest score with the narrower-category rule on the zoo grant, then explore other questions and categories.",
     data: "eval/benchmarks/delegation_router_v1/ (recorded judgments)",
   },
   threshold: {
     title: "The threshold trade-off",
     caption:
-      "As the threshold rises, fewer votes go to the wrong delegate and more stay with the voter.",
+      "Raising the threshold reduces wrong sends but leaves more votes with the representative even when a category fits.",
     kind: "interactive",
     plan: "A slider over the threshold, recounting false delegations and false keeps from the recorded scores.",
     data: "eval/benchmarks/delegation_router_v1/ (recorded judgments)",
@@ -121,18 +120,17 @@ export const ESSAY_FIGURES = {
   concentration: {
     title: "Who holds the votes",
     caption:
-      "The largest single decider's share of a question's votes, on average and in the worst question, for liquid democracy one per topic and a personal proxy, against a district representative's share.",
-    kind: "static",
-    plan: "Both shares across the turnout dial, with a district representative's 20% as a reference line.",
+      "When turnout is low, one person can still decide nearly a whole district’s share of the vote. As more residents vote, the largest share falls under all three rules.",
+    kind: "interactive",
+    plan: "Compare the three rules on the average question and the most concentrated question, with a full district as the reference.",
     data: "public/data/liquid-story/model.json (largest_share_mean, largest_share_worst)",
   },
   "sweeps-explorer": {
     title: "Every assumption, every result",
     caption:
-      "Each of the 20 sweep points across the turnout dial, on the measure you choose.",
+      "At every turnout tested, choosing one stand-in per topic with a representative as backup improved agreement on skipped questions on average in all 20 variations.",
     kind: "interactive",
-    plan:
-      "Tabs for each assumption family, curves across the dial, a measure switch (stand-in fidelity, lead over arrangement 3, overhead, concentration, bundling), and a stand-in switch: one per topic with either fallback, and the personal proxy where it was run.",
+    plan: "Show the lowest and highest result across variations and let readers examine the individual assumptions, measures and stand-ins.",
     data: "public/data/liquid-story/model.json (sweeps)",
   },
 } as const satisfies Record<string, EssayFigurePlan>;

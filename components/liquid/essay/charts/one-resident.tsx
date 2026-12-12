@@ -2,282 +2,302 @@
 
 import * as React from "react";
 
+import { EssayFigure } from "@/components/liquid/essay/essay-figure";
+import type { DataTableProps } from "@/components/story/story-figure";
 import { ARRANGEMENTS } from "@/lib/liquid/essay/arrangements";
+import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
+import { cn } from "@/lib/utils";
 
-export interface ResidentProfile {
+const STANDS = [
+  { key: "representative", label: "Representative", short: "Rep.", color: ARRANGEMENTS.representative_with_direct.color },
+  { key: "proxy", label: "Personal proxy", short: "Proxy", color: ARRANGEMENTS.proxy_representative_fallback.color },
+  { key: "delegate", label: "One per topic", short: "Per topic", color: ARRANGEMENTS.liquid_representative_fallback.color },
+] as const;
+const TICKS = [0, 25, 50, 75, 100];
+
+export type Agreement = Record<(typeof STANDS)[number]["key"], number[]>;
+
+interface Results {
+  /** Sums of agreement in thousandths, by topic. */
+  agreement: Agreement;
+  /** Counts of matches on the separate scored questions, by topic. */
+  scored: Agreement;
+}
+
+export interface ResidentProfile extends Results {
   id: number;
-  district: string;
+  district: number;
   representative: number;
-  /** Per topic: the share of new questions on which the representative would vote as the resident would (0 to 1). */
-  representativeAgree: number[];
-  /** Their personal proxy (one person for every topic), or null where they keep everything with their representative. */
+  /** Null means the resident kept their representative under this arrangement. */
   proxy: number | null;
-  /** Per topic: the same share for the proxy, or null with no proxy. */
-  proxyAgree: number[] | null;
-  /** Per topic: the delegate, or null where the resident keeps the topic with their representative. */
   delegate: Array<number | null>;
-  /** Per topic: the same share for the delegate, or null where kept. */
-  delegateAgree: Array<number | null>;
 }
 
-type Stand = "representative" | "proxy" | "delegate";
-
-const STAND_NAMES: Record<Stand, string> = {
-  representative: "Representative",
-  proxy: "Personal proxy",
-  delegate: "Per topic",
-};
-
-interface Dot {
-  stand: Stand;
-  /** Agreement, 0 to 1 */
-  value: number;
-  title: string;
-}
-
-// The label column's width: none on a narrow screen, where each label sits
-// above its row, and 11rem from the small breakpoint (the --label variable,
-// set on the plot's container)
-const LABEL_COLUMN = "var(--label)";
-const NUDGE = 4;
-// Dots closer than this on the axis (0 to 1) would cover one another
-const CLOSE = 0.025;
-
-/**
- * Vertical offsets that keep dots with equal or nearly equal values from
- * hiding one another: dots within `CLOSE` of their neighbour form a group,
- * spread around the row's middle in the order given.
- */
-function offsets(dots: Dot[]): number[] {
-  const order = dots.map((_, index) => index).sort((a, b) => dots[a].value - dots[b].value || a - b);
-  const groups: number[][] = [];
-  for (const index of order) {
-    const group = groups[groups.length - 1];
-    if (group && dots[index].value - dots[group[group.length - 1]].value < CLOSE) group.push(index);
-    else groups.push([index]);
-  }
-  const out = dots.map(() => 0);
-  for (const group of groups) {
-    const members = [...group].sort((a, b) => a - b);
-    members.forEach((index, rank) => {
-      out[index] = (rank - (members.length - 1) / 2) * NUDGE * 2;
-    });
-  }
-  return out;
-}
-
-/**
- * One resident and their stand-ins: how often their representative, their
- * personal proxy and the person they hand each topic to would vote as they
- * would, over all the scored questions and topic by topic. The first
- * resident is picked by the rule in the caption; the button steps through
- * the rest.
- */
-export function OneResidentChart({
-  topics,
-  questions,
-  residents,
-}: {
+interface ChartProps {
+  number: number;
   topics: string[];
-  /** New questions per topic behind the agreement. */
   questions: number;
+  scoredPerTopic: number;
+  turnout: string;
   residents: ResidentProfile[];
-}) {
-  const [index, setIndex] = React.useState(0);
-  const resident = residents[index];
-  const delegates = new Set(resident.delegate.filter((value): value is number => value !== null));
-  const color: Record<Stand, string> = {
-    representative: ARRANGEMENTS.representative_with_direct.color,
-    proxy: ARRANGEMENTS.proxy_representative_fallback.color,
-    delegate: ARRANGEMENTS.liquid_representative_fallback.color,
-  };
-  const share = (value: number) => `${Math.round(value * 100)}%`;
-  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
+  aggregate: Results & { count: number };
+}
 
-  // Averaged over the topics, which weigh equally: a topic the resident keeps counts the representative.
-  const overall: Dot[] = [
-    {
-      stand: "representative",
-      value: mean(resident.representativeAgree),
-      title: `Representative ${resident.representative}`,
-    },
-    ...(resident.proxy !== null && resident.proxyAgree
-      ? [{ stand: "proxy" as const, value: mean(resident.proxyAgree), title: `Personal proxy, resident ${resident.proxy}` }]
-      : []),
-    ...(delegates.size > 0
-      ? [
-          {
-            stand: "delegate" as const,
-            value: mean(resident.delegateAgree.map((value, topic) => value ?? resident.representativeAgree[topic])),
-            title: "The people they hand each topic to",
-          },
-        ]
-      : []),
-  ];
+const percent = (digits: number) =>
+  new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits });
+const tenths = percent(1);
+const hundredths = percent(2);
 
-  const row = (label: React.ReactNode, dots: Dot[], note?: string, strong = false) => {
-    const position = (value: number) => `${(value * 100).toFixed(2)}%`;
-    const values = dots.map((dot) => dot.value);
-    const low = Math.min(...values);
-    const high = Math.max(...values);
-    const nudge = offsets(dots);
-    return (
-      <li
-        className={`grid grid-cols-1 items-center pt-1 sm:grid-cols-[11rem_1fr] sm:pt-0 ${strong ? "sm:h-10" : "sm:h-8"}`}
-      >
-        <span className="min-w-0 pr-3 leading-tight">
-          {/* A surface halo where a label crosses the grid lines on a narrow screen */}
-          <span className={`block truncate text-[0.8125rem] text-story-ink ${strong ? "font-semibold" : ""}`}>
-            <span className="bg-story-surface pr-1">{label}</span>
-          </span>
-          {note ? (
-            <span className="block truncate text-[0.6875rem] text-story-muted">
-              <span className="bg-story-surface pr-1">{note}</span>
-            </span>
-          ) : null}
-        </span>
-        <span className="relative h-6 sm:h-full">
-          {dots.length > 1 ? (
-            <span
-              aria-hidden="true"
-              className="absolute top-1/2 h-0.5 -translate-y-1/2 bg-story-axis"
-              style={{ left: position(low), width: `calc(${position(high)} - ${position(low)})` }}
-            />
-          ) : null}
-          {dots.map((dot, dotIndex) => (
-            <span
-              key={dot.stand}
-              title={`${dot.title}: ${share(dot.value)}`}
-              className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-story-surface"
-              style={{
-                left: position(dot.value),
-                top: `calc(50% + ${nudge[dotIndex]}px)`,
-                background: color[dot.stand],
-              }}
-            />
-          ))}
-        </span>
-      </li>
-    );
-  };
+function comparisonRows(
+  topics: string[],
+  scoredPerTopic: number,
+  aggregate: ChartProps["aggregate"],
+  resident: ResidentProfile | null
+) {
+  const { agreement, scored } = resident ?? aggregate;
+  const people = resident ? 1 : aggregate.count;
+  return ["All eight topics", ...topics].map((label, index) => {
+    const topic = index - 1;
+    const overall = index === 0;
+    const count = people * (overall ? topics.length : 1);
+    const value = (values: number[]) => overall ? values.reduce((a, b) => a + b, 0) : values[topic];
+    const totals = STANDS.map(({ key }) => value(agreement[key]));
+    const best = Math.max(...totals);
+    const shares = totals.map((total) => total / (1000 * count));
+    // A small overall lead can disappear at one decimal place. Only show
+    // the extra digit when a lower score would look tied for first.
+    const leading = tenths.format(best / (1000 * count));
+    const nearTie = shares.some((share, i) => totals[i] < best && tenths.format(share) === leading);
+    const format = nearTie ? hundredths : tenths;
+    const kept = !overall && resident?.delegate[topic] === null;
+    const standIn = !resident || overall ? null : resident.delegate[topic] ?? resident.representative;
+    const scores = STANDS.map((stand, i) => {
+      const id = resident && (stand.key === "delegate" ? standIn : resident[stand.key] ?? resident.representative);
+      const name = id === null ? stand.label : `${stand.label} · Resident ${id}`;
+      return {
+        ...stand,
+        name,
+        share: shares[i],
+        text: format.format(shares[i]),
+        highest: totals[i] === best,
+        matches: value(scored[stand.key]),
+      };
+    });
+    return { label, overall, kept, standIn, scores, scoredTotal: count * scoredPerTopic };
+  });
+}
 
-  const summary = [
-    resident.proxy === null ? "would keep their representative over any one proxy" : `personal proxy: resident ${resident.proxy}`,
-    delegates.size === 0
-      ? "would keep their representative on every topic"
-      : `per topic: hands ${resident.delegate.filter((value) => value !== null).length} of ${topics.length} to ${delegates.size} ${delegates.size === 1 ? "person" : "different people"}`,
-  ];
+type ComparisonRow = ReturnType<typeof comparisonRows>[number];
 
+function Percentage({ score }: { score: ComparisonRow["scores"][number] }) {
   return (
-    <div>
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <p className="text-[0.9375rem] text-story-ink">
-          <span className="font-semibold">Resident {resident.id}</span>
-          <span className="text-story-ink-2">
-            {" "}
-            · {resident.district} · representative: resident {resident.representative}
-          </span>
-          <span className="block text-[0.8125rem] text-story-ink-2">{summary.join(" · ")}</span>
-        </p>
-        <button
-          type="button"
-          onClick={() => setIndex((index + 1) % residents.length)}
-          className="rounded-full px-3 py-1 text-[0.8125rem] text-story-ink-2 ring-1 ring-story-grid hover:text-story-ink hover:ring-story-axis"
-        >
-          Another resident
-        </button>
-      </div>
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[0.8125rem] text-story-ink-2" aria-label="Legend">
-        <li className="flex items-center gap-2">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: color.representative }} />
-          Their representative
-        </li>
-        <li className="flex items-center gap-2">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: color.proxy }} />
-          Their personal proxy, one person for every topic
-        </li>
-        <li className="flex items-center gap-2">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-full" style={{ background: color.delegate }} />
-          The person they hand that topic to
-        </li>
-      </ul>
-      <div className="relative mt-4 [--label:0rem] sm:[--label:11rem]">
-        {[0, 0.25, 0.5, 0.75, 1].map((tick) => (
-          <div
-            key={tick}
-            aria-hidden="true"
-            className="absolute top-0 bottom-6 w-px bg-story-grid"
-            style={{ left: `calc(${LABEL_COLUMN} + (100% - ${LABEL_COLUMN}) * ${tick})` }}
-          />
+    <span
+      className={cn("inline-block rounded px-1.5 py-0.5 tabular-nums", score.highest && "font-semibold")}
+      style={score.highest ? { backgroundColor: `color-mix(in srgb, ${score.color} 15%, transparent)` } : undefined}
+    >
+      {score.text}
+      {score.highest && <span className="sr-only"> (highest agreement)</span>}
+    </span>
+  );
+}
+
+function dataTable(rows: ComparisonRow[], resident: ResidentProfile | null, subject: string): DataTableProps {
+  return {
+    caption: `${subject} — agreement on new questions and matches on the scored questions`,
+    columns: [
+      { key: "topic", label: "Topic" },
+      { key: "representative", label: resident ? `Representative (${resident.representative})` : "Representative", numeric: true },
+      {
+        key: "proxy",
+        label: !resident ? "Personal proxy" : resident.proxy === null ? "Proxy (kept representative)" : `Personal proxy (${resident.proxy})`,
+        numeric: true,
+      },
+      ...(resident ? [{ key: "person", label: "Topic choice" }] : []),
+      { key: "delegate", label: "One per topic", numeric: true },
+      ...STANDS.map(({ key, label }) => ({ key: `scored_${key}`, label: `Scored · ${label}`, numeric: true })),
+    ],
+    rows: rows.map(({ label, standIn, kept, scores, scoredTotal }) => {
+      const row: DataTableProps["rows"][number] = {
+        topic: label,
+        person: standIn === null ? "—" : kept ? `Kept with representative ${standIn}` : `Resident ${standIn}`,
+      };
+      for (const score of scores) {
+        row[score.key] = <Percentage score={score} />;
+        row[`scored_${score.key}`] = `${score.matches.toLocaleString("en-US")} of ${scoredTotal.toLocaleString("en-US")}`;
+      }
+      return row;
+    }),
+  };
+}
+
+// On small screens give the dots a full-width track below the numbers.
+const ROW = "grid items-center gap-x-3 grid-cols-1 @sm:grid-cols-[minmax(0,1fr)_12rem] @xl:grid-cols-[10.5rem_minmax(0,1fr)_12rem]";
+const TRACK = "relative col-span-full row-start-3 @sm:row-start-2 @xl:col-span-1 @xl:col-start-2 @xl:row-start-1";
+const VALUES = "grid grid-cols-3 text-right @max-sm:text-left";
+
+function AgreementPlot({ rows, subject }: { rows: ComparisonRow[]; subject: string }) {
+  return (
+    <div className="mt-4 @container">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-story-ink-2" aria-label="Dots from top to bottom">
+        {STANDS.map((stand) => (
+          <li key={stand.key} className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: stand.color }} />
+            {stand.label}
+          </li>
         ))}
-        <ul className="relative">
-          {row("All eight topics", overall, undefined, true)}
-        </ul>
-        <ul
-          className="relative flex flex-wrap gap-x-3 gap-y-1 pb-1 text-[0.8125rem] text-story-ink-2 tabular-nums"
-          // Each item's halo starts a quarter rem early, so its text lines up with the plot
-          style={{ marginLeft: `calc(${LABEL_COLUMN} - 0.25rem)` }}
-          aria-label="Averaged over the eight topics"
-        >
-          {overall.map((dot) => (
-            <li key={dot.stand} className="flex items-center gap-1.5 bg-story-surface px-1">
-              <span aria-hidden="true" className="inline-block size-2 rounded-full" style={{ background: color[dot.stand] }} />
-              {STAND_NAMES[dot.stand]}
-              <span className="font-semibold text-story-ink">{share(dot.value)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="relative my-1.5 border-t border-story-grid" style={{ marginLeft: 0 }} aria-hidden="true" />
-        <ul className="relative space-y-1">
-          {topics.map((topic, topicIndex) => {
-            const delegate = resident.delegateAgree[topicIndex];
-            const dots: Dot[] = [
-              {
-                stand: "representative",
-                value: resident.representativeAgree[topicIndex],
-                title: `Representative ${resident.representative}`,
-              },
-            ];
-            if (resident.proxy !== null && resident.proxyAgree) {
-              dots.push({
-                stand: "proxy",
-                value: resident.proxyAgree[topicIndex],
-                title: `Personal proxy, resident ${resident.proxy}`,
-              });
-            }
-            if (delegate !== null) {
-              dots.push({ stand: "delegate", value: delegate, title: `Resident ${resident.delegate[topicIndex]}` });
-            }
-            return (
-              <React.Fragment key={topic}>
-                {row(topic, dots, delegate === null ? "kept with representative" : undefined)}
-              </React.Fragment>
-            );
-          })}
-        </ul>
-        <div
-          className="relative mt-2 h-4 text-[0.6875rem] text-story-muted tabular-nums"
-          style={{ marginLeft: LABEL_COLUMN }}
-          aria-hidden="true"
-        >
-          {[0, 25, 50, 75, 100].map((tick) => (
+      </ul>
+      <div className={cn(ROW, "mt-3 text-[0.6875rem] text-story-muted")} aria-hidden="true">
+        <span className="hidden @sm:block">Topic</span>
+        <div className={cn(TRACK, "h-6 tabular-nums")}>
+          {TICKS.map((tick) => (
             <span
               key={tick}
-              className="absolute top-0"
-              style={{
-                left: `${tick}%`,
-                transform: tick === 0 ? "none" : tick === 100 ? "translateX(-100%)" : "translateX(-50%)",
-              }}
+              className="absolute top-1/2 -translate-y-1/2"
+              style={{ left: `${tick}%`, transform: `translateX(-${tick === 0 || tick === 100 ? tick : 50}%)` }}
             >
               {tick}%
             </span>
           ))}
         </div>
-        <p className="mt-1 text-right text-xs text-story-muted">
-          How often each would vote as the resident would on a new question ({questions.toLocaleString("en-US")} per
-          topic)
-        </p>
+        <div className={VALUES}>
+          {STANDS.map(({ key, short }) => <span key={key} className="px-1.5">{short}</span>)}
+        </div>
       </div>
+      <ul aria-label={`Agreement for ${subject}`} className="text-[0.8125rem] text-story-ink">
+        {rows.map(({ label, overall, kept, standIn, scores }) => (
+          <li
+            key={label}
+            className={cn(
+              ROW, "border-t border-story-grid/60 pt-2 last:border-b @xl:py-0",
+              overall && "font-semibold [&+li]:border-story-axis"
+            )}
+          >
+            <span className="leading-tight">
+              {label}
+              {kept && <span className="block text-[0.6875rem] text-story-muted">Kept with representative {standIn}</span>}
+            </span>
+            <span className={cn(TRACK, "h-11 @xl:h-12")} aria-hidden="true">
+              {TICKS.map((tick) => (
+                <span key={tick} className="absolute inset-y-0 w-px bg-story-grid/80" style={{ left: `${tick}%` }} />
+              ))}
+              {scores.map((score, i) => (
+                <span
+                  key={score.key}
+                  title={`${score.name} · ${score.text}`}
+                  className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full motion-safe:transition-[left] motion-safe:duration-300"
+                  style={{ left: `${score.share * 100}%`, top: `calc(50% + ${(i - 1) * 12}px)`, background: score.color }}
+                />
+              ))}
+            </span>
+            <span className={VALUES}>
+              {scores.map((score) => (
+                <span key={score.key} className="whitespace-nowrap">
+                  <span className="sr-only">{score.name} </span>
+                  <span aria-hidden="true" className="inline-block size-2 rounded-full @sm:hidden" style={{ background: score.color }} />
+                  <Percentage score={score} />
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-story-muted">Shading marks the highest agreement in each row, including ties.</p>
     </div>
+  );
+}
+
+export function OneResidentChart({ number, topics, questions, scoredPerTopic, turnout, residents, aggregate }: ChartProps) {
+  const [index, setIndex] = React.useState<number | null>(0);
+  const resident = index === null ? null : residents[index];
+  const subject = resident ? `Resident ${resident.id}` : `${aggregate.count}-resident average`;
+  // The first retained topic in the deterministic browsing order illustrates
+  // how one person can fill two roles. Keep the full set browsable as well.
+  const example = residents.findIndex((r, i) => i > 0 && r.delegate.includes(null));
+  const choices = example > 0 ? [0, example, null] : [0, null];
+  const delegated = resident?.delegate.filter((id) => id !== null) ?? [];
+  const people = new Set(delegated).size;
+  const rows = comparisonRows(topics, scoredPerTopic, aggregate, resident);
+  const [rep, proxy, split] = rows[0].scores;
+  return (
+    <EssayFigure
+      number={number}
+      caption={
+        <>
+          {resident?.proxy === null ? (
+            <>Resident {resident.id} keeps their representative instead of choosing a personal proxy.
+              Both give {rep.text} agreement, compared with {split.text} when choosing by topic.</>
+          ) : (
+            <>{resident ? `For resident ${resident.id}` : `Across these ${aggregate.count} residents`}, agreement averages{" "}
+              {rep.text} with the district representative, {proxy.text} with one personal proxy and{" "}
+              {split.text} when choosing by topic.</>
+          )}{" "}
+          Each dot shows how often the stand-in and resident would vote alike on new questions.
+          A topic kept with the representative counts at the representative’s rate.
+        </>
+      }
+      table={dataTable(rows, resident, subject)}
+      method={
+        <>
+          <p>
+            At {turnout} turnout, residents compare past voting records. They keep their representative if nobody
+            scores higher, or if they have no record to compare. The model tests agreement on{" "}
+            {questions.toLocaleString("en-US")} new questions per topic. Each topic counts equally in the top row.
+          </p>
+          <p>
+            The average includes the {aggregate.count} residents who chose a personal proxy and at least one topic
+            delegate. Among them, resident {residents[0].id} was closest to the middle across four measures taken
+            together. These were agreement with their representative, the change from choosing a proxy, the further
+            change from choosing by topic, and the number of past votes they cast. “Another resident” cycles through
+            all {residents.length} residents who delegated at least one topic.
+          </p>
+          <p>
+            The dots compare how the two people would vote on the same new questions. Later figures follow whose
+            ballot actually counted when a resident skipped a vote. The data table also shows matches on the
+            city’s {scoredPerTopic} scored questions per topic. Those questions were held out of the choice, and
+            their smaller sample makes the results more sensitive to chance.
+          </p>
+        </>
+      }
+    >
+      <h3 className="text-base font-semibold text-story-ink">{ESSAY_FIGURES["one-resident"].caption}</h3>
+      <p className="mt-1 text-xs text-story-muted">{questions.toLocaleString("en-US")} new questions per topic · {turnout} turnout</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Choose a resident or the average">
+        {choices.map((choice) => (
+          <button
+            key={choice ?? "average"}
+            type="button"
+            aria-pressed={index === choice}
+            onClick={() => setIndex(choice)}
+            className={cn(
+              "rounded-full px-3 py-1 text-[0.8125rem] tabular-nums ring-1 transition-colors",
+              index === choice
+                ? "bg-story-ink text-story-surface ring-story-ink"
+                : "text-story-ink-2 ring-story-grid hover:text-story-ink hover:ring-story-axis"
+            )}
+          >
+            {choice === null ? `${aggregate.count}-resident average` : `Resident ${residents[choice].id}`}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setIndex(((index ?? 0) + 1) % residents.length)}
+          className="rounded-full px-3 py-1 text-[0.8125rem] text-story-ink-2 ring-1 ring-story-grid hover:text-story-ink hover:ring-story-axis sm:ml-auto"
+        >
+          Another resident
+        </button>
+      </div>
+      <p className="mt-3 text-[0.8125rem] text-story-ink-2" aria-live="polite" aria-atomic="true">
+        {resident ? (
+          <>
+            <span className="font-semibold text-story-ink">{subject}</span> · District {resident.district} · Representative {resident.representative}
+            {resident.proxy === null ? " · Kept representative instead of a proxy" : ` · Proxy ${resident.proxy}`}
+            {" · "}{delegated.length} of {topics.length} topics delegated to {people} {people === 1 ? "person" : "people"}
+          </>
+        ) : (
+          <>Average for the {aggregate.count} residents who chose a personal proxy and delegated at least one topic.</>
+        )}
+      </p>
+      <AgreementPlot rows={rows} subject={subject} />
+    </EssayFigure>
   );
 }

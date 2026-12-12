@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { SweepsExplorer } from "@/components/liquid/essay/charts/sweeps-explorer";
 import { EssayFigure } from "@/components/liquid/essay/essay-figure";
-import { formatValue } from "@/lib/liquid/essay/arrangements";
+import { formatLevel, formatValue } from "@/lib/liquid/essay/arrangements";
 import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
 import {
   SWEEP_ARRANGEMENTS,
@@ -20,78 +20,78 @@ const FAMILIES: Array<{ key: string; label: string; main: string; question: stri
   {
     key: "record_length",
     label: "Record length",
-    main: "50 past questions per topic (main run)",
-    question: "How long a city should run as representative democracy before delegation pays.",
+    main: "50 per topic",
+    question: "Vary the number of past questions per topic available to help residents choose.",
   },
   {
     key: "turnout_spread",
     label: "Uneven turnout",
-    main: "As uneven as Geneva, logit SD 2.81 (main run)",
-    question: "How much of the gain comes from frequent voters standing in for rare ones.",
+    main: "Geneva pattern",
+    question: "Keep average turnout fixed and change how much voting rates differ across residents.",
   },
   {
     key: "belief_structure",
-    label: "How views hang together",
-    main: "Fitted to the survey (main run)",
-    question: "Whether per-topic delegation needs views that are not all on one axis.",
+    label: "How views align",
+    main: "Survey fit",
+    question: "Compare the survey fit with three synthetic populations whose views line up in different ways.",
   },
   {
     key: "city_size",
     label: "City size",
-    main: "500 residents (main run)",
-    question: "Whether a larger pool of candidates helps, while each representative still serves 100.",
+    main: "500 residents",
+    question: "Change the number of residents while keeping 100 per district.",
   },
   {
     key: "interest",
-    label: "Interest-driven turnout",
-    main: "None (main run)",
-    question: "Whether choosing by record still works when you delegate where your own record is thinnest.",
+    label: "Topic interest",
+    main: "No effect",
+    question: "Make residents more likely to vote on the topics they care about most.",
   },
   {
     key: "router_error",
     label: "Router error",
-    main: "Exact routing (main run)",
-    question: "Whether the routing errors of categories in people's own words erase the gain.",
+    main: "Exact routing",
+    question: "Change how often the router makes a mistake and where a misdirected vote goes.",
   },
   {
     key: "trust_margin",
     label: "Trust margin",
-    main: "None: a delegate need only beat the representative (main run)",
-    question: "How much better a stranger must look before people leave someone they know.",
+    main: "No margin",
+    question: "Require a candidate to beat the representative’s estimated agreement by a minimum margin.",
   },
   {
     key: "judging",
-    label: "How candidates are judged",
-    main: "On the topic's record only (main run)",
-    question: "What judging by general agreement gains on thin topics, against how much it re-bundles delegations.",
+    label: "Judging candidates",
+    main: "This topic only",
+    question: "Let residents use evidence from other topics when choosing a delegate for one topic.",
   },
   {
     key: "willing",
     label: "Who will serve",
-    main: "Everyone (main run)",
-    question: "Whether delegation still works when few residents publish their records.",
+    main: "Everyone",
+    question: "Limit the pool of delegates to residents willing to publish their voting records.",
   },
 ];
 
 /** Readable names for points whose stored label is technical. */
 const POINT_LABELS: Record<string, string> = {
-  "turnout_spread.logit_sd_1_0": "More even, logit SD 1.0",
-  "turnout_spread.logit_sd_3_5": "Less even, logit SD 3.5",
+  "turnout_spread.logit_sd_1_0": "More even",
+  "turnout_spread.logit_sd_3_5": "Less even",
   "record_length.10_per_topic": "10 per topic",
   "record_length.20_per_topic": "20 per topic",
   "record_length.100_per_topic": "100 per topic",
-  "belief_structure.one_factor_matched_to_ces_0_87": "One factor, matched to the survey (0.87)",
-  "belief_structure.one_strong_factor_0_95": "One strong factor (0.95)",
+  "belief_structure.one_factor_matched_to_ces_0_87": "One axis (0.87)",
+  "belief_structure.one_strong_factor_0_95": "Stronger axis (0.95)",
   "belief_structure.two_blocks_of_four": "Two blocks of four topics",
   "interest.moderate_spread_1_0": "Moderate",
   "interest.strong_spread_2_0": "Strong",
-  "router_error.measured_rates_related_topic": "Measured rates, related topic",
-  "router_error.measured_rates_random_topic": "Measured rates, random topic",
-  "router_error.three_times_the_rates_related_topic": "Three times the rates, related topic",
+  "router_error.measured_rates_related_topic": "Measured · related topic",
+  "router_error.measured_rates_random_topic": "Measured · random topic",
+  "router_error.three_times_the_rates_related_topic": "Triple · related topic",
   "trust_margin.5_points": "5 points",
   "trust_margin.10_points": "10 points",
-  "trust_margin.each_resident_s_own_0_to_10_points": "Each resident's own, 0 to 10 points",
-  "judging.also_by_other_topics": "Also by their other topics",
+  "trust_margin.each_resident_s_own_0_to_10_points": "0–10 points per resident",
+  "judging.also_by_other_topics": "Include other topics",
   "willing.a_fifth_of_residents": "A fifth of residents",
 };
 
@@ -153,11 +153,11 @@ function seriesValues(
   return out;
 }
 
-/** Figure 13: every sweep point across the dial. */
+/** Figure 14: every sweep point across the dial. */
 export function SweepsFigure({ model, number }: { model: ModelData; number: number }) {
   const indexes = standInLevels(model);
   const levels = levelValues(model, indexes);
-  const quoted = model.levels.indexOf(model.quoted_level);
+  const initial = Number(model.quoted_level);
   const byKey = new Map(model.sweeps.map((point) => [point.point, point]));
 
   const families: SweepFamily[] = FAMILIES.map((family) => {
@@ -176,7 +176,7 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
     const series: SweepSeries[] = [
       {
         key: "main",
-        label: family.main,
+        label: `${family.main} (main)`,
         baseline: true,
         values: seriesValues(mainBased, indexes, true, arrangements),
       },
@@ -196,7 +196,7 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
   });
 
   const at = (values: Array<number | null>, format: "percent" | "points" | "count") => {
-    const value = values[indexes.indexOf(quoted)];
+    const value = values[levels.indexOf(initial)];
     return value === null || value === undefined ? "—" : formatValue(value, format);
   };
   const cities = model.sweeps[0].cities;
@@ -206,25 +206,38 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
   return (
     <EssayFigure
       number={number}
-      caption={
+      caption={ESSAY_FIGURES["sweeps-explorer"].caption}
+      method={
         <>
-          {ESSAY_FIGURES["sweeps-explorer"].caption} Each sweep point changes one assumption and runs on the same{" "}
-          {cities} cities; the ink line is the main run on those cities. Every point was run with one stand-in
-          per topic, with and without the representative&apos;s ballot as the fallback; the personal proxy was run
-          only for {proxyFamilies}. The belief-structure points other than the one-factor match were run against
-          that point rather than the main run, and the same cities make them comparable here. The data table
-          gives every point at {Math.round(Number(model.quoted_level) * 100)}% turnout for one per topic with the
-          representative&apos;s ballot as the fallback, and the personal proxy&apos;s lead where it was run.
+          <p>
+            Each variation changes one assumption. Every line averages the same {cities} simulated cities.
+            The dark line keeps the original settings. In the overview, the other lines show the lowest
+            and highest averages across variations at each turnout. Different variations can set those limits.
+          </p>
+          <p>
+            With one delegate per topic, the representative casts the ballot when nobody in the chain
+            votes. With no backup, that ballot goes uncast. The personal proxy also has a representative
+            as backup. The model tested the proxy only for {proxyFamilies}.
+          </p>
+          <p>
+            For uneven turnout, the spread of voting rates on the logit scale is 1.0 in the more even
+            cities, 2.81 for the Geneva pattern and 3.5 in the less even cities. For views, the synthetic
+            populations share a one-axis comparison with each other. The dark line still shows the survey fit.
+          </p>
+          <p>
+            View data lists all variations at {formatLevel(initial)} turnout for one delegate per topic
+            with a representative as backup. It also gives the proxy’s lead wherever tested.
+          </p>
         </>
       }
       table={{
-        caption: `Every sweep point at ${Math.round(Number(model.quoted_level) * 100)}% turnout, representative fallback`,
+        caption: `All variations at ${formatLevel(initial)} turnout, one per topic with representative backup`,
         columns: [
           { key: "family", label: "Assumption" },
           { key: "point", label: "Value" },
           { key: "fidelity", label: "Stand-in fidelity", numeric: true },
-          { key: "lead", label: "Lead over 3", numeric: true },
-          { key: "proxyLead", label: "Personal proxy's lead over 3", numeric: true },
+          { key: "lead", label: "Lead over representative", numeric: true },
+          { key: "proxyLead", label: "Proxy’s lead over representative", numeric: true },
           { key: "overhead", label: "Overhead", numeric: true },
           { key: "concentration", label: "Worst-question share", numeric: true },
           { key: "bundling", label: "Different delegates", numeric: true },
@@ -248,7 +261,7 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
         ),
       }}
     >
-      <SweepsExplorer families={families} levels={levels} />
+      <SweepsExplorer families={families} levels={levels} initial={initial} />
     </EssayFigure>
   );
 }

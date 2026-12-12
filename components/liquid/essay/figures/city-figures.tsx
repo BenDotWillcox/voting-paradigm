@@ -1,8 +1,8 @@
 import * as React from "react";
 
 import { CityLive, type CityLiveLevel } from "@/components/liquid/essay/charts/city-live";
-import { FollowVote, type FollowQuestion } from "@/components/liquid/essay/charts/follow-vote";
-import { OneResidentChart, type ResidentProfile } from "@/components/liquid/essay/charts/one-resident";
+import { FollowVote, type FollowQuestion, type RouteCounts } from "@/components/liquid/essay/charts/follow-vote";
+import { OneResidentChart, type Agreement, type ResidentProfile } from "@/components/liquid/essay/charts/one-resident";
 import { EssayFigure } from "@/components/liquid/essay/essay-figure";
 import { ARRANGEMENTS, formatLevel, formatValue, type ArrangementKey } from "@/lib/liquid/essay/arrangements";
 import { cityLevel, topicLabel, type CityData } from "@/lib/liquid/essay/city-data";
@@ -61,62 +61,63 @@ export function OneResidentFigure({
   }
   const scored = (a: number, b: number, topic: number) =>
     questionsOf[topic].filter((question) => city.views[a][question] === city.views[b][question]).length;
-  /** A share in thousandths as a fraction; null stays null. */
-  const fraction = (value: number | null) => (value === null ? null : value / 1000);
+  // Store whole thousandths and scored counts, so comparisons and ties
+  // use the same integers as the model, even when averaging many residents.
   const required = (values: Array<number | null>, what: string) =>
     values.map((value) => {
       if (value === null) throw new Error(`model-city.json: missing agreement for ${what}`);
-      return value / 1000;
+      return value;
     });
 
   const profiles: ResidentProfile[] = [];
-  const scoredOf = new Map<number, { representative: number[]; proxy: number[] | null; delegate: Array<number | null> }>();
   for (let id = 0; id < city.district.length; id += 1) {
     const delegates = delegateOf[id];
     if (!delegates.some((delegate) => delegate >= 0)) continue;
     const representative = level.representatives[city.district[id]];
     const proxy = proxyOf[id] >= 0 ? proxyOf[id] : null;
+    const repAgreement = required(expected.representative[id], `resident ${id}'s representative`);
+    const repScored = delegates.map((_, topic) => scored(id, representative, topic));
+
+    // A retained topic uses the same person under two arrangements. Apply
+    // that rule once, for the dots, the average and both parts of the table.
     profiles.push({
       id,
-      // The model's districts carry survey codes; the essay numbers them.
-      district: `District ${city.district[id] + 1}`,
+      district: city.district[id] + 1,
       representative,
-      representativeAgree: required(expected.representative[id], `resident ${id}'s representative`),
       proxy,
-      proxyAgree: proxy === null ? null : required(expected.proxy[id], `resident ${id}'s proxy`),
       delegate: delegates.map((delegate) => (delegate >= 0 ? delegate : null)),
-      delegateAgree: expected.delegate[id].map(fraction),
-    });
-    scoredOf.set(id, {
-      representative: Array.from({ length: topics }, (_, topic) => scored(id, representative, topic)),
-      proxy: proxy === null ? null : Array.from({ length: topics }, (_, topic) => scored(id, proxy, topic)),
-      delegate: delegates.map((delegate, topic) => (delegate >= 0 ? scored(id, delegate, topic) : null)),
+      agreement: {
+        representative: repAgreement,
+        proxy: proxy === null ? repAgreement : required(expected.proxy[id], `resident ${id}'s proxy`),
+        delegate: required(
+          delegates.map((delegate, topic) => delegate < 0 ? repAgreement[topic] : expected.delegate[id][topic]),
+          `resident ${id}'s topic choices`
+        ),
+      },
+      scored: {
+        representative: repScored,
+        proxy: proxy === null ? repScored : delegates.map((_, topic) => scored(id, proxy, topic)),
+        delegate: delegates.map((delegate, topic) => delegate < 0 ? repScored[topic] : scored(id, delegate, topic)),
+      },
     });
   }
 
-  // The rule: the city's median case. Of the residents who choose both a
-  // personal proxy and a delegate on at least one topic, the one nearest the
-  // middle on all four of how well their representative fits them, how much
-  // their proxy beats their representative, how their choice per topic
-  // compares with their proxy (a kept topic counts the representative), and
-  // how many past questions they voted on. Each is ranked (ties by resident
-  // number); "nearest" is the largest distance from the middle rank, then the
-  // sum, then the resident number. Sums of whole thousandths, as
-  // scripts/build_liquid_essay_numbers.py computes them.
+  // Match the four-rank rule in scripts/build_liquid_essay_numbers.py.
   const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
   const measured = profiles
     .filter((profile) => profile.proxy !== null)
     .map((profile) => {
-      const id = profile.id;
-      const representative = sum(expected.representative[id] as number[]);
-      const proxy = sum(expected.proxy[id] as number[]);
-      const split = sum(expected.delegate[id].map((value, topic) => value ?? (expected.representative[id][topic] as number)));
+      const representative = sum(profile.agreement.representative);
+      const proxy = sum(profile.agreement.proxy);
+      const split = sum(profile.agreement.delegate);
       return {
         profile,
-        measures: [representative, proxy - representative, split - proxy, sum(votes.record[id])],
+        measures: [representative, proxy - representative, split - proxy, sum(votes.record[profile.id])],
       };
     });
-  if (measured.length === 0) throw new Error("model-city.json: no resident fits the figure's rule");
+  if (measured.length === 0 || measured.length !== numbers.city.one_or_many.residents) {
+    throw new Error("Figure 1: the number of residents who chose both ways disagrees with essay-numbers.json");
+  }
   const distances = new Map<number, number[]>(measured.map((m) => [m.profile.id, []]));
   for (let k = 0; k < 4; k += 1) {
     [...measured]
@@ -138,76 +139,23 @@ export function OneResidentFigure({
     );
   }
   const rest = profiles.filter((profile) => profile !== picked).sort((a, b) => scramble(a.id) - scramble(b.id));
-  const pickedScored = scoredOf.get(picked.id);
-  if (!pickedScored) throw new Error("model-city.json: the picked resident has no scored agreement");
-
-  const percent = (value: number | null) => (value === null ? "—" : `${Math.round(value * 100)}%`);
-  const total = perTopic * topics;
-  const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length;
-  // A topic kept with the representative counts the representative.
-  const perTopicChoice = picked.delegateAgree.map((value, topic) => value ?? picked.representativeAgree[topic]);
-  const scoredChoice = pickedScored.delegate.map((count, topic) => count ?? pickedScored.representative[topic]);
-  const scoredShare = (counts: number[] | null) => (counts === null ? null : mean(counts) / perTopic);
+  // Only compare the same residents in all three columns. Each person
+  // contributes one agreement rate per topic, including retained topics.
+  function totals(field: "agreement" | "scored"): Agreement {
+    const column = (key: keyof Agreement) =>
+      city.topics.map((_, topic) => sum(measured.map(({ profile }) => profile[field][key][topic])));
+    return { representative: column("representative"), proxy: column("proxy"), delegate: column("delegate") };
+  }
   return (
-    <EssayFigure
+    <OneResidentChart
       number={number}
-      caption={
-        <>
-          {ESSAY_FIGURES["one-resident"].caption} In the example city at {Math.round(Number(city.quoted_level) * 100)}%
-          turnout, each stand-in chosen by record with the representative fallback. Agreement is measured on{" "}
-          {city.agreement_questions.toLocaleString("en-US")} new questions per topic drawn from the model, as the
-          perfect-information choice is, not on the city&apos;s {perTopic} scored questions per topic: on so few,
-          much of the difference between topics is chance. The top row averages the eight topics; the data table
-          adds the scored questions, which the choice of stand-in never saw. The first resident shown is the
-          city&apos;s median case: of the {measured.length} who choose both a personal proxy and a delegate, the one
-          nearest the middle on how well their representative fits them, how much their proxy beats their
-          representative, how their delegates per topic compare with their proxy, and how much they have voted.
-          &ldquo;Another resident&rdquo; steps through the other {rest.length} who delegate.
-        </>
-      }
-      table={{
-        caption: `Resident ${picked.id}: agreement on new questions and on the scored questions`,
-        columns: [
-          { key: "topic", label: "Topic" },
-          { key: "representative", label: `Representative (resident ${picked.representative})`, numeric: true },
-          {
-            key: "proxy",
-            label: picked.proxy === null ? "Personal proxy (none)" : `Personal proxy (resident ${picked.proxy})`,
-            numeric: true,
-          },
-          { key: "delegate", label: "Delegate" },
-          { key: "delegate_agree", label: "Delegate's agreement", numeric: true },
-          { key: "scored_representative", label: `Scored: representative`, numeric: true },
-          { key: "scored_proxy", label: "Scored: personal proxy", numeric: true },
-          { key: "scored_delegate", label: "Scored: delegate", numeric: true },
-        ],
-        rows: [
-          {
-            topic: "All eight topics",
-            representative: percent(mean(picked.representativeAgree)),
-            proxy: percent(picked.proxyAgree ? mean(picked.proxyAgree) : null),
-            delegate: "per topic",
-            delegate_agree: percent(mean(perTopicChoice)),
-            scored_representative: `${percent(scoredShare(pickedScored.representative))} of ${total}`,
-            scored_proxy: pickedScored.proxy === null ? "—" : `${percent(scoredShare(pickedScored.proxy))} of ${total}`,
-            scored_delegate: `${percent(scoredShare(scoredChoice))} of ${total}`,
-          },
-          ...city.topics.map((topic, index) => ({
-            topic: topicLabel(topic),
-            representative: percent(picked.representativeAgree[index]),
-            proxy: percent(picked.proxyAgree ? picked.proxyAgree[index] : null),
-            delegate: picked.delegate[index] === null ? "kept" : `Resident ${picked.delegate[index]}`,
-            delegate_agree: percent(picked.delegateAgree[index]),
-            scored_representative: `${pickedScored.representative[index]} of ${perTopic}`,
-            scored_proxy: pickedScored.proxy === null ? "—" : `${pickedScored.proxy[index]} of ${perTopic}`,
-            scored_delegate:
-              pickedScored.delegate[index] === null ? "kept" : `${pickedScored.delegate[index]} of ${perTopic}`,
-          })),
-        ],
-      }}
-    >
-      <OneResidentChart topics={city.topics.map(topicLabel)} questions={city.agreement_questions} residents={[picked, ...rest]} />
-    </EssayFigure>
+      topics={city.topics.map(topicLabel)}
+      questions={city.agreement_questions}
+      scoredPerTopic={perTopic}
+      turnout={formatLevel(Number(city.quoted_level))}
+      residents={[picked, ...rest]}
+      aggregate={{ count: measured.length, agreement: totals("agreement"), scored: totals("scored") }}
+    />
   );
 }
 
@@ -218,10 +166,11 @@ const LIVE: ArrangementKey[] = [
   "liquid_representative_fallback",
   "liquid_abstention_fallback",
   "perfect_representative_fallback",
+  "perfect_proxy_representative_fallback",
 ];
 
 /** Figure 6: the example city, resident by resident, across the dial. */
-export function CityLiveFigure({ city, number }: { city: CityData; number: number }) {
+export function CityLiveFigure({ city, number, initialResident }: { city: CityData; number: number; initialResident: number }) {
   const levelKeys = city.levels.filter((level) => level !== "everyone");
   const quoted = cityLevel(city, city.quoted_level);
   // Fixed positions: by district, then by voting rate at the quoted level.
@@ -257,10 +206,27 @@ export function CityLiveFigure({ city, number }: { city: CityData; number: numbe
       number={number}
       caption={
         <>
-          {ESSAY_FIGURES["city-live"].caption} {districts.length} districts of{" "}
-          {Math.round(city.district.length / districts.length)} residents. A dot&apos;s color is that
-          resident&apos;s stand-in fidelity: of the questions they skip, the share where the ballot counted for them
-          matches what they would have chosen.
+          {ESSAY_FIGURES["city-live"].caption} At {formatLevel(Number(city.quoted_level))} turnout, agreement in
+          this city rises from {formatValue(fidelity(levels[levelKeys.indexOf(city.quoted_level)], LIVE[0]), "percent")} with
+          a representative to {formatValue(fidelity(levels[levelKeys.indexOf(city.quoted_level)], PROXY), "percent")} with a personal proxy.
+        </>
+      }
+      method={
+        <>
+          <p>
+            Each dot stays in the same district and position. Within each district, residents are ordered by voting
+            rate at the starting turnout, from least frequent at the top left to most frequent at the bottom right.
+            The selected resident starts with the example from Figure 1.
+          </p>
+          <p>
+            Darker dots mean a closer match. A resident who votes on every question has no skipped questions to score.
+            The city and district rates count every skipped question equally, so residents who skip more questions
+            contribute more. These results describe one simulated city. Figure 7 averages across cities.
+          </p>
+          <p>
+            Under every rule here, residents can vote directly. If a chain ends without a vote, the representative
+            steps in unless the rule specifies abstention. Perfect information uses residents’ true views to choose.
+          </p>
         </>
       }
       table={{
@@ -283,6 +249,7 @@ export function CityLiveFigure({ city, number }: { city: CityData; number: numbe
         comparator="representative_with_direct"
         levels={levels}
         initialLevel={levelKeys.indexOf(city.quoted_level)}
+        initialResident={initialResident}
         initialArrangement={PROXY}
       />
     </EssayFigure>
@@ -355,12 +322,14 @@ export function FollowVoteFigure({ city, number }: { city: CityData; number: num
       }
     });
     const examples: FollowQuestion["examples"] = {};
-    for (const outcome of ["own", "delegate", "chain", "fallback", "kept"] as FollowOutcome[]) {
+    for (const outcome of ["own", "delegate", "chain", "fallback", "kept", "none"] as FollowOutcome[]) {
       const pool = bestTrace
         .filter((example) => example.outcome === outcome)
         .sort(
           (a, b) =>
-            (outcome === "chain" ? b.chain.length - a.chain.length : 0) || scramble(a.resident) - scramble(b.resident)
+            (outcome === "chain" ? b.chain.length - a.chain.length : 0) ||
+            (outcome === "fallback" ? Number(b.end === "loop") - Number(a.end === "loop") || a.resident - b.resident : 0) ||
+            scramble(a.resident) - scramble(b.resident)
         )
         .slice(0, EXAMPLES_PER_OUTCOME);
       if (pool.length) examples[outcome] = pool;
@@ -368,6 +337,15 @@ export function FollowVoteFigure({ city, number }: { city: CityData; number: num
     return { question: best, topic: topicLabel(topic), examples };
   });
 
+  // The shares in the essay are for all delegated votes, not the eight illustrative questions.
+  const totals: RouteCounts = { delegate: 0, chain: 0, fallback: 0 };
+  for (const examples of traces.values()) {
+    for (const example of examples) {
+      if (example.chain.length < 2) continue;
+      if (example.outcome === "chain" || example.outcome === "delegate") totals[example.outcome]++;
+      else totals.fallback++; // Nobody on the chain votes, even if the representative is absent.
+    }
+  }
   const counts = questions.map((question) => {
     const traced = trace(question.question);
     const count = (outcome: FollowOutcome) => traced.filter((example) => example.outcome === outcome).length;
@@ -377,12 +355,24 @@ export function FollowVoteFigure({ city, number }: { city: CityData; number: num
   return (
     <EssayFigure
       number={number}
-      caption={
+      caption={ESSAY_FIGURES["follow-one-vote"].caption}
+      method={
         <>
-          {ESSAY_FIGURES["follow-one-vote"].caption} The example city at{" "}
-          {Math.round(Number(city.quoted_level) * 100)}% turnout under liquid democracy with the representative
-          fallback. For each topic the figure uses the scored question on which the most residents&apos; votes pass
-          along a chain of two or more delegates; every traced ballot agrees with the one the model recorded.
+          <p>
+            The percentages cover all {city.question_topic.length} scored questions at {formatLevel(Number(city.quoted_level))} turnout.
+            They exclude votes residents cast themselves and topics kept with a representative. Of the delegated votes,{" "}
+            {totals.delegate.toLocaleString("en-US")} reached the first delegate, {totals.chain.toLocaleString("en-US")} reached
+            a later voter, and {totals.fallback.toLocaleString("en-US")} reached no voter in the chain.
+          </p>
+          <p>
+            If no delegate votes, the original resident’s representative steps in. If that representative is absent,
+            no ballot counts. The three percentages open examples from the same civil rights question.
+            “Explore other votes” includes direct votes and topics kept with a representative.
+          </p>
+          <p>
+            For each topic we picked the question with the most votes decided beyond the first delegate.
+            The table counts all residents on those eight questions. The model checks every path against the recorded ballot.
+          </p>
         </>
       }
       table={{
@@ -407,7 +397,7 @@ export function FollowVoteFigure({ city, number }: { city: CityData; number: num
         })),
       }}
     >
-      <FollowVote questions={questions} />
+      <FollowVote questions={questions} counts={totals} turnout={Number(city.quoted_level)} />
     </EssayFigure>
   );
 }

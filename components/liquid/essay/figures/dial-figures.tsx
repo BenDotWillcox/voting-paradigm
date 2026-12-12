@@ -1,6 +1,8 @@
 import * as React from "react";
 
-import { DialLines, type DialLine } from "@/components/liquid/essay/charts/dial-lines";
+import type { DialLine } from "@/components/liquid/essay/charts/dial-lines";
+import { RecordAgreement, type RecordPanel } from "@/components/liquid/essay/charts/record-agreement";
+import { ConcentrationTrends, FidelityTrends } from "@/components/liquid/essay/charts/turnout-comparison";
 import { EssayFigure } from "@/components/liquid/essay/essay-figure";
 import type { DataTableProps } from "@/components/story/story-figure";
 import { ARRANGEMENTS, formatLevel, formatValue, type ArrangementKey, type ValueFormat } from "@/lib/liquid/essay/arrangements";
@@ -60,11 +62,11 @@ export function AcrossCitiesFigure({ model, number }: { model: ModelData; number
   const indexes = standInLevels(model);
   const levels = levelValues(model, indexes);
   const lines = [
-    arrangementLine(model, indexes, "perfect_representative_fallback", "stand_in_fidelity"),
-    arrangementLine(model, indexes, "perfect_proxy_representative_fallback", "stand_in_fidelity"),
+    arrangementLine(model, indexes, "representative_with_direct", "stand_in_fidelity", "Representative"),
     arrangementLine(model, indexes, "proxy_representative_fallback", "stand_in_fidelity"),
     arrangementLine(model, indexes, "liquid_representative_fallback", "stand_in_fidelity"),
-    arrangementLine(model, indexes, "representative_with_direct", "stand_in_fidelity"),
+    arrangementLine(model, indexes, "perfect_proxy_representative_fallback", "stand_in_fidelity"),
+    arrangementLine(model, indexes, "perfect_representative_fallback", "stand_in_fidelity"),
   ];
   // Every arrangement runs on the same cities, so the spread that matters is
   // of the city-by-city difference, not of each line (whose bands overlap).
@@ -83,122 +85,133 @@ export function AcrossCitiesFigure({ model, number }: { model: ModelData; number
     row.proxy_lead = proxyLead[index];
     row.topic_lead = topicLead[index];
   });
+  const gain = (key: string, label: string, range: string[]) => ({
+    label,
+    range,
+    mean: pick(model.main.contrasts[key].stand_in_fidelity.mean, indexes)
+      .map((value) => value === null ? "—" : formatValue(value, "points")),
+  });
   return (
     <EssayFigure
       number={number}
-      caption={
+      caption={ESSAY_FIGURES["across-cities"].caption}
+      method={
         <>
-          {ESSAY_FIGURES["across-cities"].caption} Both choices have the representative fallback. Lines are
-          averages over {model.cities} cities; the data table adds liquid democracy with the abstention
-          fallback and the middle 95% of each choice&apos;s city-by-city lead over representative democracy
-          with direct voting.
+          <p>
+            Each line averages the share of skipped questions where the ballot counted for a resident matches
+            their choice. Every arrangement allows direct votes. If no delegate votes, the representative fills in.
+            Dashed lines show what residents could achieve if they knew everyone’s views.
+          </p>
+          <p>
+            We compare each choice with the representative in the same city before finding the middle 95% of gains.
+            The table also includes one delegate per topic with abstention when a chain ends without a vote.
+          </p>
         </>
       }
       table={table}
     >
-      <DialLines
-        levels={levels}
-        lines={lines}
-        yDomain={[0.55, 0.85]}
-        yTicks={[0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85]}
-        format="percent"
-        yLabel="Stand-in fidelity"
-        height={340}
-        maxEndLabels={5}
-        ariaLabel="Stand-in fidelity across turnout for representative democracy with direct voting, a personal proxy, liquid democracy one per topic, and both choices with perfect information"
+      <FidelityTrends
+        levels={levels} lines={lines} initial={Number(model.quoted_level)} cities={model.cities}
+        gains={[gain("proxy_minus_3", "Personal proxy", proxyLead), gain("4_minus_3", "One per topic", topicLead)]}
       />
     </EssayFigure>
   );
 }
 
-/** Figure 3: what the chosen delegates' records promised, and what they delivered. */
+/** Each choice has its own set of residents and topics, including for the representative. */
 export function RecordPromiseFigure({ model, number }: { model: ModelData; number: number }) {
   const indexes = standInLevels(model);
-  const levels = levelValues(model, indexes);
-  const perTopic: ArrangementKey = "liquid_representative_fallback";
-  const proxy: ArrangementKey = "proxy_representative_fallback";
-  const measure = (key: ArrangementKey, name: string) => pick(mainMeasure(model, key, name).mean, indexes);
-  const delegate = ARRANGEMENTS[perTopic].color;
-  const proxyColor = ARRANGEMENTS[proxy].color;
-  const representative = ARRANGEMENTS.representative_with_direct.color;
-  const lines: DialLine[] = [
-    {
-      key: "proxy_estimate",
-      label: "Personal proxy, estimated",
-      color: proxyColor,
-      dashed: true,
-      values: measure(proxy, "chosen_estimate"),
-    },
-    { key: "proxy_delivered", label: "Personal proxy, delivered", color: proxyColor, values: measure(proxy, "chosen_delivered") },
-    {
-      key: "delegate_estimate",
-      label: "Per-topic delegate, estimated",
-      color: delegate,
-      dashed: true,
-      values: measure(perTopic, "chosen_estimate"),
-    },
-    {
-      key: "delegate_delivered",
-      label: "Per-topic delegate, delivered",
-      color: delegate,
-      values: measure(perTopic, "chosen_delivered"),
-    },
-    {
-      key: "representative_estimate",
-      label: "Representative, estimated",
-      color: representative,
-      dashed: true,
-      values: measure(perTopic, "chosen_representative_estimate"),
-    },
-    {
-      key: "representative_delivered",
-      label: "Representative, delivered",
-      color: representative,
-      values: measure(perTopic, "chosen_representative_delivered"),
-    },
+  const panel = (
+    key: "liquid_representative_fallback" | "proxy_representative_fallback",
+    choice: string,
+    scope: string
+  ): RecordPanel => {
+    const { label, color } = ARRANGEMENTS[key];
+    const points = indexes.map((index) => {
+      const value = (measure: string) => {
+        const mean = mainMeasure(model, key, measure).mean[index];
+        if (mean == null) throw new Error(`Missing ${key} ${measure} at turnout ${model.levels[index]}`);
+        return mean;
+      };
+      const estimate = value("chosen_estimate");
+      const delivered = value("chosen_delivered");
+      const repDelivered = value("chosen_representative_delivered");
+      return {
+        level: Number(model.levels[index]),
+        estimate,
+        delivered,
+        repEstimate: value("chosen_representative_estimate"),
+        repDelivered,
+        shortfall: `${((estimate - delivered) * 100).toFixed(1)} pts`,
+        gain: formatValue(delivered - repDelivered, "points"),
+      };
+    });
+    return { label, color, choice, scope, points };
+  };
+  const panels = [
+    panel("liquid_representative_fallback", "Delegate", "Only topics residents handed over"),
+    panel("proxy_representative_fallback", "Proxy", "Only residents who chose a proxy"),
   ];
-  // The representative lines drawn are for the topics handed over one per
-  // topic; the table adds them for the residents who chose a personal proxy.
-  const proxyRepresentative: DialLine[] = [
-    {
-      key: "proxy_representative_estimate",
-      label: "Representative (proxy's residents), estimated",
-      color: representative,
-      dashed: true,
-      values: measure(proxy, "chosen_representative_estimate"),
-    },
-    {
-      key: "proxy_representative_delivered",
-      label: "Representative (proxy's residents), delivered",
-      color: representative,
-      values: measure(proxy, "chosen_representative_delivered"),
-    },
-  ];
+  const table: DataTableProps = {
+    caption: "Estimated and delivered agreement by turnout, with representatives matched to each choice",
+    columns: [
+      { key: "level", label: "Turnout" },
+      { key: "choice", label: "Choice" },
+      { key: "estimate", label: "Estimated", numeric: true },
+      { key: "delivered", label: "Delivered", numeric: true },
+      { key: "repEstimate", label: "Representative estimate", numeric: true },
+      { key: "repDelivered", label: "Representative delivered", numeric: true },
+      { key: "shortfall", label: "Shortfall", numeric: true },
+      { key: "gain", label: "Gain over representative", numeric: true },
+    ],
+    rows: indexes.flatMap((_, index) =>
+      panels.map(({ label, points }) => {
+        const point = points[index];
+        return {
+          level: formatLevel(point.level),
+          choice: label,
+          estimate: formatValue(point.estimate, "percent"),
+          delivered: formatValue(point.delivered, "percent"),
+          repEstimate: formatValue(point.repEstimate, "percent"),
+          repDelivered: formatValue(point.repDelivered, "percent"),
+          shortfall: point.shortfall,
+          gain: point.gain,
+        };
+      })
+    ),
+  };
   return (
     <EssayFigure
       number={number}
       caption={
         <>
-          {ESSAY_FIGURES["record-promise"].caption} Estimates are the corrected ones residents chose by;
-          delivered is how often the chosen person&apos;s ballot (or the representative&apos;s, when they
-          skip) matched on the scored questions, which the choice never saw. The personal proxy&apos;s
-          lines are for residents who chose one; the per-topic and representative lines are for the topics
-          residents handed over one per topic, each with the representative fallback, averaged over{" "}
-          {model.cities} cities. For residents who chose a personal proxy, their representatives&apos;
-          lines are in the data table.
+          {ESSAY_FIGURES["record-promise"].caption} Open circles show corrected estimates, filled circles show
+          agreement on new questions, and horizontal marks show how the same residents’ representatives performed.
+          Averages across {model.cities} simulated cities.
         </>
       }
-      table={levelTable(levels, [...lines, ...proxyRepresentative], "percent", "Estimated and delivered agreement by turnout")}
+      table={table}
+      method={
+        <>
+          <p>
+            Each plot compares the chosen stand-in with the resident’s own representative on the same questions.
+            “One per topic” includes just the topics each resident handed over. “Personal proxy” includes all eight
+            topics for residents who chose a proxy. The two groups can differ.
+          </p>
+          <p>
+            Residents chose using estimates corrected for luck. The model then tested agreement on every scored
+            question in those topics, including questions the resident voted on. None of these questions helped
+            determine the choice. If the stand-in skipped a question, the resident’s representative filled in.
+          </p>
+          <p>
+            The shortfall is estimated agreement minus delivered agreement. The gain is how much more often the
+            stand-in matched the resident than the representative did. Both differences are in percentage points.
+            Select a turnout or tap either plot to update both comparisons.
+          </p>
+        </>
+      }
     >
-      <DialLines
-        levels={levels}
-        lines={lines}
-        yDomain={[0.55, 0.85]}
-        yTicks={[0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85]}
-        format="percent"
-        yLabel="Agreement with the resident"
-        ariaLabel="For delegated topics, the chosen delegates' estimated and delivered agreement, beside the representative's, across turnout"
-      />
+      <RecordAgreement panels={panels} initial={Number(model.quoted_level)} cities={model.cities} />
     </EssayFigure>
   );
 }
@@ -207,63 +220,44 @@ export function RecordPromiseFigure({ model, number }: { model: ModelData; numbe
 export function ConcentrationFigure({ model, number }: { model: ModelData; number: number }) {
   const indexes = standInLevels(model);
   const levels = levelValues(model, indexes);
-  const share = (key: ArrangementKey, measure: string) => pick(mainMeasure(model, key, measure).mean, indexes);
-  const liquid = ARRANGEMENTS.liquid_representative_fallback;
-  const lines: DialLine[] = [
-    {
-      key: "liquid_worst",
-      label: "One per topic, worst question",
-      color: liquid.color,
-      values: share("liquid_representative_fallback", "largest_share_worst"),
-    },
-    {
-      key: "proxy_worst",
-      label: "Personal proxy, worst question",
-      color: ARRANGEMENTS.proxy_representative_fallback.color,
-      values: share("proxy_representative_fallback", "largest_share_worst"),
-    },
-    {
-      key: "liquid_mean",
-      label: "One per topic, average question",
-      color: liquid.color,
-      dashed: true,
-      values: share("liquid_representative_fallback", "largest_share_mean"),
-    },
-    {
-      key: "with_direct_worst",
-      label: "Representative with direct voting, worst",
-      color: ARRANGEMENTS.representative_with_direct.color,
-      values: share("representative_with_direct", "largest_share_worst"),
-    },
+  const comparison = (measure: string) => [
+    arrangementLine(model, indexes, "representative_with_direct", measure, "Representative"),
+    arrangementLine(model, indexes, "proxy_representative_fallback", measure),
+    arrangementLine(model, indexes, "liquid_representative_fallback", measure),
   ];
-  const table = levelTable(levels, lines, "percent", "Largest single decider's share by turnout");
-  const proxyMean = share("proxy_representative_fallback", "largest_share_mean");
-  table.columns.splice(3, 0, { key: "proxy_mean", label: "Personal proxy, average question", numeric: true });
-  table.rows.forEach((row, index) => {
-    const value = proxyMean[index];
-    row.proxy_mean = value === null ? "—" : formatValue(value, "percent");
-  });
-  const representative = mainMeasure(model, "representative", "largest_share_worst").mean[0] ?? 0.2;
+  const lines = comparison("largest_share_worst");
+  const averages = comparison("largest_share_mean");
+  const columns = [lines, averages].flatMap((series, i) =>
+    series.map((line) => ({
+      ...line, key: `${line.key}_${i}`,
+      label: `${line.label}, ${i === 0 ? "most concentrated" : "average"} question`,
+    }))
+  );
+  const representative = mainMeasure(model, "representative", "largest_share_worst").mean[0];
+  if (representative === null) throw new Error("Missing district share in model.json");
   return (
     <EssayFigure
       number={number}
-      caption={
+      caption={ESSAY_FIGURES.concentration.caption}
+      method={
         <>
-          {ESSAY_FIGURES.concentration.caption} Both choices have the representative fallback; the worst
-          question is each city&apos;s most concentrated one. Averages over {model.cities} cities.
+          <p>
+            On each question, find the person who decides the most votes and divide that number by the city’s
+            population. For each city we take either the highest share across questions or the average share,
+            then average those results across {model.cities} cities. The person can change from question to question.
+          </p>
+          <p>
+            The dotted line shows a district representative’s {formatValue(representative, "percent", 0)} share
+            without direct voting. All three colored lines allow residents to vote directly. Both delegation rules
+            use the representative when no delegate votes.
+          </p>
         </>
       }
-      table={table}
+      table={levelTable(levels, columns, "percent", "Largest share decided by one voter, by turnout and arrangement")}
     >
-      <DialLines
-        levels={levels}
-        lines={lines}
-        yDomain={[0, 0.25]}
-        yTicks={[0, 0.05, 0.1, 0.15, 0.2, 0.25]}
-        format="percent"
-        yLabel="Largest single decider's share of a question's votes"
-        references={[{ y: representative, label: "A district representative" }]}
-        ariaLabel="The largest single decider's share of a question's votes across turnout, for liquid democracy one per topic, a personal proxy and representative democracy with direct voting, against a district representative's share"
+      <ConcentrationTrends
+        levels={levels} lines={lines} averages={averages} representative={representative}
+        initial={Number(model.quoted_level)} cities={model.cities}
       />
     </EssayFigure>
   );

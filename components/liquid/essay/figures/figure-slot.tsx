@@ -45,7 +45,7 @@ export async function FigureSlot({ id, number }: { id: EssayFigureId; number: nu
     case "sweeps-explorer":
       return <SweepsFigure model={await loadModel()} number={number} />;
     case "city-live":
-      return <CityLiveFigure city={await loadCity()} number={number} />;
+      return <CityLiveFigure city={await loadCity()} number={number} initialResident={(await loadNumbers()).city.featured.resident} />;
     case "follow-one-vote":
       return <FollowVoteFigure city={await loadCity()} number={number} />;
     case "routing-one":

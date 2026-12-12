@@ -34,8 +34,8 @@ ballot question is about that category, and the rule is simple:
 
 1. Every category gets a score between 0 and 1.
 2. Categories scoring under 0.7 drop out.
-3. If a narrower category sits inside a broader one, and both are still in,
-   the narrower one wins.
+3. If a narrower category sits inside a broader one and both are still in,
+   set the broader one aside.
 4. Of what's left, the highest score wins.
 5. If nothing clears the bar, the vote goes to your representative, unless
    you vote yourself.
@@ -45,23 +45,27 @@ for Amazon tree frogs. A voter with a category for "the environment and
 conservation" and another for "the well-being of tree frogs in the Amazon"
 obviously wants the tree-frog stand-in to have this one. But the decision
 model scores the environment 0.96 and tree frogs 0.83, so highest-score-wins
-sends it to the environment. That's not a fluke: in 28 test cases where a
-question sat squarely inside a narrow category the voter also held the broad
-one above, the scores sent 10 to the broad category. With the rule, 26 go to
-the narrow one.
+sends it to the environment.
+
+I tested 28 questions like this one, each with a broad category and a
+narrower one that fit the question precisely. The narrower category scored
+higher 17 times, the broader one 10 times, and once they tied. When I
+supplied the category relationships, the rule sent 26 of the 28 votes to
+the narrower delegate.
 
 You don't have to say which of your categories sits inside which. The
 decision model works that out too, asked of every pair whether every
 decision about one is also a decision about the other. Of the 14 nested
-pairs in the test it found 11, and it didn't invent any.
+pairs in the test it found 11, and it didn't invent any. Using just the
+relationships the model found, the narrower delegate got 24 of the 28 votes.
 
 {{figure: routing-one}}
 
 ## Does it work?
 
 I tested the router on its own. The [router test](#methods)
-has 68 ballot questions, 30 voter-style categories and 544 sample voters,
-each holding one to five of the categories. I wrote and labeled all of
+has 68 ballot questions, 30 voter-style categories and 544 sampled voter
+cases, each with one to five categories. I wrote and labeled all of
 them, which is the test's biggest limit.
 
 At the 0.7 threshold, the router sent 292 votes to a stand-in. Four of them
@@ -74,9 +78,9 @@ scores separate cleanly: fitting pairs average 0.90, the rest 0.04, and all
 four wrong sends went to one of two broadly worded categories, "the city
 budget and spending" and "housing and land use".
 
-The threshold sets the trade. Raise it and fewer votes go astray, but more
-stay with your representative: at 0.85, none go to the wrong stand-in and 60
-stay.
+Raising the threshold from 0.70 to 0.85 prevents all four wrong sends.
+The cost is that 60 votes stay with a representative even though a
+category fits, up from 21.
 
 That trade is why the router asks yes or no for each category, rather than
 asking the model to pick one. I tried that too, listing the voter's
@@ -124,7 +128,7 @@ NOTES FOR BEN
 
 Things to decide:
 1. The model is named in the prose (2026-12-11, open question 36): Jev,
-   TypeSafe's decision model (delegation/jev.py; the captions give the
+   TypeSafe's decision model (delegation/jev.py; Figure 11's method gives the
    pinned version, jev-1.14.0).
 2. A vote the router keeps goes to your representative (open question 37:
    the essay describes the model; the app may change later). The opening's
@@ -142,9 +146,8 @@ Things to decide:
    309 of 309 fitting cases sent) against router_at_operating_threshold (4
    false delegations); README, "Single-choice comparison arm".
 7. Only 3 of the 544 sampled voter cases change route under the
-   narrower-category rule (the sample rarely holds both nested
-   categories); the 28 nested cases were built separately. The text quotes
-   only the 28, as the README does.
+   narrower-category rule. Figure 11 distinguishes those cases from
+   the 28 nested pairs that were built separately.
 
 Where the numbers are bound (2026-12-10).
 router.json is public/data/liquid-story/router.json (built by
@@ -154,8 +157,10 @@ eval/benchmarks/delegation_router_v1/summary.json.
 - Tree frogs, 0.96 and 0.83: router.json questions[q11].scores for
   environment and tree_frogs (question "Zoo conservation fund for Amazon
   tree frogs").
-- 28 cases, 10 to the broad category, 26 with the rule:
-  summary.json nested_categories.pairs, .parent_gets_the_vote (plus one
+- 28 cases, 17 scoring higher for the narrow category, 10 for the broad
+  category, 26 going to the narrow category with the rule:
+  summary.json nested_categories.pairs, .narrow_gets_the_vote,
+  .parent_gets_the_vote (plus one
   exact tie, settled by list order); nested_categories_with_rule.
   labelled_nesting.narrow_gets_the_vote. With nesting as detected: 24.
 - 14 pairs, 11 found, none invented: summary.json nesting_detection.

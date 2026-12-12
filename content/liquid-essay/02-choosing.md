@@ -24,8 +24,9 @@ representative the same way, on the same questions. If the best candidate
 beats your representative, hand them your vote. If nobody does, it stays
 where it is. The same rule works whether you want one stand-in for
 everything, counted over your whole record, or one per topic, counted over
-that topic's questions alone. And if you've never voted on a topic, there's
-nothing to compare, so it stays with your representative.
+that topic's questions alone. When you choose topic by topic, a topic you've
+never voted on stays with your representative. A personal proxy covers all
+eight topics, even those you haven't voted on.
 
 Something close to this already exists. In Switzerland, a voting advice app
 called smartvote compares your answers to at least 35 issue questions with
@@ -83,9 +84,9 @@ The test is to compare what the record promised with what the chosen
 stand-in delivers on questions the choice never saw. In my model I can do
 that for every resident.
 
-At the turnout level I quote, the corrected record promised that the
-delegates residents chose topic by topic would match them on 75.9% of
-questions. On the scored questions, they delivered 72.0%. For the same
+At 50% turnout, the corrected records predicted that delegates chosen
+topic by topic would match residents on 75.9% of questions. On the
+scored questions, they delivered 72.0%. For the same
 residents on the same topics, their representatives' records promised 60.1%
 and delivered 60.0%.
 
@@ -97,9 +98,12 @@ about 4 points short of what their records promised. But they deliver about
 whose estimate rests on eight times the evidence, the shortfall is about 2
 points: promised 76.8%, delivered 74.5%.
 
-The per-topic shortfall also grows with turnout: 2.8 points when residents
-vote on one question in ten, 5.7 when they vote on nine in ten. The proxy's
-stays between 2 and 2.4. The example city shows why. When few people vote,
+As turnout rises from 10% to 90%, agreement with delegates chosen topic
+by topic rises from 65.7% to 75.7%. The estimates rise even faster, so
+the shortfall grows from 2.8 to 5.7 points. The personal proxy's shortfall
+stays between 2 and 2.4 points.
+
+The example city suggests why. When few people vote,
 most candidates' records are mostly their representative's ballots, so few
 of them stand out: for the typical topic a resident hands on, 3 candidates
 would truly deliver within three points of the best. When most people
@@ -111,9 +115,11 @@ as worth about 22 past questions at 10% turnout but only 12 at 90%. The
 proxy escapes this, because its record pools all eight topics: with that
 much evidence on each person, near-ties are rarely settled by luck.
 
-Choosing by record works, then, as long as the choice allows for luck. It
-doesn't need anyone to be an expert, just a record of your own and a way to
-compare it with other people's. That's the first piece of machinery liquid
+In these cities, choosing by the corrected records gave residents a closer
+match on average than keeping their representatives. This comparison
+doesn't tell us how much the correction itself helped. What makes the
+choice possible is a record of your own and a way to compare it with
+other people's. That's the first piece of machinery liquid
 democracy needs. The second is what happens when the person you chose
 doesn't vote.
 
@@ -121,10 +127,8 @@ doesn't vote.
 NOTES FOR BEN
 
 Things to decide:
-1. Figure 3 now shows the personal proxy's estimated and delivered lines
-   beside the per-topic delegates' (added 2026-12-10), so the proxy sentence
-   near the end is on the figure. The proxy's residents' representative
-   lines are in its data table.
+1. Figure 3 compares each choice with its own matched representatives.
+   The panels share a turnout control. The differences use unrounded means.
 2. The "## The winner's curse" and "## Does it work?" sub-headings are
    optional. They break up a section that has two ideas; delete them if the
    section reads fine without.
@@ -225,6 +229,8 @@ Facts and where they come from:
   Binomial(24, 0.65) counts is 22.0 of 24 (91.7%, "about 22 ... 92%"); for
   Binomial(198, 0.65) it is 148.6 of 198 (75.0%). Computed with scipy.
 - Figure 3 numbers: model.json main.arrangements.
+  liquid_representative_fallback chosen_delivered at 0.1 and 0.9:
+  65.7% and 75.7%.
   liquid_representative_fallback at 0.5: chosen_estimate 75.9%,
   chosen_delivered 72.0%, chosen_representative_estimate 60.1%,
   chosen_representative_delivered 60.0%. Personal proxy

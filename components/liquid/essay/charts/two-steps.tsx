@@ -2,8 +2,8 @@
 
 import * as React from "react";
 
-import { ChoiceRow } from "@/components/liquid/essay/charts/level-toggle";
-import { AxisY, ChartTooltip, useElementWidth } from "@/components/story/chart";
+import { TurnoutSelect } from "@/components/liquid/essay/charts/level-toggle";
+import { AxisY, useElementWidth } from "@/components/story/chart";
 import { formatLevel, formatTick, formatValue } from "@/lib/liquid/essay/arrangements";
 import { INK } from "@/lib/story/palette";
 
@@ -27,34 +27,19 @@ export interface StepsLevel {
 
 export interface StepsColumn {
   label: string;
-  /** The column's name on narrow screens, one string per line. */
-  narrow: string[];
+  short: string;
   color: string;
 }
 
-const HEIGHT = 300;
-const Y_DOMAIN: [number, number] = [0.55, 0.85];
-const Y_TICKS = [0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85];
-const LABEL_CHARS = 18;
+const HEIGHT = 204;
+const TICKS = [0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85];
+const y = (value: number) => ((0.85 - value) / 0.3) * HEIGHT;
+const percent = (value: number) => formatValue(value, "percent");
+const CONDITIONS = [
+  { key: "record", label: "Voting records" },
+  { key: "perfect", label: "Perfect information" },
+] as const;
 
-function wrap(label: string): string[] {
-  const lines: string[] = [];
-  for (const word of label.split(" ")) {
-    const last = lines[lines.length - 1];
-    if (last !== undefined && `${last} ${word}`.length <= LABEL_CHARS) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines;
-}
-
-type HoverPoint = { column: number; condition: "record" | "perfect" | "start" };
-
-/**
- * The ladder from representative democracy with direct voting to a personal
- * proxy (step 1) and then to one stand-in per topic (step 2), choosing from
- * records (filled) and with perfect information (hollow). Each point wears
- * its arrangement's colour; the step sizes are written out below the plot.
- */
 export function TwoStepsChart({
   levels,
   columns,
@@ -65,198 +50,116 @@ export function TwoStepsChart({
   initial: number;
 }) {
   const [level, setLevel] = React.useState(initial);
-  const [hover, setHover] = React.useState<HoverPoint | null>(null);
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const data = levels.find((entry) => entry.level === level) ?? levels[0];
-
-  const margin = { top: 28, right: 16, bottom: 48, left: 44 };
-  const plotWidth = Math.max(120, width - margin.left - margin.right);
-  const plotHeight = HEIGHT - margin.top - margin.bottom;
-  const narrow = plotWidth < 360;
-  const x = (column: number) => (plotWidth * (column * 2 + 1)) / 6;
-  const y = (value: number) => plotHeight - ((value - Y_DOMAIN[0]) / (Y_DOMAIN[1] - Y_DOMAIN[0])) * plotHeight;
-
-  const recordValues = [data.start, ...data.record];
-  const perfectValues = [data.start, ...data.perfect];
-  const path = (values: number[]) =>
-    values.map((value, column) => `${column === 0 ? "M" : "L"}${x(column).toFixed(1)},${y(value).toFixed(1)}`).join("");
-
-  const hovered =
-    hover === null
-      ? null
-      : {
-          ...hover,
-          value: hover.condition === "perfect" ? perfectValues[hover.column] : recordValues[hover.column],
-        };
-
-  const stepNames = ["Step 1: you choose your stand-in", "Step 2: a different one for each topic"];
+  const span = Math.max(1, width - 48);
+  const inset = Math.min(66, span / 6);
+  const x = (i: number) => inset + ((span - 2 * inset) * i) / 2;
+  const summary = CONDITIONS.map(({ key, label }) =>
+    `${label}, personal proxy ${percent(data[key][0])}, one per topic ${percent(data[key][1])}.`
+  ).join(" ");
 
   return (
-    <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <ChoiceRow
-          label="Turnout"
-          options={levels.map((entry) => entry.level)}
-          value={level}
-          onChange={setLevel}
-          format={formatLevel}
-        />
-        <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[0.8125rem] text-story-ink-2" aria-label="Legend">
-          <li className="flex items-center gap-2">
-            <svg width="26" height="12" aria-hidden="true">
-              <line x1="1" x2="25" y1="6" y2="6" stroke={INK.muted} strokeWidth="1.5" />
-              <circle cx="13" cy="6" r="4.5" fill={INK.secondary} />
-            </svg>
-            Choosing from voting records
-          </li>
-          <li className="flex items-center gap-2">
-            <svg width="26" height="12" aria-hidden="true">
-              <line x1="1" x2="25" y1="6" y2="6" stroke={INK.muted} strokeWidth="1.5" strokeDasharray="4 3" />
-              <circle cx="13" cy="6" r="4" fill={INK.surface} stroke={INK.secondary} strokeWidth="2" />
-            </svg>
-            With perfect information
-          </li>
-        </ul>
+    <div className="@container tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-story-ink">Two steps from a representative</h3>
+        <TurnoutSelect levels={levels.map((entry) => entry.level)} value={level} onChange={setLevel} />
       </div>
-
-      <div ref={ref} className="relative w-full">
-        {width > 0 ? (
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-[0.8125rem] text-story-ink-2" aria-label="How residents choose">
+        {CONDITIONS.map(({ key, label }) => (
+          <li key={key} className="flex items-center gap-2">
+            <svg width="26" height="12" aria-hidden="true">
+              <line x1="1" x2="25" y1="6" y2="6" stroke={INK.muted} strokeWidth={1.5} strokeDasharray={key === "perfect" ? "4 3" : undefined} />
+              <circle cx={13} cy={6} r={4} fill={key === "perfect" ? INK.surface : INK.secondary} stroke={INK.secondary} strokeWidth={2} />
+            </svg>
+            {label}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-xs text-story-muted">Stand-in fidelity on skipped questions</p>
+      <div ref={ref} className="mt-1 h-[250px]">
+        {width > 0 && (
           <svg
             width={width}
-            height={HEIGHT}
+            height={250}
             role="img"
-            aria-label={`At ${formatLevel(level)} turnout: representative democracy with direct voting ${formatValue(data.start, "percent")}; personal proxy ${formatValue(data.record[0], "percent")} from records and ${formatValue(data.perfect[0], "percent")} with perfect information; one per topic ${formatValue(data.record[1], "percent")} from records and ${formatValue(data.perfect[1], "percent")} with perfect information`}
-            className="block overflow-visible"
+            aria-label={`Stand-in fidelity at ${formatLevel(level)} turnout. Representative ${percent(data.start)}. ${summary}`}
+            className="block"
           >
-            <g transform={`translate(${margin.left},${margin.top})`}>
-              <text x={-margin.left} y={-14} fontSize={12} fill={INK.muted}>
-                Stand-in fidelity
-              </text>
-              <AxisY y={y} ticks={Y_TICKS} width={plotWidth} format={(tick) => formatTick(tick, "percent")} />
-              <line x1={0} x2={plotWidth} y1={plotHeight} y2={plotHeight} stroke={INK.axis} strokeWidth={1} />
-              {columns.map((column, index) => (
-                <text
-                  key={column.label}
-                  y={plotHeight + 18}
-                  fontSize={narrow ? 11 : 12}
-                  fill={INK.secondary}
-                  textAnchor="middle"
-                >
-                  {(narrow ? column.narrow : wrap(column.label)).map((part, row) => (
-                    <tspan key={row} x={x(index)} dy={row === 0 ? 0 : 14}>
-                      {part}
-                    </tspan>
-                  ))}
-                </text>
+            <g transform="translate(40,12)">
+              <AxisY y={y} ticks={TICKS} width={span} format={(tick) => formatTick(tick, "percent")} />
+              {CONDITIONS.map(({ key }) => (
+                <polyline
+                  key={key}
+                  points={[data.start, ...data[key]].map((value, i) => `${x(i)},${y(value)}`).join(" ")}
+                  fill="none"
+                  stroke={INK.muted}
+                  strokeWidth={1.5}
+                  strokeDasharray={key === "perfect" ? "5 4" : undefined}
+                />
               ))}
-
-              <path d={path(perfectValues)} fill="none" stroke={INK.muted} strokeWidth={1.5} strokeDasharray="5 4" />
-              <path d={path(recordValues)} fill="none" stroke={INK.muted} strokeWidth={1.5} />
-
-              {[1, 2].map((column) => (
-                <g key={`perfect-${column}`}>
-                  <circle
-                    cx={x(column)}
-                    cy={y(perfectValues[column])}
-                    r={6}
-                    fill={INK.surface}
-                    stroke={columns[column].color}
-                    strokeWidth={2.5}
-                  />
-                  <text
-                    x={x(column)}
-                    y={y(perfectValues[column]) - 12}
-                    fontSize={12}
-                    fill={INK.primary}
-                    textAnchor="middle"
-                    className="tabular-nums"
-                  >
-                    {formatValue(perfectValues[column], "percent")}
-                  </text>
+              {columns.map(({ color, label, short }, i) => (
+                <g key={label} transform={`translate(${x(i)},0)`} textAnchor="middle" fontSize={12}>
+                  <text y={HEIGHT + 23} fill={INK.secondary}>{width < 410 ? short : label}</text>
+                  {CONDITIONS.map(({ key }) => {
+                    const hollow = key === "perfect";
+                    if (i === 0 && hollow) return null;
+                    const value = i === 0 ? data.start : data[key][i - 1];
+                    return (
+                      <g key={key} transform={`translate(0,${y(value)})`}>
+                        <circle r={5.5} fill={hollow ? INK.surface : color} stroke={hollow ? color : INK.surface} strokeWidth={2} />
+                        <text
+                          y={hollow ? -12 : 21}
+                          fill={INK.primary}
+                          stroke={INK.surface}
+                          strokeWidth={4}
+                          strokeLinejoin="round"
+                          paintOrder="stroke"
+                        >
+                          {percent(value)}
+                        </text>
+                      </g>
+                    );
+                  })}
                 </g>
               ))}
-              {[0, 1, 2].map((column) => (
-                <g key={`record-${column}`}>
-                  <circle
-                    cx={x(column)}
-                    cy={y(recordValues[column])}
-                    r={6}
-                    fill={columns[column].color}
-                    stroke={INK.surface}
-                    strokeWidth={2}
-                  />
-                  <text
-                    x={x(column)}
-                    y={y(recordValues[column]) + 22}
-                    fontSize={12}
-                    fill={INK.primary}
-                    textAnchor="middle"
-                    className="tabular-nums"
-                  >
-                    {formatValue(recordValues[column], "percent")}
-                  </text>
-                </g>
-              ))}
-
-              {[0, 1, 2].flatMap((column) =>
-                (column === 0 ? (["start"] as const) : (["record", "perfect"] as const)).map((condition) => (
-                  <circle
-                    key={`${condition}-${column}`}
-                    cx={x(column)}
-                    cy={y(condition === "perfect" ? perfectValues[column] : recordValues[column])}
-                    r={14}
-                    fill="transparent"
-                    onPointerEnter={() => setHover({ column, condition })}
-                    onPointerLeave={() => setHover(null)}
-                  />
-                ))
-              )}
             </g>
           </svg>
-        ) : (
-          <div style={{ height: HEIGHT }} />
         )}
-        {hovered && width > 0 ? (
-          <ChartTooltip x={margin.left + x(hovered.column)} y={margin.top + y(hovered.value)} width={width}>
-            <p className="font-medium">{columns[hovered.column].label}</p>
-            <p className="text-story-ink-2">
-              {hovered.condition === "start"
-                ? "The starting point"
-                : hovered.condition === "record"
-                  ? "Choosing from voting records"
-                  : "With perfect information"}
-            </p>
-            <p className="mt-1 tabular-nums">
-              {formatValue(hovered.value, "percent")} stand-in fidelity at {formatLevel(level)} turnout
-            </p>
-          </ChartTooltip>
-        ) : null}
       </div>
-
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {stepNames.map((name, step) => (
-          <div key={name} className="rounded-md px-4 py-3 ring-1 ring-story-grid">
-            <p className="text-[0.8125rem] font-semibold text-story-ink">{name}</p>
-            <dl className="mt-1.5 space-y-1 text-[0.8125rem] text-story-ink-2">
-              {(["record", "perfect"] as const).map((condition) => {
-                const change = data.changes[condition][step];
-                return (
-                  <div key={condition} className="flex flex-wrap justify-between gap-x-3">
-                    <dt>{condition === "record" ? "Choosing from records" : "Perfect information"}</dt>
-                    <dd className="tabular-nums">
-                      <span className="font-semibold text-story-ink">{formatValue(change.mean, "points")}</span>
-                      <span className="text-story-muted">
-                        {" "}
-                        (95% of cities: {formatValue(change.low, "points")} to {formatValue(change.high, "points")})
-                      </span>
-                    </dd>
-                  </div>
-                );
-              })}
+      <div className="mt-2 grid gap-x-6 gap-y-4 @min-[36rem]:grid-cols-2" aria-live="polite" aria-atomic="true">
+        {["1. Choose a personal proxy", "2. Choose by topic instead"].map((name, step) => (
+          <div key={name} className="border-t border-story-grid pt-3">
+            <h4 className="text-[0.8125rem] font-semibold text-story-ink">{name}</h4>
+            <dl className="mt-2 space-y-1.5 text-[0.8125rem] text-story-ink-2">
+              {CONDITIONS.map(({ key, label }) => (
+                <div key={key} className="flex flex-wrap justify-between gap-x-2">
+                  <dt>{label}</dt>
+                  <dd className="font-semibold text-story-ink">{formatValue(data.changes[key][step].mean, "points")}</dd>
+                </div>
+              ))}
             </dl>
           </div>
         ))}
       </div>
+      <details className="mt-4 text-xs text-story-muted">
+        <summary className="cursor-pointer hover:text-story-ink">Ranges for the middle 95% of cities</summary>
+        <div className="mt-2 grid gap-x-6 gap-y-3 @min-[36rem]:grid-cols-2">
+          {["Step 1", "Step 2"].map((name, step) => (
+            <div key={name}>
+              <p className="font-semibold text-story-ink-2">{name}</p>
+              {CONDITIONS.map(({ key, label }) => {
+                const { low, high } = data.changes[key][step];
+                return (
+                  <p key={key} className="mt-1 flex flex-wrap justify-between gap-x-2">
+                    {label}<span>{formatValue(low, "points")} to {formatValue(high, "points")}</span>
+                  </p>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }

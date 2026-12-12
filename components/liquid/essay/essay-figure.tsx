@@ -18,11 +18,13 @@ export function EssayFigure({
   number,
   caption,
   table,
+  method,
   children,
 }: {
   number: number;
   caption: React.ReactNode;
   table?: DataTableProps;
+  method?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -38,6 +40,14 @@ export function EssayFigure({
             <span className="hidden group-open/table:inline">Hide data</span>
           </summary>
           <DataTable {...table} />
+        </details>
+      ) : null}
+      {method ? (
+        <details className="mt-2">
+          <summary className="cursor-pointer font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase select-none hover:text-story-ink">
+            How this figure works
+          </summary>
+          <div className="mt-3 space-y-2 text-sm leading-relaxed text-story-ink-2">{method}</div>
         </details>
       ) : null}
     </figure>

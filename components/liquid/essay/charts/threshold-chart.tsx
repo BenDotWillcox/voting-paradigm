@@ -11,37 +11,57 @@ export interface ThresholdRow {
   delegable: number;
   falseDelegations: number;
   falseKeeps: number;
-  coverage: number | null;
+  cases: number;
 }
 
-/**
- * What moving the router's threshold trades: false delegations against
- * false keeps, recounted from the recorded scores at each step.
- */
+const LINES = [
+  { key: "falseDelegations", label: "Wrong sends", color: seriesColor(1) },
+  { key: "falseKeeps", label: "Missed matches", color: seriesColor(6) },
+] as const;
+
+function Rate({ count, total }: { count: number; total: number }) {
+  return (
+    <td className="py-2 pl-1.5 text-right">
+      <span className="whitespace-nowrap"><strong className="font-semibold">{count}</strong> of {total}</span>
+      <span className="block text-xs text-story-muted">{total ? `${((count / total) * 100).toFixed(1)}%` : "—"}</span>
+    </td>
+  );
+}
+
+function change(value: number, base: number, singular: string, plural: string) {
+  const diff = value - base;
+  const count = Math.abs(diff);
+  if (diff === 0) return `No change in ${plural}`;
+  return `${count} ${diff < 0 ? "fewer" : "more"} ${count === 1 ? singular : plural}`;
+}
+
+/** A fixed reference at the app's threshold beside the comparison in the text. */
 export function ThresholdChart({ rows, operating }: { rows: ThresholdRow[]; operating: number }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
-  const [index, setIndex] = React.useState(() => Math.max(0, rows.findIndex((row) => row.threshold === operating)));
+  const [index, setIndex] = React.useState(() => Math.max(0, rows.findIndex((entry) => entry.threshold === 0.85)));
+  const base = rows.find((entry) => entry.threshold === operating)!;
   const row = rows[index];
-  const height = 240;
-  const margin = { top: 16, right: 16, bottom: 36, left: 40 };
-  const plotWidth = Math.max(60, width - margin.left - margin.right);
-  const plotHeight = height - margin.top - margin.bottom;
+  const first = rows[0].threshold;
+  const last = rows[rows.length - 1].threshold;
+  const plotWidth = Math.max(60, width - 56);
+  const plotHeight = 168;
   const peak = Math.max(...rows.flatMap((entry) => [entry.falseDelegations, entry.falseKeeps]));
   const top = Math.ceil(peak / 20) * 20;
-  const x = (threshold: number) => threshold * plotWidth;
+  const x = (threshold: number) => ((threshold - first) / (last - first)) * plotWidth;
   const y = (count: number) => plotHeight - (count / top) * plotHeight;
-  const lines = [
-    { key: "falseDelegations" as const, label: "False delegations", color: seriesColor(1) },
-    { key: "falseKeeps" as const, label: "False keeps", color: seriesColor(6) },
+  const ticks = rows.filter((_, i) => i % (plotWidth < 300 ? 6 : 3) === 0).map((entry) => entry.threshold);
+  const overlapping = Math.abs(y(row.falseDelegations) - y(row.falseKeeps)) < 10;
+  const square = overlapping ? 6 : 9;
+  const differences = [
+    change(row.falseDelegations, base.falseDelegations, "wrong send", "wrong sends"),
+    change(row.falseKeeps, base.falseKeeps, "missed match", "missed matches"),
   ];
-  const path = (key: "falseDelegations" | "falseKeeps") =>
-    rows.map((entry, position) => `${position ? "L" : "M"}${x(entry.threshold).toFixed(1)},${y(entry[key]).toFixed(1)}`).join("");
-  const share = (count: number, of: number) => (of === 0 ? "—" : `${((count / of) * 100).toFixed(1)}%`);
 
   return (
-    <div>
-      <label className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-story-mono text-[0.6875rem] tracking-[0.12em] text-story-muted uppercase">Threshold</span>
+    <div className="@container text-story-ink tabular-nums">
+      <h3 className="text-base font-semibold">Routing errors in {base.cases} voter cases</h3>
+      <label className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <span>Compare with {operating.toFixed(2)}</span>
         <input
           type="range"
           min={0}
@@ -49,81 +69,93 @@ export function ThresholdChart({ rows, operating }: { rows: ThresholdRow[]; oper
           step={1}
           value={index}
           onChange={(event) => setIndex(Number(event.target.value))}
-          className="w-48 accent-[var(--story-ink)]"
-          aria-valuetext={`Threshold ${row.threshold.toFixed(2)}`}
+          className="min-w-24 flex-1 cursor-pointer accent-[var(--story-ink)] @max-[22rem]:order-last @max-[22rem]:basis-full pointer-coarse:min-h-11"
+          aria-label="Comparison threshold"
+          aria-valuetext={row.threshold.toFixed(2)}
         />
-        <span className="text-sm font-medium tabular-nums text-story-ink">{row.threshold.toFixed(2)}</span>
+        <span className="ml-auto font-semibold">{row.threshold.toFixed(2)}</span>
       </label>
-
-      <div className="mt-5 grid grid-cols-3 gap-3 text-sm">
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">{row.falseDelegations}</p>
-          <p className="mt-1 text-story-ink-2">
-            false delegations, {share(row.falseDelegations, row.sent)} of {row.sent} sent
-          </p>
-        </div>
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">{row.falseKeeps}</p>
-          <p className="mt-1 text-story-ink-2">
-            false keeps, {share(row.falseKeeps, row.delegable)} of {row.delegable} with a fitting category
-          </p>
-        </div>
-        <div className="rounded-md p-3 ring-1 ring-story-grid">
-          <p className="text-2xl font-semibold tabular-nums text-story-ink">
-            {row.coverage === null ? "—" : `${Math.round(row.coverage * 100)}%`}
-          </p>
-          <p className="mt-1 text-story-ink-2">of cases sent to a delegate</p>
-        </div>
-      </div>
-
-      <ul className="mt-5 mb-2 flex flex-wrap gap-x-5 gap-y-1.5 text-[0.8125rem] text-story-ink-2" aria-label="Legend">
-        {lines.map((line) => (
-          <li key={line.key} className="flex items-center gap-2">
-            <svg width="22" height="10" aria-hidden="true">
-              <line x1="1" x2="21" y1="5" y2="5" stroke={line.color} strokeWidth="2.5" strokeLinecap="round" />
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-story-ink-2" aria-label="Legend">
+        {LINES.map(({ key, label, color }) => (
+          <li key={key} className="flex items-center gap-1.5">
+            <svg width="21" height="12" aria-hidden="true">
+              <line x1="0" x2="21" y1="6" y2="6" stroke={color} strokeWidth="2" />
+              {key === "falseDelegations" ? <circle cx="10.5" cy="6" r="4" fill={color} /> : <rect x="6.5" y="2" width="8" height="8" fill={color} />}
             </svg>
-            {line.label}
+            {label}
           </li>
         ))}
       </ul>
-      <div ref={ref} className="w-full">
-        {width > 0 ? (
-          <svg width={width} height={height} role="img" aria-label="False delegations and false keeps at each threshold" className="block overflow-visible">
-            <g transform={`translate(${margin.left},${margin.top})`}>
-              <AxisY y={y} ticks={[0, top / 4, top / 2, (3 * top) / 4, top]} width={plotWidth} format={(tick) => String(tick)} />
-              <AxisX
-                x={x}
-                ticks={[0, 0.2, 0.4, 0.6, 0.8, 1]}
-                y={plotHeight}
-                format={(tick) => tick.toFixed(1)}
-                label="Threshold"
-                width={plotWidth}
-              />
-              <line x1={x(operating)} x2={x(operating)} y1={0} y2={plotHeight} stroke={INK.secondary} strokeDasharray="2 3" />
-              <text x={x(operating) - 5} y={10} fontSize={11} fill={INK.secondary} textAnchor="end">
-                the app&apos;s {operating.toFixed(1)}
+      <div ref={ref} className="mt-2 h-[234px]">
+        {width > 0 && (
+          <svg width={width} height={234} role="img" aria-label="Counts of wrong sends fall as the threshold rises. Missed matches rise, especially at high thresholds." className="block">
+            <g transform="translate(36,24)">
+              <AxisY y={y} ticks={[0, top / 4, top / 2, (3 * top) / 4, top]} width={plotWidth} />
+              <AxisX x={x} ticks={ticks} y={plotHeight} format={(tick) => tick.toFixed(2)} label="Threshold" width={plotWidth} />
+              <line x1={x(operating)} x2={x(operating)} y1={0} y2={plotHeight} stroke={INK.secondary} strokeDasharray="3 3" />
+              <text x={x(operating)} y={-8} fontSize={12} fill={INK.secondary} textAnchor="middle">
+                App {operating.toFixed(2)}
               </text>
-              {lines.map((line) => (
-                <path key={line.key} d={path(line.key)} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" />
-              ))}
-              <line x1={x(row.threshold)} x2={x(row.threshold)} y1={0} y2={plotHeight} stroke={INK.primary} strokeWidth={1} />
-              {lines.map((line) => (
-                <circle
-                  key={line.key}
-                  cx={x(row.threshold)}
-                  cy={y(row[line.key])}
-                  r={4.5}
-                  fill={line.color}
-                  stroke={INK.surface}
-                  strokeWidth={2}
+              {row !== base && (
+                <line x1={x(row.threshold)} x2={x(row.threshold)} y1={0} y2={plotHeight} stroke={INK.primary} />
+              )}
+              {LINES.map(({ key, color }) => (
+                <polyline
+                  key={key}
+                  points={rows.map((entry) => `${x(entry.threshold)},${y(entry[key])}`).join(" ")}
+                  fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round"
                 />
+              ))}
+              <circle cx={x(row.threshold)} cy={y(row.falseDelegations)} r={overlapping ? 7 : 5} fill={LINES[0].color} stroke={INK.surface} strokeWidth={1.5} />
+              <rect x={x(row.threshold) - square / 2} y={y(row.falseKeeps) - square / 2} width={square} height={square} fill={LINES[1].color} stroke={INK.surface} strokeWidth={1.5} />
+              {rows.map((entry, i) => (
+                <rect
+                  key={entry.threshold}
+                  x={x(entry.threshold) - plotWidth / (2 * (rows.length - 1))}
+                  width={plotWidth / (rows.length - 1)}
+                  y={-4} height={plotHeight + 12}
+                  fill="transparent" className="cursor-pointer" onClick={() => setIndex(i)}
+                >
+                  <title>{`Threshold ${entry.threshold.toFixed(2)} · ${entry.falseDelegations} wrong sends · ${entry.falseKeeps} missed matches`}</title>
+                </rect>
               ))}
             </g>
           </svg>
-        ) : (
-          <div style={{ height }} />
         )}
       </div>
+      <table className="mt-2 w-full text-[0.8125rem] @max-[17rem]:text-xs">
+        <caption className="sr-only">Routing results at the app’s threshold and your comparison threshold</caption>
+        <thead className="border-b border-story-grid text-story-muted">
+          <tr>
+            <th scope="col" className="pb-2 text-left font-normal">Threshold</th>
+            <th scope="col" className="w-[24%] pb-2 text-right font-normal">App {operating.toFixed(2)}</th>
+            <th scope="col" className="w-[24%] pb-2 text-right font-semibold text-story-ink">{row.threshold.toFixed(2)}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr className="border-b border-story-grid/60">
+            <th scope="row" className="py-2 text-left font-medium">
+              Wrong sends
+              <span className="block text-xs font-normal text-story-muted">Of votes sent</span>
+            </th>
+            {[base, row].map((entry, i) => <Rate key={i} count={entry.falseDelegations} total={entry.sent} />)}
+          </tr>
+          <tr className="border-b border-story-grid/60">
+            <th scope="row" className="py-2 text-left font-medium">
+              Missed matches
+              <span className="block text-xs font-normal text-story-muted">Of cases with a fitting category</span>
+            </th>
+            {[base, row].map((entry, i) => <Rate key={i} count={entry.falseKeeps} total={entry.delegable} />)}
+          </tr>
+          <tr>
+            <th scope="row" className="py-2 text-left font-medium">Sent to a delegate</th>
+            {[base, row].map((entry, i) => <Rate key={i} count={entry.sent} total={entry.cases} />)}
+          </tr>
+        </tbody>
+      </table>
+      <p aria-live="polite" aria-atomic="true" className="border-t border-story-grid pt-3 text-sm font-medium">
+        {row === base ? "Both columns show the app’s threshold." : differences.join(" · ")}
+      </p>
     </div>
   );
 }

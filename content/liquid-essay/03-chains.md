@@ -25,8 +25,8 @@ example city, residents 204 and 395 each hand their civil-rights vote to the
 other. If either of them votes, the other's vote reaches them. A loop only
 causes trouble when nobody in it votes, and then it's just one more way for
 a chain to come up empty. On the civil-rights question in Figure 4, neither
-votes, so each of their votes falls back to their own representative; pick
-that question and "No one along the chain votes" to follow them.
+votes. Select "No delegate votes" to see how the loop sends the vote
+back to the original resident's representative.
 
 When a chain does come up empty, something has to happen. One option is
 that your vote isn't counted, as in a direct democracy when you skip a
@@ -37,10 +37,10 @@ delegation to the system it already has rather than replace it.
 Representative democracy stays underneath, as a floor.
 
 Figure 4 lets you follow single votes through the example city. At the
-turnout level I quote, most handed-on votes stop at the first step: of the
-votes residents passed to a stand-in, 79% reached someone who voted right
-away. Another 20% went further along a chain, up to five steps. Only 1.5%
-found nobody and fell back to the resident's representative.
+usual 50% turnout, 78.7% of delegated votes reached someone who voted
+right away. Another 19.8% reached someone further along a chain, up to
+five steps away. Only 1.5% found nobody. Those votes went back to the
+resident's representative and counted if that representative voted.
 
 {{figure: follow-one-vote}}
 
