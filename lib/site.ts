@@ -2,11 +2,9 @@
  * The site's name and palette. The name appears in the demo header, on the
  * home page and in the tab title, so a rename is this one line.
  *
- * The palette dresses the site's own chrome: the white home page, its
- * voting-history scene and the header above every demo. It is bright on
- * purpose: navy carries text, and the accents carry light and motion. Demo
- * cards and demo pages keep their own identities. app/globals.css mirrors
- * these as `--color-site-*` tokens.
+ * This palette belongs to the home page and its voting-history scene.
+ * Each demo carries its own colors through the header. app/globals.css
+ * mirrors the site palette as `--color-site-*` tokens.
  */
 export const SITE_NAME = "Future Democratic Systems Lab";
 

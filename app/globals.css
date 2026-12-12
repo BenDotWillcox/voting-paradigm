@@ -5,6 +5,9 @@
    Exclude them only from CSS detection; runtime asset packaging is unchanged. */
 @source not "../data/districting-block-plans";
 
+/* The Liquid and Expressive covers extend under the demo header. */
+:root { --demo-header-height: 3.625rem; }
+
 /* Districting dashboard: "Peridot Sunrise Meadow" on a circuit board. Machined
    controls, mono readouts and signal lights say the maps are computed, not
    drawn. Values mirror lib/districts-palette.ts; --dd-olive-deep is derived for
@@ -214,7 +217,7 @@
   }
   .dd-segment::before { content: ""; width: 0.3125rem; height: 0.3125rem; flex: none; border-radius: 1px; background: #c9cfd2; transition: background-color 150ms; }
   .dd-segment:hover { color: var(--dd-ink); background: #ffffff; }
-  .dd-segment[aria-pressed="true"] {
+  .dd-segment[aria-pressed="true"], .dd-segment-selected {
     background: var(--dd-select);
     color: var(--dd-ink);
     box-shadow: inset 0 0 0 1px var(--dd-select-edge), 0 0 12px -3px rgb(108 195 223 / 0.8), 0 1px 0 rgb(70 74 59 / 0.16);
@@ -1418,10 +1421,8 @@
 }
 
 /* -----------------------------------------------------------------------
- * Site chrome: the white home page, its voting-history scene and the header
- * above every demo. Values mirror SITE_PALETTE in lib/site.ts. Demo cards
- * and demo pages keep their own identities, so nothing inside them uses
- * these.
+ * The home page and its voting-history scene. Values mirror SITE_PALETTE
+ * in lib/site.ts. Each demo carries its own palette through the header.
  * --------------------------------------------------------------------- */
 @theme {
   --color-site-navy: #0d1726;
