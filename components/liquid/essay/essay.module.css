@@ -28,8 +28,8 @@
   isolation: isolate;
   display: grid;
   place-items: center;
-  min-height: max(40rem, calc(100svh - 58px));
-  padding: 6rem 0 8rem;
+  min-height: max(calc(40rem + var(--demo-header-height)), 100svh);
+  padding: calc(6rem + var(--demo-header-height)) 0 8rem;
   background:
     radial-gradient(ellipse at 0 15%, #b5e3edbb, transparent 48%),
     radial-gradient(ellipse at 94% 6%, #dfd0c38c, transparent 39%),
@@ -389,8 +389,8 @@
 
 @media (max-width: 43rem) {
   .cover {
-    min-height: max(42rem, calc(100svh - 95px));
-    padding-block: 9.5rem 10.5rem;
+    min-height: max(calc(42rem + var(--demo-header-height)), 100svh);
+    padding-block: calc(9.5rem + var(--demo-header-height)) 10.5rem;
   }
   .titleBlock { width: min(31rem, 87vw); }
   .titleBlock h1 { font-size: clamp(1.875rem, 9.45vw, 2.6rem); margin: 1.25rem 0 1rem; }
