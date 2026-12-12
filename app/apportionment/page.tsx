@@ -37,7 +37,7 @@ export default async function ApportionmentStoryPage() {
           {/* At least a screen tall, so the next section starts below the fold. */}
           <div className="min-h-svh">
             <header id="top" className="mx-auto max-w-5xl px-4 pt-12 pb-6 text-center sm:pt-14">
-              <h1 className="font-story-serif text-[min(3rem,11.8vw)] leading-[1.05] font-medium tracking-[-0.02em] sm:text-7xl lg:text-[5.25rem]">
+              <h1 className="font-story-serif text-[min(3rem,11vw)] leading-[1.05] font-medium tracking-[-0.02em] min-[28rem]:px-[0.9em] sm:px-0 sm:text-[min(5.25rem,7.15vw)]">
                 <TearText left="The Representation" right="Gap" />
               </h1>
               <p className="mx-auto mt-5 max-w-2xl font-story-serif text-xl leading-snug text-pretty text-story-ink-2 sm:text-2xl">
