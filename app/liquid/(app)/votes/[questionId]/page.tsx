@@ -5,9 +5,11 @@ export const metadata: Metadata = { title: "Vote · Liquid democracy" };
 
 export default async function LiquidVotePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ questionId: string }>;
+  searchParams: Promise<{ show?: string }>;
 }) {
-  const { questionId } = await params;
-  return <VoteDetail questionId={questionId} />;
+  const [{ questionId }, { show }] = await Promise.all([params, searchParams]);
+  return <VoteDetail questionId={questionId} show={show} />;
 }

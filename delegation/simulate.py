@@ -7,9 +7,9 @@ count. This module makes them up, reproducibly:
   - One city split into districts, plus some people who live outside it.
     Outsiders originate no votes on city ballots but can be delegates.
   - Who delegates. Some residents keep every decision. The rest consider
-    handing over a few categories, and for each choose the resident whose
-    votes in the city's direct-voting years agree with theirs most, if any
-    clears an acceptance level calibrated as in the study (record.py). With
+    handing over a few categories. For each one they compare the best
+    candidate with their district representative on that topic's past
+    votes, using the same estimates as the Hub (advice.py). With
     no history nobody has a record, so nobody delegates by record. People
     outside the city never voted in it, so they choose nobody and nobody
     chooses them.
@@ -31,9 +31,9 @@ count. This module makes them up, reproducibly:
     casting their own ballot, the same in the past as now, except that
     people others came to rely on vote nearly always now.
 
-Every delegation goes through graph.add_delegation, so the network has no
-loop within an identical category, today or on any earlier day. Loops that
-depend on the question can still occur and are left for resolution.
+Residents may choose one another, even for the same category. The first
+direct voter on each question settles the chain. If the chain loops without
+a vote, each origin falls back to its own representative.
 
 Limits: this is a toy population. The share who delegate, the categories
 they consider, the spatial model and the turnout are assumptions chosen to
@@ -55,11 +55,11 @@ from voting.ballots.single_choice import SingleChoiceBallot, create_single_choic
 from voting.types import CandidateId
 
 from .comparison.population import BoolArray, VoteArray
-from .graph import DelegationLoopError, add_delegation
+from .graph import add_delegation
 from .nesting import NestingPair, with_nesting
 from .record import (
-    CAP,
     NO,
+    NOT_CAST,
     YES,
     PastVotes,
     RecordChoice,
@@ -70,7 +70,6 @@ from .types import (
     Category,
     CategoryId,
     Delegation,
-    InvalidNetworkError,
     JurisdictionId,
     Network,
     Person,
@@ -82,6 +81,7 @@ from .types import (
 
 if TYPE_CHECKING:
     from .history import CityHistory, PastQuestion
+    from .representatives import DistrictElection
 
 VIEWER: PersonId = "you"
 CITY: JurisdictionId = "city"
@@ -89,9 +89,6 @@ CITY: JurisdictionId = "city"
 DIRECT = "keeps every decision"
 BY_RECORD = "chooses delegates by record"
 BEHAVIOURS = (DIRECT, BY_RECORD)
-
-# How many of the next-best candidates a moved delegation may have come from
-EARLIER_CHOICES = 4
 
 VIEWER_NAME = "You"
 VIEWER_USERNAME = "you"
@@ -210,9 +207,6 @@ class SimulationConfig:
     # The share of residents who keep every decision; the rest choose
     # delegates by record
     share_direct: float = 0.30
-    # The highest share of the categories residents consider handing over
-    # that may stay with them, which sets the acceptance level (record.py)
-    overhead_cap: float = CAP
     # How many categories a delegating person considers handing over
     min_categories: int = 3
     max_categories: int = 7
@@ -224,9 +218,9 @@ class SimulationConfig:
     # People who delegate one category to the viewer, per district, when
     # viewer_inbound does not spell them out
     viewer_delegators_per_district: int = 2
-    # Authored delegations to the viewer, as (district number, category
-    # text). One resident of that district hands the viewer that category.
-    viewer_inbound: tuple[tuple[int, str], ...] = ()
+    # Example delegations to the viewer. Specify a person to keep a demo
+    # connection stable, or a district number to draw an eligible resident.
+    viewer_inbound: tuple[tuple[PersonId | int, str], ...] = ()
     # Standard deviation of the noise in a sincere vote
     vote_noise: float = 0.35
     # Issue dimensions a person's position has
@@ -299,19 +293,25 @@ class Support:
 
 
 @dataclass(frozen=True)
-class Simulation:
-    """A synthetic network and what is needed to cast its sincere ballots."""
+class Population:
+    """The seeded residents before elections or delegation."""
 
     config: SimulationConfig
-    network: Network
-    # Each person's position on the issue dimensions votes depend on
     positions: Mapping[PersonId, tuple[float, ...]]
-    # Each resident's home in the unit square, the viewer's included
     homes: Mapping[PersonId, tuple[float, float]]
-    # Each person's chance of casting their own ballot now, and in the
-    # direct-voting years
-    turnout: Mapping[PersonId, float]
     past_turnout: Mapping[PersonId, float]
+
+
+@dataclass(frozen=True)
+class Simulation(Population):
+    """A synthetic network and what is needed to cast its sincere ballots."""
+
+    network: Network
+    # The choices, Hub comparisons and fallback all use these same elections.
+    elections: Mapping[JurisdictionId, DistrictElection]
+    representatives: Mapping[PersonId, PersonId]
+    office_votes: Mapping[PersonId, VoteArray]
+    turnout: Mapping[PersonId, float]
     # Dated changes that led to today's network, most recent first
     changes: tuple[DelegationChange, ...]
     behaviours: Mapping[PersonId, str]
@@ -348,6 +348,7 @@ def simulate_network(
     nesting: Iterable[NestingPair] = (),
     wordings: Mapping[CategoryId, Sequence[Category]] | None = None,
     history: CityHistory | None = None,
+    viewer_position: Sequence[float] | None = None,
 ) -> Simulation:
     """
     Build the seeded synthetic network.
@@ -362,6 +363,7 @@ def simulate_network(
         history: The city's direct-voting years, which delegates are chosen
             by. Without one nobody has a record, so only the viewer's
             authored delegators delegate.
+        viewer_position: When present, the viewer also votes in their district election.
 
     Raises:
         ValueError: If there are no categories or a share is not in [0, 1]
@@ -440,7 +442,6 @@ def simulate_network(
     narrow = {
         inner for inner, outer in nesting if inner in in_pool and outer in in_pool
     }
-    network = create_network(persons, [*categories, *other_wordings])
 
     # Who delegates, and the categories each considers handing over. People
     # outside the city never voted in it, so they keep every decision.
@@ -465,48 +466,65 @@ def simulate_network(
 
     past: PastVotes | None = None
     choice: RecordChoice | None = None
+    elections: dict[JurisdictionId, DistrictElection] = {}
+    representatives: dict[PersonId, PersonId] = {}
+    office_votes: dict[PersonId, VoteArray] = {}
     if history is not None:
+        from .representatives import elect_representative, office_casts
+
+        population = Population(config, positions, homes, past_turnout)
         memberships = {person.id: person.residences for person in persons}
+        for district, members in residents.items():
+            election = elect_representative(
+                population, district, [p for p in members if p != VIEWER],
+                {VIEWER: viewer_position} if VIEWER in members and viewer_position is not None else None,
+            )
+            elections[district] = election
+            rep = election.elected
+            representatives.update(dict.fromkeys(members, rep))
+            ballots, _ = own_past_ballots(
+                config, history, rep, memberships[rep], positions[rep], homes[rep]
+            )
+            for column, item in enumerate(history.questions):
+                if not office_casts(population, rep, item.question):
+                    ballots[column] = NOT_CAST
+            office_votes[rep] = ballots
+            behaviours[rep] = DIRECT
+
+        # Keep the seeded draws for everyone else unchanged. Election winners
+        # never delegate, even when the original draw gave them a topic menu.
+        considered = [(p, c) for p, c in considered if p not in office_votes]
         past = past_ballots(
             config, history, citizens, memberships, positions, homes, past_turnout
         )
         records = category_records(
-            history, [*categories, *other_wordings], wording_of, sorted(nesting)
+            history, [*categories, *other_wordings], wording_of
         )
         choice = choose_by_record(
-            past, records, considered, config.seed, config.overhead_cap
+            past, records, considered, config.seed, representatives, office_votes
         )
-        for chosen in choice.chosen:
-            # The choice already applied the creation check, so none is refused
-            network = add_delegation(
-                network,
-                chosen.delegator,
-                network.categories[chosen.category],
-                chosen.delegate,
-            )
 
-    def delegate(delegator: PersonId, category: Category, chosen: PersonId) -> None:
-        nonlocal network
-        try:
-            network = add_delegation(network, delegator, category, chosen)
-        except DelegationLoopError:
-            pass  # the creation check refused it; the person keeps that category
-        except InvalidNetworkError:
-            pass  # they already delegate this category
+    network = create_network(
+        persons, [*categories, *other_wordings], choice.chosen if choice else ()
+    )
 
     # A few people hand one category to the viewer, so the viewer answers for
     # others, including on ballots issued to districts the viewer is not in.
     rng = _stream(config, "viewer")
     if config.viewer_inbound:
         by_text = {normalize_category_text(c.text): c for c in categories}
-        for number, text in config.viewer_inbound:
+        for origin, text in config.viewer_inbound:
             named = by_text.get(normalize_category_text(text))
             if named is None:
                 continue  # not a pool category; nothing to hand over
+            pool = (
+                residents.get(district_id(origin), []) if isinstance(origin, int)
+                else [origin] if origin in home else []
+            )
             free = [
                 member
-                for member in residents.get(district_id(number), [])
-                if member != VIEWER
+                for member in pool
+                if member != VIEWER and member not in office_votes
                 # Nobody hands over the same thing twice in two wordings
                 and all(
                     network.delegate_for(member, written.id) is None
@@ -514,10 +532,10 @@ def simulate_network(
                 )
             ]
             if free:
-                delegate(rng.choice(free), named, VIEWER)
+                network = add_delegation(network, rng.choice(free), named, VIEWER)
     else:
         for members in residents.values():
-            candidates = [member for member in members if member != VIEWER]
+            candidates = [p for p in members if p != VIEWER and p not in office_votes]
             count = min(config.viewer_delegators_per_district, len(candidates))
             for person in rng.sample(candidates, count):
                 unheld = [
@@ -526,7 +544,7 @@ def simulate_network(
                     if network.delegate_for(person, category.id) is None
                 ]
                 if unheld:
-                    delegate(person, rng.choice(unheld), VIEWER)
+                    network = add_delegation(network, person, rng.choice(unheld), VIEWER)
 
     names, usernames = _personas(config, everyone)
 
@@ -544,20 +562,19 @@ def simulate_network(
     }
 
     def alternatives(delegation: Delegation) -> list[PersonId]:
-        """Who else, on the record, this person might have handed the category to."""
-        if choice is None:
+        """An earlier tie draw can differ, but it must still choose a top match."""
+        if choice is None or delegation.delegate == VIEWER:
             return []
-        ranked = choice.ranked(delegation.delegator, delegation.category)
-        return [
-            other
-            for other in ranked
-            if other not in (delegation.delegator, VIEWER, delegation.delegate)
-        ][:EARLIER_CHOICES]
+        best = choice.ranked(delegation.delegator, delegation.category, best_only=True)
+        return [person for person in best if person != delegation.delegate]
 
     network = with_nesting(network, nesting)
     return Simulation(
         config=config,
         network=network,
+        elections=elections,
+        representatives=representatives,
+        office_votes=office_votes,
         positions=positions,
         homes=homes,
         turnout=turnout,
@@ -615,10 +632,9 @@ def own_past_ballots(
     home: tuple[float, float] | None,
 ) -> tuple[VoteArray, BoolArray]:
     """
-    One person's ballots in the direct-voting years, outside the simulated
-    residents: the viewer's authored record. They voted on every past
-    question issued to them, sincerely from their position. Columns follow
-    the history's order, as in `past_ballots`.
+    Sincere ballots on every question issued to this voter, in past_ballots
+    order. These form the viewer's authored record. An officeholder's record
+    starts with the same calculation, then removes the days they missed.
     """
     votes = np.zeros(len(history.questions), dtype=np.int8)
     issued = np.zeros(len(history.questions), dtype=np.bool_)
@@ -685,34 +701,14 @@ def _replaced(
     """
     The network with one person's category handed to someone else, or to
     nobody, keeping its place in their category list.
-
-    Raises:
-        DelegationLoopError: If the other delegate would close a loop
     """
-    kept = tuple(
-        d
-        for d in network.delegations
-        if (d.delegator, d.category) != (delegator, category)
-    )
-    without = create_network(
-        network.persons.values(), network.categories.values(), kept, network.nesting
-    )
+    placed = {(d.delegator, d.category): d for d in network.delegations}
     if delegate is None:
-        return without
-    # The loop check only; the delegation then goes back where it was.
-    add_delegation(without, delegator, network.categories[category], delegate)
-    placed = tuple(
-        (
-            Delegation(delegator, category, delegate)
-            if (d.delegator, d.category) == (delegator, category)
-            else d
-        )
-        for d in network.delegations
-    )
-    if len(placed) == len(kept):
-        placed = kept + (Delegation(delegator, category, delegate),)
+        placed.pop((delegator, category), None)
+    else:
+        placed[delegator, category] = Delegation(delegator, category, delegate)
     return create_network(
-        network.persons.values(), network.categories.values(), placed, network.nesting
+        network.persons.values(), network.categories.values(), placed.values(), network.nesting
     )
 
 
@@ -731,8 +727,7 @@ def _changes(
     The dated changes behind today's network, most recent first.
 
     Some delegations were made after the earliest day, and some were moved
-    from another person. A move is kept only if the network before it had no
-    loop within the category, so every day's network obeys the creation rule.
+    between people tied for the top estimate.
     """
     rng = _stream(config, "changes")
     drafted: list[DelegationChange] = []
@@ -752,17 +747,7 @@ def _changes(
             )
         )
 
-    kept: list[DelegationChange] = []
-    earlier = network
-    for change in _latest_first(drafted):
-        try:
-            earlier = _replaced(
-                earlier, change.delegator, change.category, change.before
-            )
-        except DelegationLoopError:
-            continue  # that earlier delegate would have closed a loop
-        kept.append(change)
-    return tuple(kept)
+    return tuple(_latest_first(drafted))
 
 
 def network_on(
@@ -775,10 +760,6 @@ def network_on(
         network: Today's network
         changes: The dated changes that led to it
         day: Days from today; changes made after this day are undone
-
-    Raises:
-        DelegationLoopError: If undoing a change closes a loop within a
-            category, which a set of changes built by this module never does
     """
     earlier = network
     for change in _latest_first(changes):
@@ -962,7 +943,7 @@ def casts(
     return turnout_draw(simulation, person, question) < min(1.0, chance * salience)
 
 
-def turnout_draw(simulation: Simulation, person: PersonId, question: Question) -> float:
+def turnout_draw(simulation: Population, person: PersonId, question: Question) -> float:
     """The seeded uniform draw that decides whether a person votes on a question."""
     return _stream(simulation.config, f"turnout:{person}:{question.id}").random()
 

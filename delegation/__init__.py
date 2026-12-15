@@ -29,7 +29,6 @@ from .election import (
     tally_question,
 )
 from .graph import (
-    DelegationLoopError,
     KeepReason,
     QuestionResolution,
     VoteTrace,
@@ -128,7 +127,6 @@ __all__ = [
     "RoutingDecision",
     "route",
     # Loop checks when a delegation is created
-    "DelegationLoopError",
     "closing_chain",
     "add_delegation",
     "remove_delegation",

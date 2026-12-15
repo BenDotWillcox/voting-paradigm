@@ -33,10 +33,9 @@ export function PersonAvatar({
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-medium text-story-ink",
         SIZES[size],
-        // The account's owner is gold everywhere, so they are easy to find.
-        id === directory.viewer ? "bg-amber-300 text-amber-950" : avatarTone(id),
+        id === directory.viewer ? "bg-story-ink text-[var(--ice)]" : avatarTone(id),
         className
       )}
     >

@@ -29,13 +29,13 @@ type Props = {
 // The graph's own coordinates, in pixels at 100% zoom, with the hub at (0, 0).
 const NODE_W = 250;
 const NODE_H = 56;
-const PITCH = 68; // one node and the gap under it
+const PITCH = 64; // one node and the gap under it
 const ROWS = 10; // nodes in a column before the next column starts further out
 const COLUMN_GAP = 70;
-const HUB_W = 200;
+const HUB_W = 174;
 const HUB_H = 168;
-const HUB_GAP = 130;
-const MARGIN = 48;
+const HUB_GAP = 96;
+const MARGIN = 40;
 const CONTROLS = 52; // height of the frame's bottom strip, in screen pixels
 
 const MIN_ZOOM = 0.05;
@@ -74,7 +74,7 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
  * who they hand categories to. It opens fitted to the whole graph; zoomed
  * in, a node shows its category and delegate, and further out it shrinks to
  * a name and then to a dot, so a graph of any size stays readable. On a
- * narrow screen the same edges are two lists.
+ * narrow screen the same edges run vertically through the owner.
  */
 export function HubGraph({
   directory,
@@ -224,12 +224,12 @@ export function HubGraph({
         : cn(
             "liquid-panel gap-2.5 px-2.5 hover:border-primary hover:bg-accent",
             accent === "in"
-              ? "border-r-2 border-r-[var(--lq-blue)]"
-              : "border-l-2 border-l-[var(--lq-violet)]",
-            flagged && "border-l-amber-400"
+              ? "border-r-2 border-r-liquid-incoming"
+              : "border-l-2 border-l-liquid-outgoing",
+            flagged && "border-l-liquid-warning"
           ),
       faded && "opacity-35",
-      active && level !== "dot" && "liquid-glow"
+      active && level !== "dot" && "liquid-node-focus"
     );
 
   const contents = (person: string, category: string, flagged: boolean, active: boolean) => {
@@ -239,7 +239,7 @@ export function HubGraph({
           directory={directory}
           id={person}
           size="lg"
-          className={cn("h-14 w-14", active && "liquid-glow", flagged && "ring-2 ring-amber-400")}
+          className={cn("h-14 w-14", active && "liquid-node-focus", flagged && "ring-2 ring-liquid-warning")}
         />
       );
     }
@@ -257,13 +257,13 @@ export function HubGraph({
       <>
         <PersonAvatar directory={directory} id={person} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[0.8rem] font-medium leading-tight">{category}</span>
+          <span className="line-clamp-2 text-[0.8125rem] font-medium leading-[1.2] [overflow-wrap:anywhere]">{category}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {personName(directory, person)}
           </span>
         </span>
         {flagged && (
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="needs a look" />
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-liquid-warning" aria-label="needs a look" />
         )}
       </>
     );
@@ -282,18 +282,18 @@ export function HubGraph({
     // In the list there is no zoom: always the full card.
     const classes = list
       ? cn(
-          "liquid-panel flex h-14 w-full items-center gap-2.5 px-2.5 text-left hover:border-primary hover:bg-accent",
+          "liquid-panel flex h-14 w-full items-center gap-2.5 px-2.5 text-left text-foreground hover:border-primary hover:bg-accent",
           side === "in"
-            ? "border-r-2 border-r-[var(--lq-blue)]"
-            : "border-l-2 border-l-[var(--lq-violet)]",
-          flagged && "border-l-amber-400"
+            ? "border-r-2 border-r-liquid-incoming"
+            : "border-l-2 border-l-liquid-outgoing",
+          flagged && "border-l-liquid-warning"
         )
       : shell(side, flagged, dimmed(side, index), active);
     const body = list ? (
       <>
         <PersonAvatar directory={directory} id={person} size="sm" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[0.8rem] font-medium leading-tight">{category}</span>
+          <span className="line-clamp-2 text-[0.8125rem] font-medium leading-[1.2] [overflow-wrap:anywhere]">{category}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {personName(directory, person)}
           </span>
@@ -338,7 +338,7 @@ export function HubGraph({
           "flex h-14 items-center gap-2.5 text-primary transition-colors",
           !list && level === "dot"
             ? "w-14 justify-center rounded-full border border-dashed border-primary/60 hover:bg-primary/10"
-            : "w-full rounded-xl border border-dashed border-primary/60 px-2.5 text-sm font-medium hover:bg-primary/10"
+            : "w-full rounded-lg border border-dashed border-story-accent px-2.5 text-sm font-medium hover:bg-primary/10"
         )}
       >
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-dashed border-current">
@@ -353,6 +353,7 @@ export function HubGraph({
     );
 
   const viewerOwns = owner === directory.viewer;
+  const branch = "relative pl-4 before:absolute before:top-1/2 before:left-0 before:w-4 before:border-t before:border-current/50";
   const control =
     "flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
@@ -361,7 +362,7 @@ export function HubGraph({
       {/* Wide screens: the canvas */}
       <div
         ref={frame}
-        className="liquid-panel liquid-dots relative hidden h-[34rem] cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing lg:block"
+        className="liquid-panel liquid-dots relative hidden h-[clamp(18rem,calc(100cqh-7rem),43.75rem)] cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing lg:block"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -376,9 +377,9 @@ export function HubGraph({
               const d = `M ${slot.inner} ${slot.y} C ${slot.inner + HUB_GAP / 2} ${slot.y}, ${-HUB_W / 2 - HUB_GAP / 2} ${inPorts[index]}, ${-HUB_W / 2} ${inPorts[index]}`;
               return (
                 <g key={`in-${index}`} opacity={dimmed("in", index) ? 0.15 : 1} fill="none">
-                  <path d={d} stroke="var(--lq-blue)" strokeOpacity={level === "card" ? 0.35 : 0.6} strokeWidth={stroke} />
+                  <path d={d} stroke="var(--lq-incoming)" strokeOpacity={level === "card" ? 0.35 : 0.6} strokeWidth={stroke} />
                   {level === "card" && (
-                    <path d={d} className="liquid-flow" stroke="var(--lq-blue)" strokeWidth={stroke} />
+                    <path d={d} className="liquid-flow" stroke="var(--lq-incoming)" strokeWidth={stroke} />
                   )}
                 </g>
               );
@@ -391,13 +392,13 @@ export function HubGraph({
                 <g key={`out-${index}`} opacity={faded ? 0.15 : adding ? 0.5 : 1} fill="none">
                   <path
                     d={d}
-                    stroke="var(--lq-violet)"
+                    stroke="var(--lq-outgoing)"
                     strokeOpacity={level === "card" ? 0.35 : 0.6}
                     strokeWidth={stroke}
                     strokeDasharray={adding ? `${3 / view.k} ${5 / view.k}` : undefined}
                   />
                   {level === "card" && !adding && (
-                    <path d={d} className="liquid-flow" stroke="var(--lq-violet)" strokeWidth={stroke} />
+                    <path d={d} className="liquid-flow" stroke="var(--lq-outgoing)" strokeWidth={stroke} />
                   )}
                 </g>
               );
@@ -419,7 +420,7 @@ export function HubGraph({
             style={{ left: -HUB_W / 2, top: -HUB_H / 2, width: HUB_W, height: HUB_H }}
           >
             {level === "card" ? (
-              <div className="liquid-panel liquid-glow flex h-full flex-col items-center justify-center gap-1.5 bg-background/80 px-2 text-center">
+              <div className="liquid-panel liquid-node-focus flex h-full flex-col items-center justify-center gap-1.5 px-2 text-center">
                 <PersonAvatar directory={directory} id={owner} size="lg" />
                 <span className="max-w-full truncate text-sm font-semibold">
                   {personName(directory, owner)}
@@ -428,8 +429,8 @@ export function HubGraph({
                   {personHandle(directory, owner)}
                 </span>
                 <span className="flex gap-3 font-mono text-[0.65rem]">
-                  <span className="text-[var(--lq-blue)]">IN {incoming.length}</span>
-                  <span className="text-[var(--lq-violet)]">OUT {outgoing.length}</span>
+                  <span className="text-liquid-incoming">IN {incoming.length}</span>
+                  <span className="text-liquid-outgoing">OUT {outgoing.length}</span>
                 </span>
               </div>
             ) : (
@@ -438,7 +439,7 @@ export function HubGraph({
                   directory={directory}
                   id={owner}
                   size="lg"
-                  className="liquid-glow h-36 w-36 text-5xl"
+                  className="liquid-node-focus h-36 w-36 text-5xl"
                 />
               </div>
             )}
@@ -469,18 +470,18 @@ export function HubGraph({
 
         {/* Fixed to the frame, not the canvas */}
         <p className="liquid-label pointer-events-none absolute left-4 top-3">
-          <span className="text-[var(--lq-blue)]">●</span> Handed to {viewerOwns ? "you" : "them"} ·{" "}
+          <span className="text-liquid-incoming">●</span> Handed to {viewerOwns ? "you" : "them"} ·{" "}
           {incoming.length}
         </p>
         <p className="liquid-label pointer-events-none absolute right-4 top-3">
-          <span className="text-[var(--lq-violet)]">●</span> {viewerOwns ? "You hand" : "They hand"}{" "}
+          <span className="text-liquid-outgoing">●</span> {viewerOwns ? "You hand" : "They hand"}{" "}
           over · {outgoing.length}
         </p>
         <p className="liquid-label pointer-events-none absolute bottom-4 left-4 !normal-case !tracking-normal">
           Drag to move · Ctrl + scroll to zoom
         </p>
         <div
-          className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-lg border bg-popover/90 p-1 shadow-lg"
+          className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-lg border bg-popover/90 p-1 shadow-sm"
           onPointerDown={(event) => event.stopPropagation()}
         >
           <button
@@ -524,34 +525,35 @@ export function HubGraph({
         </div>
       </div>
 
-      {/* Narrow screens: the same edges as two lists */}
-      <div className="space-y-6 lg:hidden">
-        <div className="space-y-2">
-          <p className="liquid-label">
-            <span className="text-[var(--lq-violet)]">●</span> {viewerOwns ? "You hand" : "They hand"}{" "}
-            over · {outgoing.length}
-          </p>
-          <ul className="space-y-2">
-            {outgoing.map((edge, index) => (
-              <li key={`${edge.category}-${edge.delegate}`}>{node("out", index, true)}</li>
-            ))}
-            {onAdd && <li>{addNode(true)}</li>}
-          </ul>
+      {/* Narrow screens keep the full-size interactive cards on a vertical path. */}
+      <div className="liquid-panel liquid-dots p-3 lg:hidden">
+        <p className="liquid-label pb-3">
+          <span className="text-liquid-incoming">●</span> Handed to {viewerOwns ? "you" : "them"} · {incoming.length}
+        </p>
+        <ul className="ml-4 space-y-2 border-l border-liquid-incoming/50 pb-3 text-liquid-incoming">
+          {incoming.length === 0 && <li className={cn(branch, "text-sm")}>Nobody yet</li>}
+          {incoming.map((edge, index) => (
+            <li key={`${edge.person}-${edge.category}`} className={branch}>
+              {node("in", index, true)}
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center gap-3">
+          <PersonAvatar directory={directory} id={owner} className="size-8" />
+          <span className="font-medium">{personName(directory, owner)}</span>
         </div>
-        <div className="space-y-2">
-          <p className="liquid-label">
-            <span className="text-[var(--lq-blue)]">●</span> Handed to {viewerOwns ? "you" : "them"} ·{" "}
-            {incoming.length}
+        <div className="ml-4 border-l border-liquid-outgoing/50">
+          <p className="liquid-label p-3">
+            <span className="text-liquid-outgoing">●</span> {viewerOwns ? "You hand" : "They hand"} over · {outgoing.length}
           </p>
-          {incoming.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nobody yet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {incoming.map((edge, index) => (
-                <li key={`${edge.person}-${edge.category}`}>{node("in", index, true)}</li>
-              ))}
-            </ul>
-          )}
+          <ul className="space-y-2 text-liquid-outgoing">
+            {outgoing.map((edge, index) => (
+              <li key={`${edge.category}-${edge.delegate}`} className={branch}>
+                {node("out", index, true)}
+              </li>
+            ))}
+            {onAdd && <li className={branch}>{addNode(true)}</li>}
+          </ul>
         </div>
       </div>
     </>

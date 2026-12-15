@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { AppLink as Link } from "./app-link";
+import { BallotDeadline } from "./ballot-deadline";
+import { BallotReceipt } from "./ballot-receipt";
+import { ballotFilter, ballotHref } from "./votes";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,16 +12,13 @@ import type { QuestionResult } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { BALLOT_TEXT, METHOD_TEXT, optionName as nameOf } from "./ballots";
 import { closing, personName, profileHref } from "./people";
-import { Concentration, Receipt, TallyBar, VoteInput } from "./vote-parts";
+import { Concentration, TallyBar, VoteInput } from "./vote-parts";
 
-/**
- * One vote in full: what is proposed, who it was issued to, how the viewer's
- * vote was routed, whose votes reached the viewer, and, once it has closed,
- * the result with delegation beside the result without it.
- */
-export function VoteDetail({ questionId }: { questionId: string }) {
+/** Keep an open ballot neutral. Receipts, context and tallies are only
+ * displayed together here once the measure has closed. */
+export function VoteDetail({ questionId, show }: { questionId: string; show?: string }) {
   const router = useRouter();
-  const { scenario, directory, openVotes, votes, vote, closedPaper, error } = useAccount();
+  const { scenario, directory, openVotes, votes, abstentions, vote, closedPaper, error } = useAccount();
 
   const paper = scenario.ballot_papers.find((entry) =>
     entry.questions.some((question) => question.id === questionId)
@@ -44,7 +44,7 @@ export function VoteDetail({ questionId }: { questionId: string }) {
       <div className="space-y-3 text-sm">
         <p>There is no vote with that id.</p>
         <Link href="/liquid/votes" className="text-primary underline-offset-4 hover:underline">
-          Back to Incoming Votes
+          Back to My Ballot
         </Link>
       </div>
     );
@@ -58,41 +58,84 @@ export function VoteDetail({ questionId }: { questionId: string }) {
     /^The /,
     "the "
   );
-  const decides =
-    result &&
-    (result.receipt
-      ? result.receipt.resolver === directory.viewer
-      : result.inbox.votes_for_others > 0);
+  const back = ballotHref(ballotFilter(show ?? null), questionId);
+
+  if (!closed) {
+    return (
+      <article className="max-w-2xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <Button asChild variant="ghost" size="sm" className="-ml-2">
+            <Link href={back} replace>
+              <ArrowLeft aria-hidden /> Back to My Ballot
+            </Link>
+          </Button>
+          <BallotDeadline days={paper.closes_in_days} />
+        </div>
+        <header className="space-y-3">
+          <p className="liquid-label">{question.label} · {district}</p>
+          <h2>{question.title}</h2>
+          <p className="font-story-serif text-xl leading-relaxed text-story-ink-2 sm:text-[1.375rem]">
+            {question.wording}
+          </p>
+        </header>
+        {error && <p role="alert" className="text-sm text-liquid-warning">{error}</p>}
+        {!result ? (
+          !error && <p role="status" className="text-sm text-muted-foreground">Loading your ballot…</p>
+        ) : !result.receipt && !result.inbox.votes_for_others ? (
+          <p className="text-sm text-muted-foreground">This measure is outside your district. You have no vote on it.</p>
+        ) : (
+          <>
+            {!result.receipt && (
+              <p className="text-sm text-muted-foreground">
+                This measure is outside your district. Your ballot can count for others only.
+              </p>
+            )}
+            <VoteInput
+              key={question.id}
+              question={question}
+              vote={votes[questionId]}
+              abstained={abstentions.includes(questionId)}
+              personal={!!result.receipt}
+              onVote={(choice) => vote(question.id, choice)}
+            />
+          </>
+        )}
+      </article>
+    );
+  }
 
   return (
-    <article className="max-w-3xl space-y-8">
-      <Button variant="ghost" size="sm" className="-ml-2" onClick={() => router.back()}>
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back
-      </Button>
-
-      <header className="space-y-3">
-        <p className="liquid-label">
-          {paper.title} · {closing(paper.closes_in_days)}
-        </p>
-        <p className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full border border-primary/60 px-2 py-0.5 font-mono font-medium text-primary">
-            {question.label}
-          </span>
-          <span className="rounded-full border px-2 py-0.5 text-muted-foreground">
-            {question.kind}
-          </span>
-          {!yesNo && (
-            <span className="rounded-full border px-2 py-0.5 text-muted-foreground">
-              {BALLOT_TEXT[question.ballot_type]}
-            </span>
-          )}
-        </p>
-        <h2 className="text-2xl font-semibold tracking-tight">{question.title}</h2>
-        <blockquote className="border-l-2 border-primary/60 pl-4 text-base leading-relaxed">
+    <article className="max-w-3xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {show ? (
+          <Button asChild variant="ghost" size="sm" className="-ml-2">
+            <Link href={back} replace>
+              <ArrowLeft aria-hidden="true" /> Back to My Ballot
+            </Link>
+          </Button>
+        ) : (
+          <Button variant="ghost" size="sm" className="-ml-2" onClick={() => router.back()}>
+            <ArrowLeft aria-hidden="true" /> Back
+          </Button>
+        )}
+        <p className="text-sm text-muted-foreground">{closing(paper.closes_in_days)}</p>
+      </div>
+      <header className="space-y-2.5">
+        <p className="liquid-label">{question.label} · {paper.title}</p>
+        <h2>{question.title}</h2>
+        <blockquote className="border-l-2 border-story-axis pl-4 font-story-serif text-lg leading-relaxed text-story-ink-2 sm:text-xl">
           {question.wording}
         </blockquote>
-        <p className="text-sm leading-relaxed text-muted-foreground">{question.summary}</p>
+        <p className="text-xs text-muted-foreground">
+          {question.kind} · {BALLOT_TEXT[question.ballot_type]} · {paper.eligible_voters} residents of {district}
+        </p>
+      </header>
+
+      <details className="border-y border-story-rule py-3">
+        <summary className="cursor-pointer text-sm font-medium text-story-accent underline-offset-4 hover:underline">
+          {yesNo ? "Arguments for and against, fiscal impact and voting rules" : "About this question and how votes are counted"}
+        </summary>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{question.summary}</p>
         <dl className="grid gap-x-8 gap-y-3 pt-2 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-xs text-muted-foreground">Fiscal impact</dt>
@@ -128,147 +171,109 @@ export function VoteDetail({ questionId }: { questionId: string }) {
             </div>
           </div>
         ) : (
-          // The vote input lists the options itself, where the viewer has one.
-          (closed || !result || !(result.receipt || decides)) && (
-            <ul className="grid gap-3 pt-2 text-sm sm:grid-cols-2">
-              {question.options.map((option) => (
-                <li key={option.id} className="liquid-panel p-3">
-                  <p className="font-medium">{option.name}</p>
-                  {option.note && <p className="mt-1 text-muted-foreground">{option.note}</p>}
-                </li>
-              ))}
-            </ul>
-          )
+          <ul className="grid gap-3 pt-2 text-sm sm:grid-cols-2">
+            {question.options.map((option) => (
+              <li key={option.id} className="liquid-panel p-3">
+                <p className="font-medium">{option.name}</p>
+                {option.note && <p className="mt-1 text-muted-foreground">{option.note}</p>}
+              </li>
+            ))}
+          </ul>
         )}
-      </header>
+      </details>
 
       {result === undefined && (
-        <p className="text-sm text-muted-foreground">{error ?? "Loading this vote…"}</p>
+        <p role="status" className="text-sm text-muted-foreground">Loading this vote…</p>
       )}
       {result === null && (
-        <p className="text-sm text-muted-foreground">This vote could not be loaded.</p>
+        <p role="alert" className="text-sm text-muted-foreground">This vote could not be loaded.</p>
       )}
 
       {result && (
         <>
-          {!closed && (result.receipt || decides) && (
-            <section className="liquid-panel liquid-glow space-y-3 p-4">
-              <h3 className="text-sm font-semibold">
-                {decides ? "Your vote" : "Vote yourself instead"}
+          <section className="liquid-panel space-y-4 border-story-axis p-4 sm:p-5">
+            <div className="space-y-2.5" aria-live="polite">
+              <h3 className="liquid-label">Your receipt</h3>
+              {result.receipt ? (
+                <BallotReceipt
+                  directory={directory}
+                  receipt={result.receipt}
+                  question={question}
+                  closed
+                />
+              ) : (
+                <div className="space-y-2 text-sm">
+                  <p>
+                    This question was outside your district.{" "}
+                    {result.inbox.votes_for_others > 0
+                      ? "You have no personal vote here, but other people’s votes reached you."
+                      : "You have no vote of your own on it."}
+                  </p>
+                  <Link href={`/liquid/trace?question=${encodeURIComponent(question.id)}`} className="text-story-accent underline underline-offset-4">
+                    Replay this vote
+                  </Link>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {result.inbox.votes_for_others > 0 && (
+            <section className="space-y-2 rounded-lg bg-accent p-4 text-sm">
+              <h3 className="font-semibold">
+                {result.inbox.votes_for_others === 1
+                  ? "One other person’s vote reached you"
+                  : `Votes from ${result.inbox.votes_for_others} other people reached you`}
               </h3>
-              <VoteInput
-                question={question}
-                vote={votes[question.id]}
-                onVote={(choice) => vote(question.id, choice)}
-              />
-              <p className="text-sm text-muted-foreground">
-                {decides
-                  ? votes[question.id]
-                    ? "You can change this until the ballot closes."
-                    : "If you have not voted when the ballot closes, your ballot is an abstention."
-                  : "Your own vote overrides your delegation for this question only."}
+              <p>
+                {result.inbox.answered
+                  ? "Your ballot counted for each of them."
+                  : "If you skip this question, each voter’s own district representative can vote for them."}
+              </p>
+              <p className="flex flex-wrap gap-x-3 gap-y-1">
+                {result.inbox.held.map((held) => (
+                  <Link
+                    key={held.voter}
+                    href={profileHref(directory, held.voter)}
+                    className="underline underline-offset-4"
+                  >
+                    {personName(directory, held.voter)}
+                  </Link>
+                ))}
               </p>
             </section>
           )}
 
           <section className="space-y-3">
-            <h3 className="liquid-label">
-              Your receipt
-            </h3>
-            {result.receipt ? (
-              <Receipt
-                directory={directory}
-                receipt={result.receipt}
+            <h3 className="liquid-label">Result</h3>
+            <div className="space-y-3">
+              <TallyBar label="With delegates and district representatives" tally={result.delegated} question={question} />
+              <TallyBar
+                label="Direct votes alone"
+                tally={result.direct}
                 question={question}
-                closed={closed}
               />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                This ballot {closed ? "was" : "is"} not issued to your district, so you{" "}
-                {closed ? "had" : "have"} no vote of your own on it.
-              </p>
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <h3 className="liquid-label">
-              Votes that reached you
-            </h3>
-            {result.inbox.votes_for_others === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Nobody else&apos;s vote {closed ? "ended" : "ends"} with you on this question.
-              </p>
-            ) : (
-              <div className="space-y-1.5 text-sm">
-                <p>
-                  You {closed ? "answered" : "answer"} for {result.inbox.votes_for_others} other{" "}
-                  {result.inbox.votes_for_others === 1 ? "person" : "people"}.{" "}
-                  {result.inbox.answered
-                    ? `Each of their ballots ${closed ? "was" : "is"} a copy of yours.`
-                    : closed
-                      ? "You did not vote, so each of their ballots was an abstention."
-                      : "Until you vote, each of their ballots is an abstention."}
-                </p>
-                <p className="flex flex-wrap gap-x-3 gap-y-1">
-                  {result.inbox.held.map((held) => (
-                    <Link
-                      key={held.voter}
-                      href={profileHref(directory, held.voter)}
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {personName(directory, held.voter)}
-                    </Link>
-                  ))}
-                </p>
-              </div>
-            )}
-          </section>
-
-          <section className="space-y-3">
-            <h3 className="liquid-label">
-              {closed ? "Result" : "Result so far"}
-            </h3>
-            {closed ? (
-              <>
-                <div className="space-y-3">
-                  <TallyBar label="With delegation" tally={result.delegated} question={question} />
-                  <TallyBar
-                    label="Without delegation, from the people who voted themselves"
-                    tally={result.direct}
-                    question={question}
-                  />
-                </div>
-                <p className="text-sm">
-                  {result.winner_changed ? (
-                    <span className="font-medium text-amber-700 dark:text-amber-400">
-                      Delegation changed the result:{" "}
-                      {result.delegated.winners.map(optionName).join(" / ")} won, where direct
-                      voting would have given {result.direct.winners.map(optionName).join(" / ")}.
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      {result.delegated.winners.map(optionName).join(" / ")} won, as it would have
-                      without delegation.
-                    </span>
-                  )}
-                  {(result.delegated.tiebreak_applied || result.direct.tiebreak_applied) && (
-                    <span className="text-muted-foreground">
-                      {" "}
-                      A tie was settled by the seeded tiebreak.
-                    </span>
-                  )}
-                </p>
-                <Concentration directory={directory} result={result} />
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  The count is published when the ballot closes. {result.cast_so_far} people have
-                  filled in this question so far; this is where the votes stand now.
-                </p>
-                <Concentration directory={directory} result={result} />
-              </>
-            )}
+            </div>
+            <p className="text-sm">
+              {result.winner_changed ? (
+                <span className="font-medium text-liquid-warning">
+                  {result.delegated.winners.map(optionName).join(" / ")} won with delegation and
+                  district representation. With direct votes alone,{" "}
+                  {result.direct.winners.map(optionName).join(" / ")} would have won.
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  {result.delegated.winners.map(optionName).join(" / ")} won, as it would have
+                  with direct votes alone.
+                </span>
+              )}
+              {(result.delegated.tiebreak_applied || result.direct.tiebreak_applied) && (
+                <span className="text-muted-foreground">
+                  {" "}
+                  A tie was settled by the seeded tiebreak.
+                </span>
+              )}
+            </p>
+            <Concentration directory={directory} result={result} />
           </section>
         </>
       )}

@@ -6,6 +6,7 @@ export type Directory = {
   viewer: string;
   persons: Map<string, DelegationPerson>;
   byUsername: Map<string, DelegationPerson>;
+  sharedNames: Set<string>;
   jurisdictions: Map<string, string>;
   categoryText: Map<string, string>;
   /** Wordings of the same category, counted together. */
@@ -15,8 +16,15 @@ export type Directory = {
 };
 
 export function buildDirectory(scenario: DelegationScenario): Directory {
+  const names = new Set<string>();
+  const sharedNames = new Set<string>();
+  for (const { name } of scenario.persons) {
+    if (names.has(name)) sharedNames.add(name);
+    names.add(name);
+  }
   return {
     viewer: scenario.viewer,
+    sharedNames,
     persons: new Map(scenario.persons.map((person) => [person.id, person])),
     byUsername: new Map(scenario.persons.map((person) => [person.username, person])),
     jurisdictions: new Map(scenario.jurisdictions.map((place) => [place.id, place.name])),
@@ -43,6 +51,12 @@ export function personHandle(directory: Directory, id: string): string {
   return `@${directory.persons.get(id)?.username ?? id}`;
 }
 
+/** Distinguish namesakes anywhere several residents appear together. */
+export function personLabel(directory: Directory, id: string): string {
+  const name = personName(directory, id);
+  return directory.sharedNames.has(name) ? name + " " + personHandle(directory, id) : name;
+}
+
 /** The person's district, or that they live outside the city. */
 export function personHome(directory: Directory, id: string): string {
   const home = directory.persons.get(id)?.home;
@@ -64,12 +78,12 @@ export function initials(name: string): string {
 }
 
 const AVATAR_TONES = [
-  "bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200",
-  "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-  "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
-  "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
-  "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
-  "bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200",
+  "bg-[var(--sky)]",
+  "bg-[var(--sand)]",
+  "bg-[var(--ice)]",
+  "bg-[var(--lilac)]",
+  "bg-[var(--sky)]/60",
+  "bg-[var(--sand)]/55",
 ];
 
 /** A stable avatar colour per person, so the same face is the same colour everywhere. */

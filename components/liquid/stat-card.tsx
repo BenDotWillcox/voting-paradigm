@@ -29,9 +29,9 @@ export function StatStrip({ columns, children }: { columns: string; children: Re
 
 // A hairline on the right and under every cell divides the strip, however the
 // cells wrap; at the strip's own edge it falls on the border.
-const DIVIDERS = "shadow-[1px_0_0_var(--lq-line),0_1px_0_var(--lq-line)]";
+const DIVIDERS = "shadow-[1px_0_0_var(--story-grid),0_1px_0_var(--story-grid)]";
 const DIVIDERS_SELECTED =
-  "shadow-[1px_0_0_var(--lq-line),0_1px_0_var(--lq-line),inset_0_-2px_0_var(--lq-violet)]";
+  "shadow-[1px_0_0_var(--story-grid),0_1px_0_var(--story-grid),inset_0_-2px_0_var(--lq-outgoing)]";
 
 /**
  * One cell of a StatStrip: a short name over its number, centred, so the
@@ -44,10 +44,10 @@ export function StatCard({ label, hint, value, badge, trend, selected, onSelect,
   const body = (
     <>
       <span className="liquid-label">{label}</span>
-      <span className="font-mono text-3xl font-semibold tabular-nums leading-none">{value}</span>
+      <span className="text-3xl font-medium tracking-tight tabular-nums leading-none">{value}</span>
       {trend && trend.length > 1 && <Sparkline values={trend} />}
       {badge && (
-        <span className="absolute -top-2.5 right-2 rounded-full border border-amber-400/60 bg-[#2a2310] px-2 py-0.5 font-mono text-[0.65rem] leading-tight text-amber-300">
+        <span className="absolute -top-2.5 right-2 rounded-full border border-liquid-warning/30 bg-[#fff6e8] px-2 py-0.5 font-story-mono text-[0.65rem] leading-tight text-liquid-warning">
           {badge}
         </span>
       )}
@@ -64,10 +64,10 @@ export function StatCard({ label, hint, value, badge, trend, selected, onSelect,
   );
   const classes = cn(
     "group relative flex min-w-0 flex-col items-center justify-center gap-2 px-3 py-4 text-center transition-colors first:rounded-l-[inherit] last:rounded-r-[inherit]",
-    selected ? cn(DIVIDERS_SELECTED, "bg-primary/15") : DIVIDERS,
+    selected ? cn(DIVIDERS_SELECTED, "bg-accent") : DIVIDERS,
     (onSelect || href) &&
       "hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
-    selected && "hover:bg-primary/20"
+    selected && "hover:bg-[var(--ice)]/60"
   );
   if (onSelect) {
     return (
@@ -120,12 +120,12 @@ function Sparkline({ values }: { values: number[] }) {
       <polyline
         points={points.map(([x, y]) => `${x},${y}`).join(" ")}
         fill="none"
-        stroke="var(--lq-violet)"
+        stroke="var(--lq-outgoing)"
         strokeWidth="2"
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle cx={lastX} cy={lastY} r="3" fill="var(--lq-violet)" stroke="var(--background)" strokeWidth="1.5" />
+      <circle cx={lastX} cy={lastY} r="3" fill="var(--lq-outgoing)" stroke="var(--background)" strokeWidth="1.5" />
     </svg>
   );
 }

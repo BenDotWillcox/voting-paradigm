@@ -1,18 +1,4 @@
 .essay:global(.story) {
-  --ice: #b5e3ed;
-  --sand: #dfd0c3;
-  --lilac: #cfcbd7;
-  --sky: #d0dcf1;
-  --story-page: #fafaf8;
-  --story-surface: #fff;
-  --story-ink: #0d1044;
-  --story-ink-2: #31375a;
-  --story-muted: #555d78;
-  --story-grid: #d7dbe4;
-  --story-axis: #a0abc5;
-  --story-rule: rgb(13 16 68 / 14%);
-  --story-accent: #305678;
-  --mono: var(--font-story-mono-face), monospace;
   --gutter: clamp(1.25rem, 4vw, 5rem);
   --article-width: 48rem;
   --contents-width: clamp(13rem, 18vw, 17rem);
@@ -23,11 +9,6 @@
   --reader-right: max(var(--gutter), 100% - var(--reader-left) - var(--sidebar-space) - var(--article-width));
   isolation: isolate;
   clip-path: inset(0);
-}
-
-.essay ::selection {
-  background: var(--ice);
-  color: var(--story-ink);
 }
 
 .cover {

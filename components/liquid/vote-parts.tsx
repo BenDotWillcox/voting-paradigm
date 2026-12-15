@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { INK, SERIES_SLOTS, seriesColor } from "@/lib/story/palette";
 import { cn } from "@/lib/utils";
 import type {
   DelegationQuestion,
@@ -10,111 +11,136 @@ import type {
   QuestionTally,
   VoteReceipt,
 } from "@/types/delegation";
+import { AppLink as Link } from "./app-link";
 import { choiceLabel, optionName, type Choice } from "./ballots";
-import { percent, personHome, personName, type Directory } from "./people";
+import { percent, personHome, personName, profileHref, type Directory } from "./people";
 import { Chain } from "./person-bits";
 
 type VoteProps = {
   question: DelegationQuestion;
   vote: Choice | undefined;
-  onVote: (choice: Choice | null) => void;
+  abstained: boolean;
+  personal: boolean;
+  onVote: (choice: Choice | "abstain" | null) => void;
 };
 
-/** The viewer's own vote on a question, in the shape its ballot takes. */
-export function VoteInput(props: VoteProps) {
-  if (props.question.ballot_type === "ranked") {
-    // Keyed by the saved vote, so the draft starts over when it is cleared.
-    return <RankedVote key={(props.vote ?? []).join("|")} {...props} />;
+/** Picking an option only edits a draft. All three methods use the same
+ * explicit submit and the same distinction between abstaining and clearing. */
+export function VoteInput({ question, vote, abstained, personal, onVote }: VoteProps) {
+  const [pending, setPending] = useState<Choice | "abstain" | null>(null);
+  const [cleared, setCleared] = useState(false);
+  const draft = pending ?? (abstained ? "abstain" : vote ?? []);
+  const choices = draft === "abstain" ? [] : draft;
+  const ranked = question.ballot_type === "ranked";
+  const approval = question.ballot_type === "approval";
+  const complete = draft === "abstain"
+    ? personal
+    : ranked ? choices.length === question.options.length : choices.length > 0;
+  const changed = draft === "abstain"
+    ? !abstained
+    : !vote || choices.length !== vote.length || choices.some((id, i) => id !== vote[i]);
+  const saved = !!vote || abstained;
+
+  function choose(id: string) {
+    if (!approval) {
+      setPending([id]);
+      return;
+    }
+    const selected = new Set(choices);
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+    // Approval is unordered. Normalize to ballot order before comparing or saving.
+    setPending(question.options.map((option) => option.id).filter((key) => selected.has(key)));
   }
-  if (props.question.ballot_type === "approval") return <ApprovalVote {...props} />;
-  return <SingleVote {...props} />;
-}
 
-/** One option of several. Selecting the chosen one again clears it. */
-function SingleVote({ question, vote, onVote }: VoteProps) {
-  const chosen = vote?.[0];
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {question.options.map((option) => (
-        <Button
-          key={option.id}
-          type="button"
-          size="sm"
-          variant={chosen === option.id ? "default" : "outline"}
-          aria-pressed={chosen === option.id}
-          onClick={() => onVote(chosen === option.id ? null : [option.id])}
-        >
-          {option.name}
-        </Button>
-      ))}
-      {chosen && (
-        <Button type="button" size="sm" variant="ghost" onClick={() => onVote(null)}>
-          Clear
-        </Button>
-      )}
-    </span>
-  );
-}
+  function submit(value: Choice | "abstain" | null) {
+    onVote(value);
+    setPending(null);
+    setCleared(value === null);
+  }
 
-/** Any number of options. Each tick is saved at once; none ticked is no vote. */
-function ApprovalVote({ question, vote, onVote }: VoteProps) {
-  const approved = new Set(vote ?? []);
-  const toggle = (id: string) => {
-    const next = question.options
-      .map((option) => option.id)
-      .filter((option) => (option === id ? !approved.has(option) : approved.has(option)));
-    onVote(next.length > 0 ? next : null);
-  };
   return (
-    <ul className="space-y-2">
-      {question.options.map((option) => {
-        const on = approved.has(option.id);
-        return (
-          <li key={option.id}>
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={on}
-              onClick={() => toggle(option.id)}
-              className={cn(
-                "flex w-full items-start gap-3 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
-                on && "border-primary bg-primary/10"
-              )}
-            >
-              <span
-                className={cn(
-                  "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border",
-                  on && "border-primary bg-primary text-primary-foreground"
-                )}
-                aria-hidden="true"
-              >
-                {on && <Check className="h-3.5 w-3.5" />}
-              </span>
+    <form
+      className="space-y-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (complete && changed) submit(draft);
+      }}
+    >
+      <fieldset className="min-w-0 border-y border-story-rule py-2">
+        <legend className="sr-only">{question.title}</legend>
+        {ranked ? (
+          <RankedVote question={question} draft={choices} setDraft={setPending} />
+        ) : (
+          question.options.map((option) => (
+            <label key={option.id} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md px-2 py-3 hover:bg-accent/50">
+              <input
+                type={approval ? "checkbox" : "radio"}
+                name="vote"
+                value={option.id}
+                checked={choices.includes(option.id)}
+                onChange={() => choose(option.id)}
+                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-story-ink"
+              />
               <span>
                 <span className="block font-medium">{option.name}</span>
-                {option.note && (
-                  <span className="block text-muted-foreground">{option.note}</span>
-                )}
+                {option.note && <span className="mt-1 block text-sm text-muted-foreground">{option.note}</span>}
               </span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+            </label>
+          ))
+        )}
+        {personal && (
+          <label className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-3 rounded-md px-2 py-3 hover:bg-accent/50">
+            <input
+              type={approval || ranked ? "checkbox" : "radio"}
+              name="vote"
+              value="abstain"
+              checked={draft === "abstain"}
+              onChange={(event) => setPending(event.target.checked ? "abstain" : [])}
+              aria-describedby="abstain-note"
+              className="size-5 shrink-0 cursor-pointer accent-story-ink"
+            />
+            <span className="font-medium">Abstain</span>
+            <span id="abstain-note" aria-hidden className="basis-full pl-8 text-sm text-muted-foreground">
+              No one will vote for you on this question.
+            </span>
+          </label>
+        )}
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" className="h-11 min-w-32" disabled={!complete || !changed}>
+          {saved ? "Update vote" : "Cast vote"}
+        </Button>
+        {saved && (
+          <Button type="button" variant="ghost" className="h-11" onClick={() => submit(null)}>
+            {abstained ? "Undo abstention" : "Clear vote"}
+          </Button>
+        )}
+      </div>
+      <p role="status" className="text-sm leading-relaxed text-muted-foreground">
+        {saved ? (
+          <>
+            <Check className="mr-1 inline size-4 text-liquid-success" aria-hidden />
+            {abstained ? "You abstained." : <>You voted <strong className="font-semibold">{choiceLabel(question, vote ?? [])}</strong>.</>}
+            {changed
+              ? " Your recorded choice stays in place until you update or clear it."
+              : personal && (abstained
+                ? " Undoing your abstention restores your usual representation."
+                : " Clearing your vote restores your usual representation.")}
+          </>
+        ) : cleared && pending === null && (personal ? "Your usual representation is restored." : "Your vote was cleared.")}
+      </p>
+    </form>
   );
 }
 
-/**
- * Every option in order. Options are picked one at a time, most wanted
- * first, and can be moved or taken back; the ranking is cast once it is
- * complete, because the count needs every option placed.
- */
-function RankedVote({ question, vote, onVote }: VoteProps) {
-  const [draft, setDraft] = useState<Choice>(vote ?? []);
+function RankedVote({ question, draft, setDraft }: {
+  question: DelegationQuestion;
+  draft: Choice;
+  setDraft: (next: Choice) => void;
+}) {
   const unranked = question.options.filter((option) => !draft.includes(option.id));
-  const complete = unranked.length === 0;
-  const saved = vote !== undefined && vote.join("|") === draft.join("|");
-
   const move = (index: number, by: number) => {
     const next = [...draft];
     [next[index], next[index + by]] = [next[index + by], next[index]];
@@ -129,21 +155,21 @@ function RankedVote({ question, vote, onVote }: VoteProps) {
           {draft.map((id, index) => (
             <li
               key={id}
-              className="flex items-start gap-3 rounded-lg border border-primary bg-primary/10 p-3 text-sm"
+              className="flex flex-wrap items-start gap-3 rounded-lg border border-story-accent bg-accent p-3 text-sm"
             >
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-xs font-semibold text-primary-foreground">
+              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
                 {index + 1}
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-24 flex-1">
                 <span className="block font-medium">{optionName(question, id)}</span>
                 {note(id) && <span className="block text-muted-foreground">{note(id)}</span>}
               </span>
-              <span className="flex shrink-0 gap-1">
+              <span className="ml-auto flex shrink-0 gap-1">
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7"
+                  className="size-8 pointer-coarse:size-10"
                   disabled={index === 0}
                   aria-label={`Move ${optionName(question, id)} up`}
                   onClick={() => move(index, -1)}
@@ -154,7 +180,7 @@ function RankedVote({ question, vote, onVote }: VoteProps) {
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7"
+                  className="size-8 pointer-coarse:size-10"
                   disabled={index === draft.length - 1}
                   aria-label={`Move ${optionName(question, id)} down`}
                   onClick={() => move(index, 1)}
@@ -165,7 +191,7 @@ function RankedVote({ question, vote, onVote }: VoteProps) {
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="h-7 w-7"
+                  className="size-8 pointer-coarse:size-10"
                   aria-label={`Take ${optionName(question, id)} out of the ranking`}
                   onClick={() => setDraft(draft.filter((other) => other !== id))}
                 >
@@ -193,7 +219,7 @@ function RankedVote({ question, vote, onVote }: VoteProps) {
                   className="flex w-full items-start gap-3 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   <span
-                    className="mt-0.5 h-5 w-5 shrink-0 rounded-full border border-dashed"
+                    className="mt-0.5 h-5 w-5 shrink-0 rounded-full border border-dashed border-story-axis"
                     aria-hidden="true"
                   />
                   <span>
@@ -209,79 +235,103 @@ function RankedVote({ question, vote, onVote }: VoteProps) {
         </div>
       )}
 
-      <span className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" disabled={!complete || saved} onClick={() => onVote(draft)}>
-          {saved ? "Ranking cast" : vote ? "Cast the new ranking" : "Cast this ranking"}
+      {draft.length > 0 && (
+        <Button type="button" size="sm" variant="ghost" onClick={() => setDraft([])}>
+          Start ranking over
         </Button>
-        {(vote || draft.length > 0) && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setDraft([]);
-              if (vote) onVote(null);
-            }}
-          >
-            Clear
-          </Button>
-        )}
-      </span>
+      )}
     </div>
   );
 }
 
-/** How the routing rule handled the viewer's vote on one question. */
-export function Receipt({
-  directory,
-  receipt,
-  question,
-  closed,
-}: {
+type ReceiptProps = {
   directory: Directory;
   receipt: VoteReceipt;
-  question: DelegationQuestion;
   closed: boolean;
-}) {
+};
+
+/** How the routing rule handled the viewer's vote on one question. */
+export function Receipt({ directory, receipt, closed }: ReceiptProps) {
+  if (receipt.abstained) {
+    return (
+      <p className="text-sm">
+        Abstaining stops your own vote here. {!closed && "Undo your abstention to restore your usual representation."}
+      </p>
+    );
+  }
+  if (receipt.outcome === "direct_vote" && receipt.choice) {
+    return (
+      <p className="text-sm">
+        A direct vote takes priority over all delegation rules. {!closed && "Clear it to restore your usual representation."}
+      </p>
+    );
+  }
   const viewerResolves = receipt.resolver === directory.viewer;
   const setAside = new Set(receipt.set_aside);
-  const decides = closed ? "decided" : "decides";
 
   let headline: string;
-  if (receipt.outcome === "delegated") {
-    headline = viewerResolves
-      ? `Sent under “${receipt.category}”, and the chain came back to you, so the decision ${closed ? "was" : "is"} yours.`
-      : `Sent under “${receipt.category}”. ${personName(directory, receipt.resolver)} ${decides}.`;
-  } else if (receipt.outcome === "direct_vote") {
-    headline = "You voted yourself, which overrides your delegations.";
+  if (receipt.proxy) {
+    headline = `Your vote went to your personal proxy, ${personName(directory, receipt.proxy)}.`;
+  } else if (receipt.outcome === "delegated") {
+    headline = `Your vote followed your delegation for “${receipt.category}”.`;
   } else if (receipt.outcome === "no_delegations") {
-    headline = "You have handed nothing over, so this decision stays with you.";
+    headline = "You chose no delegate for this question.";
   } else if (receipt.outcome === "none_available") {
-    headline = "None of your categories covers this question, so the decision stays with you.";
+    headline = "None of your categories met the threshold for this question.";
   } else {
-    headline =
-      "One of your categories has no judgment for this question, so the decision stays with you.";
+    headline = "A category score was missing, so the router could not select a delegate.";
   }
 
   const holds: Record<VoteReceipt["kept_because"], string> = {
-    direct_vote: "voted on it themself",
-    no_delegations: "has handed nothing over",
+    direct_vote: "was the first person in the chain to cast a ballot",
+    no_delegations: receipt.proxy ? "has no personal proxy to pass this to" : "has handed nothing over",
     none_available: "has no category that covers this question",
     router_unavailable: "has a category with no judgment for this question",
-    loop: "is on a loop, where everyone keeps their own decision",
+    loop: "is part of a loop",
   };
 
   return (
     <div className="space-y-4 text-sm">
-      <p className="font-medium">{headline}</p>
+      <div className="space-y-2">
+        <p>{headline}</p>
+        {receipt.chain.length > 1 && (
+          <Chain directory={directory} chain={receipt.chain} />
+        )}
+        {receipt.loop ? (
+          <p className="text-muted-foreground">
+            Nobody in this loop {closed ? "voted" : "has voted yet"}. Each vote goes
+            back to its original voter’s district representative.
+          </p>
+        ) : !viewerResolves && (
+          <p className="text-muted-foreground">
+            {personName(directory, receipt.resolver)} ({personHome(directory, receipt.resolver)}){" "}
+            {holds[receipt.kept_because]}.
+            {receipt.representative && (closed
+              ? " Nobody in the chain voted."
+              : " Nobody in the chain has voted yet.")}
+          </p>
+        )}
+        {receipt.representative && (
+          <p>
+            The fallback is your district representative,{" "}
+            <Link href={profileHref(directory, receipt.representative)} className="font-medium underline underline-offset-4">
+              {personName(directory, receipt.representative)}
+            </Link>
+            . Their ballot counts for you only if they vote.
+          </p>
+        )}
+      </div>
 
       {receipt.scores.length > 0 && (
-        <div className="space-y-2">
+        <details className="space-y-2">
+          <summary className="cursor-pointer font-medium text-story-accent hover:underline">
+            Compare {receipt.scores.length} category {receipt.scores.length === 1 ? "score" : "scores"}
+          </summary>
           <p className="text-muted-foreground">
-            Is this question about the category? The decision model&apos;s yes-probability for
-            each of yours, against the {percent(receipt.threshold)} threshold:
+            How well does this question fit each category? The model scores each one
+            against a {percent(receipt.threshold)} threshold.
           </p>
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-story-grid/70">
             {receipt.scores.map((score) => {
               const cleared = score.probability >= receipt.threshold;
               const won = receipt.outcome === "delegated" && score.text === receipt.category;
@@ -290,93 +340,44 @@ export function Receipt({
                 : setAside.has(score.text)
                   ? "gave way to a narrower category"
                   : cleared
-                    ? "cleared, scored lower"
+                    ? receipt.outcome === "router_unavailable"
+                      ? "matched, other scores missing"
+                      : "cleared, scored lower"
                     : "below the threshold";
               return (
                 <li
                   key={score.category}
-                  className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-center sm:gap-3"
+                  className="grid items-center gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_10rem] sm:gap-4"
                 >
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-2">
                     <div className="flex justify-between gap-3">
-                      <span className={cn(won && "font-medium")}>{score.text}</span>
-                      <span className="font-mono tabular-nums">{score.probability.toFixed(2)}</span>
+                      <span className={cn("[overflow-wrap:anywhere]", won && "font-medium")}>{score.text}</span>
+                      <span className="tabular-nums">{score.probability.toFixed(2)}</span>
                     </div>
-                    <div className="relative h-2 rounded-full bg-muted">
+                    <div aria-hidden="true" className="relative h-2.5 rounded-xs bg-story-grid/50">
                       <div
-                        className={cn(
-                          "h-full rounded-full",
-                          won
-                            ? "bg-primary"
-                            : cleared
-                              ? "bg-primary/40"
-                              : "bg-muted-foreground/40"
-                        )}
-                        style={{ width: percent(score.probability, 1) }}
+                        className="h-full rounded-xs"
+                        style={{
+                          width: percent(score.probability, 1),
+                          background: won ? seriesColor(0) : cleared ? INK.secondary : INK.axis,
+                        }}
                       />
                       <div
-                        className="absolute -top-1 h-4 w-px bg-foreground"
+                        className="absolute -inset-y-1 w-px bg-story-ink ring-1 ring-story-surface/60"
                         style={{ left: percent(receipt.threshold, 1) }}
-                        aria-hidden="true"
                       />
                     </div>
                   </div>
-                  <span className="text-xs text-muted-foreground">{status}</span>
+                  <span className={cn("text-xs", won ? "font-semibold" : "text-muted-foreground")}>{status}</span>
                 </li>
               );
             })}
           </ul>
-        </div>
+        </details>
       )}
-
-      {receipt.chain.length > 1 && (
-        <div className="space-y-1.5">
-          <Chain directory={directory} chain={receipt.chain} />
-          {!viewerResolves && (
-            <p className="text-muted-foreground">
-              {personName(directory, receipt.resolver)} ({personHome(directory, receipt.resolver)}){" "}
-              {holds[receipt.kept_because]}.
-            </p>
-          )}
-        </div>
-      )}
-      {receipt.loop && (
-        <p className="text-muted-foreground">
-          Loop found: {receipt.loop.map((id) => personName(directory, id)).join(" → ")}. Everyone
-          on it keeps their own decision.
-        </p>
-      )}
-
-      <p>
-        Your ballot:{" "}
-        <span className="font-medium">
-          {receipt.choice === null
-            ? closed
-              ? "an abstention"
-              : "nothing yet"
-            : choiceLabel(question, receipt.choice)}
-        </span>
-        <span className="text-muted-foreground">
-          {viewerResolves
-            ? receipt.choice === null
-              ? closed
-                ? ". The decision was yours and you did not vote before it closed."
-                : ". The decision is yours and you have not voted yet."
-              : ""
-            : receipt.choice === null
-              ? closed
-                ? `. ${personName(directory, receipt.resolver)} held the decision and did not vote.`
-                : receipt.resolver_votes_in_days === null
-                  ? `. ${personName(directory, receipt.resolver)} has not voted.`
-                  : `. ${personName(directory, receipt.resolver)} has not voted yet.`
-              : `, a copy of ${personName(directory, receipt.resolver)}'s.`}
-        </span>
-      </p>
     </div>
   );
 }
-
-const OPTION_FILL = ["bg-primary", "bg-amber-400"];
 
 /**
  * One count of a question. A yes/no question is a single split bar; a choice
@@ -392,29 +393,34 @@ export function TallyBar({
   tally: QuestionTally;
   question: DelegationQuestion;
 }) {
-  const total = Math.max(tally.total_ballots, 1);
   const cast = tally.total_ballots - tally.abstentions;
 
   if (question.ballot_type === "single_choice") {
+    const segments = question.options.map((option, index) => ({
+      label: option.name,
+      count: tally.counts[option.id] ?? 0,
+      color: index < SERIES_SLOTS ? seriesColor(index) : INK.muted,
+    }));
+    if (tally.abstentions > 0) {
+      segments.push({ label: "Uncast", count: tally.abstentions, color: INK.empty });
+    }
     return (
-      <div className="space-y-1 text-sm">
-        <div className="flex flex-wrap justify-between gap-x-4">
+      <div className="space-y-2 text-sm">
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
           <span>{label}</span>
-          <span className="tabular-nums text-muted-foreground">
-            {question.options
-              .map((option) => `${option.name} ${tally.counts[option.id] ?? 0}`)
-              .join(" · ")}
-            {tally.abstentions > 0 && ` · Not voted ${tally.abstentions}`}
+          <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-muted-foreground">
+            {segments.map(({ label, count, color }) => (
+              <span key={label} className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-xs" style={{ background: color }} aria-hidden="true" />
+                {label} {count}
+              </span>
+            ))}
           </span>
         </div>
-        <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-          {question.options.map((option, index) => (
-            <div
-              key={option.id}
-              className={OPTION_FILL[index % OPTION_FILL.length]}
-              style={{ width: `${((tally.counts[option.id] ?? 0) / total) * 100}%` }}
-            />
-          ))}
+        <div className="flex h-3 gap-0.5 overflow-hidden rounded-xs" aria-hidden="true">
+          {segments.map(({ label, count, color }) =>
+            count > 0 ? <div key={label} style={{ flex: count, background: color }} /> : null
+          )}
         </div>
       </div>
     );
@@ -433,7 +439,7 @@ export function TallyBar({
       <div className="flex flex-wrap justify-between gap-x-4">
         <span>{label}</span>
         <span className="tabular-nums text-muted-foreground">
-          {cast} ballots cast{tally.abstentions > 0 && ` · Not voted ${tally.abstentions}`}
+          {cast} ballots cast{tally.abstentions > 0 && ` · Uncast ${tally.abstentions}`}
         </span>
       </div>
       <ul className="space-y-1.5">
@@ -443,13 +449,13 @@ export function TallyBar({
           return (
             <li key={option.id} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
               <span className={cn("truncate", won && "font-medium")}>{option.name}</span>
-              <span className="h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <span className="h-3 overflow-hidden rounded-xs bg-story-grid/50" aria-hidden="true">
                 <span
-                  className={cn("block h-full rounded-full", won ? "bg-primary" : "bg-primary/40")}
-                  style={{ width: `${(votes / most) * 100}%` }}
+                  className="block h-full rounded-xs"
+                  style={{ width: `${(votes / most) * 100}%`, background: won ? seriesColor(0) : INK.axis }}
                 />
               </span>
-              <span className="text-right font-mono tabular-nums">{votes}</span>
+              <span className="text-right tabular-nums">{votes}</span>
             </li>
           );
         })}
@@ -482,7 +488,8 @@ export function Concentration({
   const { metrics } = result;
   const longest = metrics.chain_lengths.reduce((most, entry) => Math.max(most, entry.hops), 0);
   const stats = [
-    { label: "Votes decided by someone else", value: percent(metrics.delegated_share) },
+    { label: "Via delegates", value: percent(metrics.delegated_share, 1) },
+    { label: "Via district representatives", value: percent(metrics.representative_share, 1) },
     {
       label: metrics.largest_resolver
         ? `Largest share, held by ${personName(directory, metrics.largest_resolver)}`
@@ -499,10 +506,10 @@ export function Concentration({
     },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 pt-1 sm:grid-cols-3 lg:grid-cols-5">
       {stats.map((stat) => (
         <div key={stat.label} className="liquid-panel p-3">
-          <dd className="font-mono text-lg font-semibold tabular-nums">{stat.value}</dd>
+          <dd className="text-lg font-semibold tabular-nums">{stat.value}</dd>
           <dt className="text-xs leading-snug text-muted-foreground">{stat.label}</dt>
         </div>
       ))}

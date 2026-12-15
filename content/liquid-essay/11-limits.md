@@ -83,10 +83,12 @@ routing on a neutral summary the city writes, showing every voter why a
 question went where it did, and checking that several neutral rewordings
 route the same way.
 
-In the meantime, you can [try it](/liquid/votes). The app is an account in
-a small simulated city: write your own categories, hand them to people you
-trust, see whose votes reach you, and read anyone's record. The people and
-votes are made up. The routing is real.
+In the meantime, you can <a id="app" href="/liquid/votes">try it</a> in a
+small simulated city. Start on My Ballot to see who would vote for you.
+In the Delegation Hub, choose one personal proxy for everything
+or hand different topics to different people. You can compare their records,
+see whose votes reach you and vote for yourself on any open question.
+The people and votes are made up. The routing is real.
 
 <!--
 NOTES FOR BEN

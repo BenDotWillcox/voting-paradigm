@@ -219,7 +219,7 @@ class TestFailures:
             source.judge(LEVY, [TAXES])
         assert source.requests == 2
 
-    @pytest.mark.parametrize("status", [400, 401, 403, 404, 413, 422])
+    @pytest.mark.parametrize("status", [400, 401, 402, 403, 404, 413, 422])
     def test_other_statuses_are_not_retried(self, status: int) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             return httpx.Response(status, json={"detail": f"private detail {SECRET}"})

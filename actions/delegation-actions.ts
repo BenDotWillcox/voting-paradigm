@@ -4,6 +4,7 @@ import type { ZodTypeAny, z } from "zod";
 import { ActionResult } from "@/types/actions/action-types";
 import {
   DelegationApiError,
+  getCategoryHistory,
   getCategoryJudgments,
   getPersonProfile,
   getScorecard,
@@ -16,6 +17,7 @@ import {
   validateDelegation,
 } from "@/lib/delegation-api";
 import {
+  categoryHistoryRequestSchema,
   categoryJudgmentsRequestSchema,
   profileRequestSchema,
   recommendationsRequestSchema,
@@ -27,6 +29,7 @@ import {
   validateDelegationRequestSchema,
 } from "@/lib/validations/delegation-schemas";
 import type {
+  CategoryHistoryResponse,
   CategoryJudgmentsResponse,
   CityVote,
   DelegationBacktest,
@@ -69,8 +72,7 @@ async function run<Schema extends ZodTypeAny, T>(
 }
 
 /**
- * Check one proposed delegation: a rejection with the loop it would close,
- * or the curated questions on which it would come back to the viewer.
+ * Validate a delegation and report potential loops without blocking them.
  */
 export async function validateDelegationAction(
   input: unknown
@@ -85,7 +87,7 @@ export async function validateDelegationAction(
 }
 
 /**
- * A category's judgments for the curated questions. The decision model is
+ * A category's judgments for the open questions. The decision model is
  * asked only when the Python service has live judgments switched on.
  */
 export async function getCategoryJudgmentsAction(
@@ -97,6 +99,19 @@ export async function getCategoryJudgmentsAction(
     input,
     getCategoryJudgments,
     (request) => ({ held: request.held.length })
+  );
+}
+
+/** Read history or, on request, check the next batch of missing questions. */
+export async function getCategoryHistoryAction(
+  input: unknown
+): Promise<ActionResult<CategoryHistoryResponse>> {
+  return run(
+    "Category history checked",
+    categoryHistoryRequestSchema,
+    input,
+    getCategoryHistory,
+    (request) => ({ scope: request.scope })
   );
 }
 

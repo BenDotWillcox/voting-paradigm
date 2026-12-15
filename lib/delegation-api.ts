@@ -4,6 +4,7 @@ import { cache } from "react";
 import {
   cityResponseSchema,
   cityVoteResponseSchema,
+  categoryHistoryResponseSchema,
   categoryJudgmentsResponseSchema,
   profileResponseSchema,
   recommendationsResponseSchema,
@@ -17,6 +18,8 @@ import {
 import type {
   CityResults,
   CityVote,
+  CategoryHistoryRequest,
+  CategoryHistoryResponse,
   CategoryJudgmentsRequest,
   CategoryJudgmentsResponse,
   DelegationScenario,
@@ -127,8 +130,14 @@ export function validateDelegation(
   return call("/delegations/validate", validateDelegationResponseSchema, request);
 }
 
+export function getCategoryHistory(
+  request: CategoryHistoryRequest
+): Promise<CategoryHistoryResponse> {
+  return call("/category-history", categoryHistoryResponseSchema, request, 60000);
+}
+
 /**
- * A category's judgments for every curated question. When live judgments
+ * A category's judgments for every open question. When live judgments
  * are switched on this asks the decision model, so it is given longer.
  */
 export function getCategoryJudgments(

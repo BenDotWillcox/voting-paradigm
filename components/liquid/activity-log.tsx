@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { updateView, useListLimit } from "./list-view";
 import { ArrowRightLeft, Check, CircleSlash, CornerUpRight, Minus, Plus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PersonProfile } from "@/types/delegation";
@@ -23,10 +26,10 @@ type Item = {
   href?: string;
 };
 
-const VIOLET = "border-primary/50 bg-primary/15 text-violet-200";
-const BLUE = "border-sky-400/50 bg-sky-400/10 text-sky-200";
-const AMBER = "border-amber-400/60 bg-amber-400/10 text-amber-200";
-const GREY = "border-border bg-muted text-muted-foreground";
+const OWN = "border-story-axis/60 bg-story-page text-story-ink";
+const INCOMING = "border-liquid-incoming/25 bg-accent text-liquid-incoming";
+const DELEGATED = "border-liquid-outgoing/25 bg-[var(--sky)] text-liquid-outgoing";
+const INACTIVE = "border-border bg-muted text-muted-foreground";
 
 function Person({ directory, id }: { directory: Directory; id: string }) {
   return (
@@ -54,7 +57,9 @@ function clock(at: string): string {
  */
 export function ActivityLog({ profile }: { profile: PersonProfile }) {
   const { scenario, directory, log } = useAccount();
-  const [filter, setFilter] = useState<"all" | Kind>("all");
+  const requested = useSearchParams().get("kind");
+  const filter = requested === "delegation" || requested === "vote" ? requested : "all";
+  const { limit, showMore } = useListLimit(10);
   const viewer = directory.viewer;
 
   const items = useMemo(() => {
@@ -71,13 +76,13 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         when: clock(event.at),
       };
       const category = <>“{event.category}”</>;
-      if (event.kind === "voted" || event.kind === "withdrew") {
+      if (event.kind === "voted" || event.kind === "withdrew" || event.kind === "abstained" || event.kind === "resumed") {
         const question = findQuestion(scenario, event.question ?? "");
         return {
           ...base,
           kind: "vote",
           Icon: event.kind === "voted" ? Check : CircleSlash,
-          tone: event.kind === "voted" ? VIOLET : GREY,
+          tone: event.kind === "voted" ? OWN : INACTIVE,
           href: `/liquid/votes/${event.question}`,
           body:
             event.kind === "voted" ? (
@@ -86,9 +91,45 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
                 <span className="font-medium">{choiceLabel(question, event.choice ?? [])}</span>{" "}
                 on {question?.title ?? event.question}.
               </>
+            ) : event.kind === "abstained" ? (
+              <>You abstained on {question?.title ?? event.question}.</>
+            ) : event.kind === "resumed" ? (
+              <>You undid your abstention on {question?.title ?? event.question}.</>
             ) : (
-              <>You withdrew your vote on {question?.title ?? event.question}.</>
+              <>You cleared your direct vote on {question?.title ?? event.question}.</>
             ),
+        };
+      }
+      if (event.kind === "undo") {
+        return {
+          ...base, kind: "delegation", Icon: ArrowRightLeft, tone: INACTIVE,
+          body: "You undid your last change to who votes for you.",
+        };
+      }
+      if (event.kind === "proxy") {
+        return {
+          ...base,
+          kind: "delegation",
+          Icon: ArrowRightLeft,
+          tone: event.delegate ? OWN : INACTIVE,
+          body: event.delegate ? (
+            event.before ? (
+              <>
+                You changed your personal proxy from <Person directory={directory} id={event.before} />{" "}
+                to <Person directory={directory} id={event.delegate} />.
+              </>
+            ) : (
+              <>
+                You chose <Person directory={directory} id={event.delegate} /> as your personal proxy
+                for every question you skip.
+              </>
+            )
+          ) : (
+            <>
+              You switched back to topic delegates
+              {event.before && <> and removed <Person directory={directory} id={event.before} /> as your personal proxy</>}.
+            </>
+          ),
         };
       }
       if (event.kind === "added") {
@@ -96,7 +137,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
           ...base,
           kind: "delegation",
           Icon: Plus,
-          tone: VIOLET,
+          tone: OWN,
           body: (
             <>
               You handed {category} to <Person directory={directory} id={event.delegate ?? ""} />.
@@ -109,7 +150,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
           ...base,
           kind: "delegation",
           Icon: ArrowRightLeft,
-          tone: VIOLET,
+          tone: OWN,
           body: (
             <>
               You moved {category} from <Person directory={directory} id={event.before ?? ""} /> to{" "}
@@ -123,7 +164,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
           ...base,
           kind: "delegation",
           Icon: ArrowRightLeft,
-          tone: VIOLET,
+          tone: OWN,
           body: (
             <>
               You reworded “{event.was}” as {category}.
@@ -135,7 +176,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         ...base,
         kind: "delegation",
         Icon: Minus,
-        tone: GREY,
+        tone: INACTIVE,
         body: (
           <>
             You took {category} back from <Person directory={directory} id={event.before ?? ""} />.
@@ -157,7 +198,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         found.push({
           ...base,
           Icon: change.before === null ? Plus : change.after === null ? Minus : ArrowRightLeft,
-          tone: change.after === null ? GREY : VIOLET,
+          tone: change.after === null ? INACTIVE : OWN,
           body:
             change.before === null ? (
               <>
@@ -178,7 +219,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         found.push({
           ...base,
           Icon: Users,
-          tone: BLUE,
+          tone: INCOMING,
           body: (
             <>
               <Person directory={directory} id={change.delegator} /> handed you {category}
@@ -195,7 +236,7 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         found.push({
           ...base,
           Icon: Minus,
-          tone: GREY,
+          tone: INACTIVE,
           body: (
             <>
               <Person directory={directory} id={change.delegator} /> moved {category} away from
@@ -220,30 +261,36 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         when: ago(entry.closed_days_ago),
         href: `/liquid/votes/${entry.question_id}`,
       };
-      if (entry.how === "delegated") {
+      if (entry.how === "representative") {
+        found.push({
+          ...base,
+          Icon: Users,
+          tone: INCOMING,
+          body: (
+            <>
+              Your district representative, <Person directory={directory} id={entry.resolver} />,
+              voted <span className="font-medium">{cast}</span> for you on {entry.title}.
+            </>
+          ),
+        });
+      } else if (entry.how === "delegated") {
         found.push({
           ...base,
           Icon: CornerUpRight,
-          tone: cast === null ? GREY : AMBER,
-          body:
-            cast === null ? (
-              <>
-                {personName(directory, entry.resolver)} held your vote on {entry.title} under “
-                {entry.category}” and did not vote.
-              </>
-            ) : (
-              <>
-                {personName(directory, entry.resolver)} voted{" "}
-                <span className="font-medium">{cast}</span> for you on {entry.title}, under “
-                {entry.category}”.
-              </>
-            ),
+          tone: cast === null ? INACTIVE : DELEGATED,
+          body: (
+            <>
+              {personName(directory, entry.resolver)} voted{" "}
+              <span className="font-medium">{cast}</span> for you on {entry.title}
+              {entry.category && `, under “${entry.category}”`}.
+            </>
+          ),
         });
       } else if (entry.how === "voted") {
         found.push({
           ...base,
           Icon: Check,
-          tone: VIOLET,
+          tone: OWN,
           body: entry.issued ? (
             <>
               You voted <span className="font-medium">{cast}</span> on {entry.title}.{others}
@@ -251,8 +298,8 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
           ) : (
             <>
               You voted <span className="font-medium">{cast}</span> on {entry.title} for{" "}
-              {entry.votes_for_others} other {entry.votes_for_others === 1 ? "person" : "people"};
-              it was not issued to you.
+              {entry.votes_for_others} other {entry.votes_for_others === 1 ? "person" : "people"}.
+              This question was outside your district.
             </>
           ),
         });
@@ -260,13 +307,12 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
         found.push({
           ...base,
           Icon: CircleSlash,
-          tone: GREY,
+          tone: INACTIVE,
           body: (
             <>
-              You did not vote on {entry.title}
-              {entry.votes_for_others > 0 &&
-                `, so ${entry.votes_for_others} other ${entry.votes_for_others === 1 ? "vote was" : "votes were"} not cast either`}
-              .
+              Your vote on {entry.title} went uncast.
+              {entry.resolver !== viewer &&
+                ` Your district representative, ${personName(directory, entry.resolver)}, missed it too.`}
             </>
           ),
         });
@@ -290,39 +336,36 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <header className="space-y-1">
-        <p className="liquid-label">Your account · newest first</p>
-        <h2 className="text-2xl font-semibold tracking-tight">Activity</h2>
-        <p className="text-sm text-muted-foreground">
+      <header className="space-y-2">
+        <p className="liquid-label liquid-label-rule">Your account · newest first</p>
+        <h2>Activity</h2>
+        <p className="text-sm leading-relaxed text-muted-foreground">
           Every change to your delegations, every category someone handed you, and every vote
           cast by you or for you.
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {filters.map((entry) => (
           <button
             key={entry.id}
             type="button"
             aria-pressed={filter === entry.id}
-            onClick={() => setFilter(entry.id)}
-            className={cn(
-              "rounded-full border px-2.5 py-1 text-xs transition-colors",
-              filter === entry.id ? "border-foreground font-medium" : "hover:bg-accent"
-            )}
+            onClick={() => updateView({ kind: entry.id === "all" ? null : entry.id, count: null })}
+            className="rounded-full border border-story-grid px-3 py-1.5 text-[0.8125rem] text-story-ink-2 transition-colors hover:border-story-axis aria-pressed:border-story-ink aria-pressed:bg-story-ink aria-pressed:text-story-surface"
           >
             {entry.label}{" "}
-            <span className="tabular-nums text-muted-foreground">{counts[entry.id]}</span>
+            <span className="tabular-nums">{counts[entry.id]}</span>
           </button>
         ))}
       </div>
 
       <ol className="relative space-y-1 before:absolute before:bottom-3 before:left-[0.9rem] before:top-3 before:w-px before:bg-border">
-        {shown.map((item) => (
+        {shown.slice(0, limit).map((item) => (
           <li key={item.key} className="relative flex gap-3 py-1.5">
             <span
               className={cn(
-                "relative z-[1] mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-background",
+                "relative z-[1] mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border",
                 item.tone
               )}
               aria-hidden="true"
@@ -331,12 +374,12 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
             </span>
             <div className="min-w-0 flex-1 text-sm leading-relaxed">
               <p>{item.body}</p>
-              <p className="font-mono text-xs text-muted-foreground">
+              <p className="text-xs tabular-nums text-muted-foreground">
                 {item.when}
                 {item.href && (
                   <>
                     {" · "}
-                    <Link href={item.href} className="underline-offset-4 hover:underline">
+                    <Link href={item.href} className="text-story-accent underline decoration-story-axis underline-offset-4 hover:decoration-story-ink">
                       Open the vote
                     </Link>
                   </>
@@ -346,6 +389,11 @@ export function ActivityLog({ profile }: { profile: PersonProfile }) {
           </li>
         ))}
       </ol>
+      {shown.length > limit && (
+        <Button type="button" variant="outline" size="sm" onClick={showMore}>
+          Show more activity ({limit} of {shown.length})
+        </Button>
+      )}
     </div>
   );
 }

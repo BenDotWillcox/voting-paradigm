@@ -10,6 +10,7 @@ type Props = {
   directory: Directory;
   /** Id of a category in the network; the people most trusted with it are suggested first. */
   categoryId?: string | null;
+  disabled?: boolean;
   onPick: (personId: string) => void;
 };
 
@@ -19,7 +20,7 @@ const SHOWN = 8;
  * Find a person by name or by username. Names can repeat; the username is
  * what tells two people apart.
  */
-export function PersonSearch({ directory, categoryId, onPick }: Props) {
+export function PersonSearch({ directory, categoryId, disabled, onPick }: Props) {
   const [query, setQuery] = useState("");
 
   const { people, total, suggested } = useMemo(() => {
@@ -57,7 +58,6 @@ export function PersonSearch({ directory, categoryId, onPick }: Props) {
           aria-hidden="true"
         />
         <Input
-          autoFocus
           value={query}
           placeholder="Name or @username"
           aria-label="Search people by name or username"
@@ -82,6 +82,7 @@ export function PersonSearch({ directory, categoryId, onPick }: Props) {
           <li key={person.id}>
             <button
               type="button"
+              disabled={disabled}
               onClick={() => onPick(person.id)}
               className="flex w-full items-center justify-between gap-3 rounded-md border border-transparent p-2 text-left text-sm hover:border-border hover:bg-accent"
             >

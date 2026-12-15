@@ -1,193 +1,198 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, ChevronDown, FlaskConical, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-import type { DelegationPreset, PresetId } from "@/types/delegation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  ArrowRight, ArrowUpRight, BookOpen, CheckCheck, CornerDownRight, FlaskConical, GitCompare,
+  Landmark, Leaf, RotateCcw, SlidersHorizontal, UserRoundSearch, Users, Vote,
+} from "lucide-react";
 import { useAccount } from "./account-provider";
+import { EXPERIMENT_IDS, type ExperimentId } from "./account-session";
 import { AppLink } from "./app-link";
-import { personName, type Directory } from "./people";
+import { personName } from "./people";
 
-/** What each preset is called, its one line in the menu, and where the story covers it. */
-const ABOUT: Record<PresetId, { title: string; line: string; story: string; part: string }> = {
-  "delegate-stops-voting": {
+type Guide = {
+  title: string;
+  teaser: string;
+  instruction: string;
+  href: string;
+  section: string;
+  icon: typeof Vote;
+  question?: string;
+};
+
+// Only the silent, library and newcomer examples need a change to the city.
+// The other examples use the real routing, voting and comparison screens.
+const guides: Record<ExperimentId, Guide> = {
+  override: {
+    title: "Vote for yourself",
+    teaser: "Take back a single vote without losing a delegate.",
+    instruction: "Your tax delegate voted Yes. Choose No, then select “Cast vote” to override that choice for this question alone.",
+    href: "/liquid/votes/q01", question: "q01", section: "opening", icon: Vote,
+  },
+  compare: {
+    title: "One proxy or several delegates?",
+    teaser: "Compare three ways to cover the same skipped questions.",
+    instruction: "Compare agreement with your simulated choices. Open a question where the arrangements differed to see who made each choice.",
+    href: "/liquid/representation", section: "splitting", icon: GitCompare,
+  },
+  silent: {
     title: "Your delegate stops voting",
-    line: "One of your delegates casts nothing on the open papers.",
-    story: "/liquid#lost-vote",
-    part: "A delegate who does not vote",
+    teaser: "See who steps in when the first person skips a question.",
+    instruction: "Follow the tax vote to the first person who cast a ballot. Open the question and vote to shorten the chain.",
+    href: "/liquid/trace?question=q01", question: "q01", section: "chains", icon: CornerDownRight,
   },
-  "never-voted": {
-    title: "You've never voted",
-    line: "No votes from before the switch, so nobody to recommend.",
-    story: "/liquid#no-record",
-    part: "Nobody to delegate to",
+  loop: {
+    title: "You choose each other",
+    teaser: "Break a two-person loop on the new library site.",
+    instruction: "Choose a site, then select “Cast vote” to vote for both of you. Clear your vote to restore the loop.",
+    href: "/liquid/votes/q60", question: "q60", section: "chains", icon: BookOpen,
   },
-  "loop-back": {
-    title: "Your chain loops back to you",
-    line: "A question you hand over comes back around to you.",
-    story: "/liquid#loops",
-    part: "Loops",
+  fallback: {
+    title: "Nobody in the chain votes",
+    teaser: "Find which district covers an unanswered school vote.",
+    instruction: "Follow the school breakfast vote to the end of the chain. Find your district representative, then expand “Compare fallback rules” below.",
+    href: "/liquid/trace?question=q19", question: "q19", section: "chains", icon: Landmark,
+  },
+  frogs: {
+    title: "Protect the tree frogs",
+    teaser: "Can a more specific category win with a lower score?",
+    instruction: "Compare the two matching categories. Raise the threshold to 0.85 and see which delegate gets the habitat grant instead.",
+    href: "/liquid/trace?question=q10", question: "q10", section: "router", icon: Leaf,
+  },
+  newcomer: {
+    title: "You’ve never voted",
+    teaser: "Try to find a good match with no voting history.",
+    instruction: "Choose a personal proxy in the Hub. With no past votes to compare, you can search by name or leave the decision with your representative.",
+    href: "/liquid/hub", section: "choosing", icon: UserRoundSearch,
+  },
+  popular: {
+    title: "Become a popular delegate",
+    teaser: "Cast one ballot on behalf of several residents.",
+    instruction: "Cast a ballot on paid sick leave. Return to My Ballot to see how many people your vote covers.",
+    href: "/liquid/votes/q45", question: "q45", section: "costs", icon: Users,
+  },
+  threshold: {
+    title: "Change the routing threshold",
+    teaser: "See what happens when a topic has to be a closer match.",
+    instruction: "Raise the threshold above 0.82. Compare the route of your tax vote and the share delegated across the city, then restore the ballot threshold.",
+    href: "/liquid/trace?question=q01", question: "q01", section: "router", icon: SlidersHorizontal,
   },
 };
 
-/** The presets as a list that opens under its button, for the side menu. */
-export function PresetMenu({ className }: { className: string }) {
-  const { scenario, preset, startPreset } = useAccount();
-  const [open, setOpen] = useState(false);
-  if (scenario.presets.length === 0) return null;
+function useGuide() {
+  const router = useRouter();
+  const { startExperiment, leaveExperiment } = useAccount();
+  return {
+    start(id: ExperimentId) {
+      startExperiment(id);
+      router.push(guides[id].href, { scroll: false });
+    },
+    exit() {
+      leaveExperiment();
+      router.push("/liquid/votes", { scroll: false });
+    },
+  };
+}
+
+export function Experiments() {
+  const { ready, experiment } = useAccount();
+  const { start } = useGuide();
   return (
-    <div>
-      <button
-        type="button"
-        className={className}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        title="Start from a state that shows one way delegation breaks"
-      >
-        <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="flex-1 text-left">Scenarios</span>
-        <ChevronDown
-          className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")}
-          aria-hidden="true"
-        />
-      </button>
-      {open && (
-        <ul className="mt-1 space-y-0.5 pl-3">
-          {scenario.presets.map((entry) => (
-            <li key={entry.id}>
+    <div className="@container space-y-6">
+      <header className="max-w-2xl space-y-2">
+        <p className="liquid-label liquid-label-rule">From the essay</p>
+        <h2>Try an experiment</h2>
+        <p className="text-sm leading-relaxed text-story-ink-2">
+          Each example opens a temporary account in this tab. Change a vote or a delegate,
+          then return to your setup with your own choices intact.
+          {experiment && " Starting another example replaces the current experiment."}
+        </p>
+      </header>
+      <ol className="grid gap-3 @min-[32rem]:grid-cols-2 @min-[48rem]:grid-cols-3">
+        {EXPERIMENT_IDS.map((id, index) => {
+          const { title, teaser, icon: Icon } = guides[id];
+          return (
+            <li key={id}>
               <button
                 type="button"
-                aria-pressed={preset?.id === entry.id}
-                className={cn(
-                  "w-full rounded-lg px-3 py-1.5 text-left text-xs transition-colors hover:bg-accent",
-                  preset?.id === entry.id
-                    ? "bg-primary/15 text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => {
-                  startPreset(entry.id);
-                  setOpen(false);
-                }}
+                disabled={!ready}
+                onClick={() => start(id)}
+                className="liquid-panel group flex h-full w-full flex-col gap-3 p-4 text-left transition-colors hover:border-story-accent hover:bg-accent/50 disabled:opacity-60 @min-[32rem]:p-5"
               >
-                <span className="block font-medium text-foreground">{ABOUT[entry.id].title}</span>
-                <span className="block">{ABOUT[entry.id].line}</span>
+                <span className="flex w-full items-center justify-between">
+                  <span className="flex size-9 items-center justify-center rounded-full bg-[var(--ice)]/45 text-story-accent">
+                    <Icon className="size-[1.125rem]" aria-hidden />
+                  </span>
+                  <span className="liquid-label">{String(index + 1).padStart(2, "0")}</span>
+                </span>
+                <span className="font-story-serif text-[1.375rem] leading-tight font-medium tracking-tight">{title}</span>
+                <span className="flex-1 text-sm leading-relaxed text-muted-foreground">{teaser}</span>
+                <span className="inline-flex items-center gap-2 text-sm font-medium text-story-accent">
+                  {experiment === id ? "Restart" : "Try it"}
+                  <ArrowRight className="size-4 transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
+                </span>
               </button>
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ol>
+      <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
+        These examples use recorded scores. If you ask Jev to check new wording, the server can keep that wording and its scores after you leave the experiment.
+      </p>
     </div>
   );
 }
 
-/** The presets as plain items, for the account menu. */
-export function PresetItems({ onPick }: { onPick: () => void }) {
-  const { scenario, preset, startPreset } = useAccount();
+/** Guidance stays with the temporary account across page changes. */
+export function ExperimentBanner() {
+  const { experiment, preset, directory, openVotes, resolving, votes, proxy, abstentions, error } = useAccount();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { start, exit } = useGuide();
+  if (!experiment) return null;
+  const guide = guides[experiment];
+  const question = guide.question;
+  const current = openVotes?.find((entry) => entry.question.id === question);
+  const atExample = pathname === guide.href.split("?")[0] &&
+    (pathname !== "/liquid/trace" || params.get("question") === question);
+  const voted = !!question && !!votes[question] && !resolving && !error && !!current?.result.inbox.answered;
+  const received = current?.result.inbox.votes_for_others ?? 0;
+  const result = question && abstentions.includes(question)
+    ? "You abstained. Undo the abstention on this question to restore your usual route."
+    : voted
+    ? received > 0
+      ? `Your ballot decides your vote and ${received === 1 ? "one other vote" : received + " other votes"}. Clear it to see where those votes go.`
+      : "Your own ballot now comes first. Clear it to see who would decide if you skipped this question."
+    : experiment === "newcomer" && proxy
+      ? `You chose ${personName(directory, proxy)} without a voting record. Check My Ballot to see how your votes changed.`
+      : null;
   return (
-    <>
-      {scenario.presets.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          aria-pressed={preset?.id === entry.id}
-          className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left text-sm hover:bg-accent"
-          onClick={() => {
-            startPreset(entry.id);
-            onPick();
-          }}
-        >
-          <FlaskConical className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          {ABOUT[entry.id].title}
-        </button>
-      ))}
-    </>
-  );
-}
-
-/**
- * The preset in use, what it does, and where the story covers it. Shown
- * above every screen of the app until the demo is reset.
- */
-export function PresetBanner() {
-  const { scenario, directory, preset, reset } = useAccount();
-  if (!preset) return null;
-  const about = ABOUT[preset.id];
-  return (
-    <aside className="liquid-panel mb-6 space-y-2 border-primary/40 p-4 text-sm" aria-label="Scenario">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p>
-          <span className="liquid-label mr-2">Scenario</span>
-          <span className="font-medium">{about.title}</span>
-        </p>
-        <button
-          type="button"
-          onClick={reset}
-          className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to the usual start
+    <aside aria-label="Experiment" className="mb-5 space-y-2 rounded-lg border border-story-axis/60 bg-[var(--sky)]/30 px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <FlaskConical className="size-4 text-story-accent" aria-hidden />
+          <span className="liquid-label">Experiment</span>
+          <strong className="font-semibold">{guide.title}</strong>
+        </span>
+        <button type="button" className="rounded-md bg-story-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-story-accent" onClick={exit}>
+          Return to my setup
         </button>
       </div>
-      <p className="max-w-prose leading-relaxed text-muted-foreground">
-        {explain(preset, directory, scenario.city)}
+      <p aria-live="polite" className="max-w-3xl leading-relaxed text-story-ink-2">
+        {result ? <><CheckCheck className="mr-1 inline size-4 text-liquid-success" aria-hidden /> {result}</> : <>
+          {experiment === "silent" && preset?.silent && `${personName(directory, preset.silent)} has stopped voting. `}
+          {experiment === "loop" && preset?.loop && `You and ${personName(directory, preset.loop.loop[1])} chose each other for public libraries. `}
+          {experiment === "popular" && received > 0 && `${received} other votes have reached you. `}
+          {guide.instruction}
+        </>}
       </p>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        {preset.loop && (
-          <AppLink
-            href={`/liquid/votes/${preset.loop.question_id}`}
-            className="inline-flex items-center gap-1 underline underline-offset-4"
-          >
-            Open “{preset.loop.title}”
-            <ArrowRight className="h-3 w-3" aria-hidden="true" />
-          </AppLink>
-        )}
-        <Link href={about.story} className="inline-flex items-center gap-1 underline underline-offset-4">
-          In the story: {about.part}
-          <ArrowRight className="h-3 w-3" aria-hidden="true" />
-        </Link>
-      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-story-accent [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1 [&>*]:py-1 [&>*:hover]:underline">
+        {!atExample && <AppLink href={guide.href}>Open example <ArrowRight className="size-3" aria-hidden /></AppLink>}
+        <button type="button" onClick={() => start(experiment)}><RotateCcw className="size-3" aria-hidden /> Restart</button>
+        <AppLink href="/liquid/experiments">All experiments</AppLink>
+        <Link href={`/liquid#${guide.section}`}>In the essay <ArrowUpRight className="size-3.5" aria-hidden /></Link>
+      </div>
     </aside>
   );
-}
-
-function explain(preset: DelegationPreset, directory: Directory, city: string): React.ReactNode {
-  if (preset.id === "delegate-stops-voting" && preset.silent) {
-    const name = personName(directory, preset.silent);
-    return (
-      <>
-        {name} has stopped voting. On the open papers, {name} decides {preset.silent_yours} of
-        your votes and {preset.silent_others} of other people&apos;s, and casts none of them. Nobody
-        else casts them either, so when a paper closes those votes are not counted. Nothing in the
-        app warns anyone or passes them on.
-      </>
-    );
-  }
-  if (preset.id === "never-voted") {
-    return (
-      <>
-        You did not vote in the years before {city} switched to delegation. Recommendations rank
-        people by how often they voted as you did then, so there is nobody to recommend, and you
-        start by keeping every category. Your scorecard has no personal proxy for the same reason.
-      </>
-    );
-  }
-  if (preset.id === "loop-back" && preset.loop) {
-    const { loop, categories, title } = preset.loop;
-    const steps = loop.map((person, index) => {
-      const next = loop[(index + 1) % loop.length];
-      const from = person === directory.viewer ? "You hand" : `${personName(directory, person)} hands`;
-      const to = next === directory.viewer ? "you" : personName(directory, next);
-      return `${from} “${categories[index]}” to ${to}`;
-    });
-    return (
-      <>
-        {steps.join("; ")}. “{title}” fits each of these categories, so it goes around and comes
-        back to you.
-        The check that refuses a loop looks within one category, so this one was allowed. The loop
-        rule then gives everyone on it their own vote: the question is yours to decide.
-      </>
-    );
-  }
-  return null;
 }

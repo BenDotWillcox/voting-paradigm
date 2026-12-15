@@ -1,8 +1,8 @@
 """
 A district representative for the app's city, elected by the study's rule.
 
-The scorecard (H3) compares the viewer's own delegations with what a
-representative would have done for them. The representative is elected
+The city elects its representatives before residents choose stand-ins.
+The Hub and the scorecard use those same winners. Each is elected
 as in the study (delegation/comparison/arrangements.py,
 `elect_representatives`):
 
@@ -34,7 +34,7 @@ from voting.ballots.single_choice import create_single_choice_ballot
 from voting.methods.plurality import resolve_plurality
 from voting.types import Candidate, random_tiebreak
 
-from .simulate import Simulation, turnout_draw
+from .simulate import Population, turnout_draw
 from .types import JurisdictionId, PersonId, Question
 
 # As in the study (delegation/comparison/beliefs.py)
@@ -69,12 +69,12 @@ class DistrictElection:
     chose: Mapping[PersonId, PersonId]
 
 
-def _stream(simulation: Simulation, purpose: str) -> random.Random:
+def _stream(simulation: Population, purpose: str) -> random.Random:
     return random.Random(f"{simulation.config.seed}:{purpose}")
 
 
 def elect_representative(
-    simulation: Simulation,
+    simulation: Population,
     district: JurisdictionId,
     residents: Sequence[PersonId],
     positioned: Mapping[PersonId, Sequence[float]] | None = None,
@@ -134,7 +134,7 @@ def elect_representative(
     )
 
 
-def office_casts(simulation: Simulation, person: PersonId, question: Question) -> bool:
+def office_casts(simulation: Population, person: PersonId, question: Question) -> bool:
     """
     Whether an office holder votes on a question: the same seeded draw as
     their own turnout (`simulate.casts`), against OFFICE_RATE, so raising a

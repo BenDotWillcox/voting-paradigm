@@ -143,9 +143,8 @@ class Network:
     voter, and the routing rule only applies it between categories one voter
     holds. Nesting is transitive and cannot loop.
 
-    Construction validates that the parts fit together. It does not reject
-    delegation loops; graph.add_delegation does that when a delegation is
-    created, and graph.resolve_question handles any loop that remains.
+    Delegation cycles are valid. graph.resolve_question determines which
+    links apply and whether a ballot stops the walk before anyone repeats.
 
     Raises:
         InvalidNetworkError: If an id is inconsistent, a delegation names an

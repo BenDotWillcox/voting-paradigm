@@ -7,8 +7,8 @@ import { useAccount } from "./account-provider";
 import { AppLink as Link } from "./app-link";
 import { ago, personName, profileHref } from "./people";
 
-const OWN = "border-primary/50 bg-primary/15 text-violet-200";
-const GAINED = "border-sky-400/50 bg-sky-400/10 text-sky-200";
+const OWN = "border-story-axis/60 bg-story-page text-story-ink";
+const GAINED = "border-liquid-incoming/25 bg-accent text-liquid-incoming";
 const LOST = "border-border bg-muted text-muted-foreground";
 
 /**
@@ -104,7 +104,7 @@ export function ChangesList({ profile, isViewer }: { profile: PersonProfile; isV
             </span>
             <div className="min-w-0 text-sm leading-relaxed">
               <p>{body}</p>
-              <p className="font-mono text-xs text-muted-foreground">{ago(-change.day)}</p>
+              <p className="text-xs tabular-nums text-muted-foreground">{ago(-change.day)}</p>
             </div>
           </li>
         );

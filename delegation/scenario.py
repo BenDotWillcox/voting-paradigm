@@ -79,7 +79,8 @@ DEFAULT_OPEN_DAYS = 21
 #
 # The delegations to the viewer are authored, in categories the viewer does
 # not hand on, so that the viewer answers for other people, including on
-# ballot papers issued to districts the viewer does not live in.
+# ballot papers issued to districts the viewer does not live in. Keep these
+# nine people fixed across changes to the simulated choice rule.
 #
 # The districts differ a little on the three issue dimensions (public
 # spending, growth and building, reform and regulation): Northside is the
@@ -88,15 +89,15 @@ DEFAULT_OPEN_DAYS = 21
 # the south-west and Eastgate the south-east.
 SCENARIO_SIMULATION = SimulationConfig(
     viewer_inbound=(
-        (1, "the city budget and spending"),
-        (1, "public libraries"),
-        (2, "transportation and roads"),
-        (2, "parks and recreation"),
-        (2, "public libraries"),
-        (2, "noise rules and nightlife"),
-        (3, "water and sewer systems"),
-        (3, "wages and working conditions"),
-        (3, "public health and health care"),
+        ("d1-029", "the city budget and spending"),
+        ("d1-062", "public libraries"),
+        ("d2-019", "transportation and roads"),
+        ("d2-074", "parks and recreation"),
+        ("d2-001", "public libraries"),
+        ("d2-075", "noise rules and nightlife"),
+        ("d3-016", "water and sewer systems"),
+        ("d3-011", "wages and working conditions"),
+        ("d3-043", "public health and health care"),
     ),
     district_leans=(
         (-0.15, -0.25, -0.10),

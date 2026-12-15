@@ -1,18 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { updateView, useListLimit } from "./list-view";
 import { cn } from "@/lib/utils";
 import type { CityQuestion, CityResults } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { AppLink as Link } from "./app-link";
 import { findQuestion, outcomeLabel } from "./ballots";
 import { CityMap } from "./city-map";
-import { ago, percent, personName, profileHref } from "./people";
+import { ago, percent, personLabel, profileHref } from "./people";
 import { PersonAvatar } from "./person-bits";
 import { StatCard, StatStrip } from "./stat-card";
 import { TrendChart, type TrendPoint } from "./trend-chart";
 
-type StatKey = "turnout" | "direct" | "delegated" | "largest" | "changed";
+type StatKey = "turnout" | "direct" | "delegated" | "representative" | "largest" | "changed";
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -24,7 +27,9 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 export function CityView({ city }: { city: CityResults }) {
   const { scenario, directory } = useAccount();
   const [stat, setStat] = useState<StatKey>("turnout");
-  const [filter, setFilter] = useState<string>("all");
+  const params = useSearchParams();
+  const { limit, showMore } = useListLimit(4);
+  const expanded = params.get("people") === "all";
   const { totals, papers } = city;
 
   const series = useMemo(() => {
@@ -32,7 +37,7 @@ export function CityView({ city }: { city: CityResults }) {
       papers.map((paper) => ({
         daysAgo: paper.closed_days_ago,
         value: value(paper),
-        label: `${paper.title}, ${ago(paper.closed_days_ago)}`,
+        label: paper.title,
       }));
     const share = (value: number) => percent(value);
     return {
@@ -47,8 +52,13 @@ export function CityView({ city }: { city: CityResults }) {
         format: share,
       },
       delegated: {
-        title: "Votes decided by someone else",
+        title: "Votes decided by a delegate or proxy",
         points: points((paper) => paper.delegated_share),
+        format: share,
+      },
+      representative: {
+        title: "Votes decided by district representatives after fallback",
+        points: points((paper) => paper.representative_share),
         format: share,
       },
       largest: {
@@ -57,7 +67,7 @@ export function CityView({ city }: { city: CityResults }) {
         format: (value: number) => percent(value, 1),
       },
       changed: {
-        title: "Results delegation changed",
+        title: "Results that differ from direct ballots alone",
         points: points((paper) => paper.changed),
         format: (value: number) => String(Math.round(value)),
       },
@@ -68,34 +78,40 @@ export function CityView({ city }: { city: CityResults }) {
     {
       key: "turnout",
       label: "Turnout",
-      hint: "Share of issued ballots that counted with delegation: the voter, or whoever held their vote, voted",
+      hint: "Share of all issued votes that counted, including district representatives’ ballots",
       value: percent(totals.turnout_delegated),
       badge: `+${Math.round((totals.turnout_delegated - totals.turnout_direct) * 100)} pts`,
     },
     {
       key: "direct",
       label: "Voted Directly",
-      hint: "Share of issued ballots their own voter filled in; the turnout there would be without delegation",
+      hint: "Share of issued ballots voters filled in themselves",
       value: percent(totals.turnout_direct),
     },
     {
       key: "delegated",
       label: "Delegated",
-      hint: "Share of votes decided by someone other than the voter",
+      hint: "Share of issued votes decided by the first voter in a delegation chain",
       value: percent(totals.delegated_share),
+    },
+    {
+      key: "representative",
+      label: "Represented",
+      hint: "Share decided by the original voter’s district representative when no delegate voted",
+      value: percent(totals.representative_share),
     },
     {
       key: "largest",
       label: "Largest Share",
       hint: totals.largest_resolver
-        ? `The most of one question's votes one person decided: ${personName(directory, totals.largest_resolver)}`
+        ? `The most of one question's votes one person decided: ${personLabel(directory, totals.largest_resolver)}`
         : "The most of one question's votes one person decided",
       value: percent(totals.largest_share, 1),
     },
     {
       key: "changed",
       label: "Results Changed",
-      hint: `Of ${totals.questions} closed questions, the ones where delegation gave a different result than the people who voted themselves`,
+      hint: `Of ${totals.questions} closed questions, the ones with a different outcome when we count only direct votes`,
       value: String(totals.changed),
     },
   ];
@@ -113,6 +129,7 @@ export function CityView({ city }: { city: CityResults }) {
       count: city.questions.filter((row) => row.jurisdiction === place).length,
     })),
   ];
+  const filter = filters.find((entry) => entry.id === params.get("filter"))?.id ?? "all";
   const rows = city.questions.filter((row) =>
     filter === "all" ? true : filter === "changed" ? row.winner_changed : row.jurisdiction === filter
   );
@@ -121,16 +138,18 @@ export function CityView({ city }: { city: CityResults }) {
   return (
     <div className="space-y-8">
       <header className="space-y-1">
-        <p className="liquid-label">{scenario.city} · every closed vote</p>
-        <h2 className="text-2xl font-semibold tracking-tight">City Results</h2>
-        <p className="max-w-2xl text-sm text-muted-foreground">
+        <p className="liquid-label liquid-label-rule">{scenario.city} · every closed vote</p>
+        <h2>City Results</h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
           {totals.questions} questions have closed across {papers.length} ballot papers. Open
-          votes are not counted here until they close.
+          votes are excluded. A direct vote comes first, followed by the first delegate
+          who voted, then the original voter’s district representative. Only a ballot
+          that counted earns someone credit for deciding a vote.
         </p>
       </header>
 
       <section className="space-y-4">
-        <StatStrip columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+        <StatStrip columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
           {cards.map((card) => (
             <StatCard
               key={card.key}
@@ -144,7 +163,7 @@ export function CityView({ city }: { city: CityResults }) {
             />
           ))}
         </StatStrip>
-        <div className="liquid-panel p-4">
+        <div className="liquid-panel p-4 sm:p-6">
           <TrendChart
             title={series[stat].title}
             points={series[stat].points}
@@ -157,26 +176,26 @@ export function CityView({ city }: { city: CityResults }) {
 
       <section className="space-y-3">
         <h3 className="liquid-label">Who decided the most for others</h3>
-        <ol className="liquid-panel divide-y">
-          {city.deciders.map((entry) => (
+        <ol className="liquid-panel divide-y overflow-hidden">
+          {city.deciders.slice(0, expanded ? undefined : 4).map((entry) => (
             <li key={entry.person}>
               <Link
                 href={profileHref(directory, entry.person)}
-                className="grid grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 text-sm transition-colors hover:bg-accent"
+                className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,1fr)] items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm transition-colors hover:bg-accent lg:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_auto]"
               >
                 <span className="flex min-w-0 items-center gap-2">
                   <PersonAvatar directory={directory} id={entry.person} size="sm" />
-                  <span className="truncate font-medium">
-                    {personName(directory, entry.person)}
+                  <span className="font-medium [overflow-wrap:anywhere]">
+                    {personLabel(directory, entry.person)}
                   </span>
                 </span>
                 <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   <span
-                    className="block h-full rounded-full bg-primary"
+                    className="block h-full rounded-full bg-story-accent"
                     style={{ width: `${(entry.votes_decided / most) * 100}%` }}
                   />
                 </span>
-                <span className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                <span className="col-span-2 text-xs tabular-nums text-muted-foreground lg:col-span-1 lg:text-right">
                   <span className="text-sm text-foreground">{entry.votes_decided}</span> votes ·{" "}
                   {entry.questions} questions · up to {percent(entry.largest_share, 1)}
                 </span>
@@ -184,6 +203,12 @@ export function CityView({ city }: { city: CityResults }) {
             </li>
           ))}
         </ol>
+        {city.deciders.length > 4 && (
+          <button type="button" aria-expanded={expanded} className="text-sm text-story-accent hover:underline"
+            onClick={() => updateView({ people: expanded ? null : "all" })}>
+            {expanded ? "Show fewer" : <>Show more people (4 of {city.deciders.length})</>}
+          </button>
+        )}
       </section>
 
       <section className="space-y-3">
@@ -194,22 +219,27 @@ export function CityView({ city }: { city: CityResults }) {
               key={entry.id}
               type="button"
               aria-pressed={filter === entry.id}
-              onClick={() => setFilter(entry.id)}
+              onClick={() => updateView({ filter: entry.id === "all" ? null : entry.id, count: null })}
               className={cn(
-                "rounded-full border px-2.5 py-1 text-xs transition-colors",
-                filter === entry.id ? "border-foreground font-medium" : "hover:bg-accent"
+                "rounded-full border px-3 py-1.5 text-xs transition-colors",
+                filter === entry.id ? "border-primary bg-primary font-medium text-primary-foreground" : "hover:border-story-axis hover:bg-accent"
               )}
             >
               {entry.label}{" "}
-              <span className="tabular-nums text-muted-foreground">{entry.count}</span>
+              <span className="tabular-nums">{entry.count}</span>
             </button>
           ))}
         </div>
         <ol className="space-y-2">
-          {rows.map((row) => (
+          {rows.slice(0, limit).map((row) => (
             <QuestionRow key={row.question_id} row={row} />
           ))}
         </ol>
+        {rows.length > limit && (
+          <Button type="button" variant="outline" size="sm" onClick={showMore}>
+            Show more questions ({limit} of {rows.length})
+          </Button>
+        )}
       </section>
     </div>
   );
@@ -222,9 +252,10 @@ function QuestionRow({ row }: { row: CityQuestion }) {
     { label: "Turnout", value: percent(row.cast_delegated / row.voters) },
     { label: "Voted directly", value: percent(row.cast_direct / row.voters) },
     { label: "Delegated", value: percent(row.delegated_share) },
+    { label: "Via representative", value: percent(row.representative_share) },
     {
       label: row.largest_resolver
-        ? `Most held: ${personName(directory, row.largest_resolver)}`
+        ? `Most held: ${personLabel(directory, row.largest_resolver)}`
         : "Most held by one person",
       value: percent(row.largest_share, 1),
     },
@@ -234,8 +265,8 @@ function QuestionRow({ row }: { row: CityQuestion }) {
       <Link
         href={`/liquid/votes/${row.question_id}`}
         className={cn(
-          "liquid-panel block border-l-2 p-3 transition-colors hover:border-primary hover:bg-accent",
-          row.winner_changed ? "border-l-amber-400" : "border-l-transparent"
+          "liquid-panel block p-4 transition-colors hover:border-primary hover:bg-accent",
+          row.winner_changed && "border-l-2 border-l-liquid-warning"
         )}
       >
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -253,9 +284,9 @@ function QuestionRow({ row }: { row: CityQuestion }) {
           {capitalize(outcomeLabel(question, row.winners))}
           {row.support !== null && ` with ${percent(row.support)} yes`}
           {row.winner_changed && (
-            <span className="text-amber-300">
+            <span className="text-liquid-warning">
               {" "}
-              · without delegation: {outcomeLabel(question, row.direct_winners)}
+              · direct votes alone: {outcomeLabel(question, row.direct_winners)}
             </span>
           )}
           <span className="text-muted-foreground">
@@ -263,11 +294,11 @@ function QuestionRow({ row }: { row: CityQuestion }) {
             · {row.paper_title} · {directory.jurisdictions.get(row.jurisdiction) ?? row.jurisdiction}
           </span>
         </p>
-        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+        <dl className="mt-3 grid gap-x-4 gap-y-1 border-t pt-3 text-xs sm:grid-cols-3 xl:grid-cols-5">
           {figures.map((figure) => (
             <div key={figure.label} className="flex items-baseline justify-between gap-2 sm:block">
-              <dt className="truncate text-muted-foreground">{figure.label}</dt>
-              <dd className="font-mono text-sm tabular-nums">{figure.value}</dd>
+              <dt className="text-muted-foreground">{figure.label}</dt>
+              <dd className="text-sm font-medium tabular-nums">{figure.value}</dd>
             </div>
           ))}
         </dl>

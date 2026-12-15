@@ -76,17 +76,20 @@ function Filaments() {
   );
 }
 
-export function TitleArtwork() {
+/** The account masthead uses a still detail of the essay cover. */
+export function TitleArtwork({ still = false }: { still?: boolean }) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const { paused, reduced } = React.useContext(Motion);
-  const clock = React.useRef(0);
+  const clock = React.useRef(still ? 3 : 0);
   const playing = React.useRef(false);
   const refresh = React.useRef<(() => void) | null>(null);
 
   React.useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    let glass = createGlass(element);
+    // The account hides its artwork on narrow screens. Wait for a visible
+    // canvas before allocating a WebGL context or compiling the shaders.
+    let glass: ReturnType<typeof createGlass> | undefined;
 
     let frame = 0;
     let last = 0;
@@ -114,6 +117,9 @@ export function TitleArtwork() {
 
     const update = () => {
       cancelAnimationFrame(frame);
+      if (visible && !document.hidden && glass === undefined) {
+        glass = createGlass(element);
+      }
       if (!visible || document.hidden || !glass) {
         last = 0;
         return;
@@ -164,9 +170,9 @@ export function TitleArtwork() {
 
   React.useEffect(() => {
     if (reduced) clock.current = 3;
-    playing.current = !reduced && !paused;
+    playing.current = !still && !reduced && !paused;
     refresh.current?.();
-  }, [paused, reduced]);
+  }, [paused, reduced, still]);
 
   return (
     <div className={styles.art} aria-hidden>

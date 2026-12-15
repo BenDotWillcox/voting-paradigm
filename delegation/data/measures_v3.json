@@ -27,7 +27,7 @@
     "position": [0.2, 0.25, 0.3],
     "delegations": [
       {"category": "public schools and education", "delegate": "d1-078"},
-      {"category": "all things taxes", "delegate": "out-16"},
+      {"category": "all things taxes", "delegate": "d3-024"},
       {"category": "sales tax rates", "delegate": "d2-007"},
       {"category": "the environment and conservation", "delegate": "d3-011"},
       {"category": "the well-being of tree frogs in the Amazon", "delegate": "d2-054"},
@@ -45,7 +45,8 @@
       {"day": -180, "category": "bike lanes and cycling safety", "before": null, "after": "d1-006"},
       {"day": -130, "category": "the well-being of tree frogs in the Amazon", "before": null, "after": "d2-054"},
       {"day": -90, "category": "the environment and conservation", "before": "d2-057", "after": "d3-011"},
-      {"day": -45, "category": "ranked choice voting", "before": null, "after": "d2-057"}
+      {"day": -45, "category": "ranked choice voting", "before": null, "after": "d2-057"},
+      {"day": -20, "category": "all things taxes", "before": "out-16", "after": "d3-024"}
     ],
     "missed": ["q59", "q67"],
     "voted_directly": ["q25", "q30"]

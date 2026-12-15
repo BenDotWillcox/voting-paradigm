@@ -198,9 +198,9 @@ class CityHistorySchema(BaseModel):
     questions: int = Field(description="Past questions the city voted on directly.")
     papers: int = Field(description="Past papers, city-wide or one district's.")
     kept_everything: int = Field(
-        description="Residents who keep every decision and considered handing nothing over."
+        description="Residents who considered no topics, including the elected representatives."
     )
-    choosing: int = Field(description="Residents who chose delegates by record.")
+    choosing: int = Field(description="Residents who considered delegating at least one topic.")
     fewest_considered: int = Field(
         description="The fewest categories one of those residents considered handing over."
     )
@@ -208,32 +208,19 @@ class CityHistorySchema(BaseModel):
         description="The most categories one of those residents considered handing over."
     )
     considered: int = Field(
-        description="(resident, category) pairs those residents considered handing over."
+        description="Resident and topic pairs considered, excluding example links to the viewer."
     )
     delegated: int = Field(
-        description="Of those, handed to the resident whose record agreed most."
+        description="Topics handed to the top candidate after beating the resident's representative."
     )
-    refused: int = Field(
-        description="Of those, cleared the acceptance level but would have closed a loop "
-        "within the category, so stayed with the resident."
+    reciprocal_pairs: int = Field(
+        description="Pairs of residents who chose each other on the same topic, counted once per topic."
     )
-    acceptance: float = Field(
-        description="The acceptance level: the lowest agreement lower bound a delegate "
-        "needed."
+    no_record: int = Field(
+        description="Topics on which the resident had no prior direct votes to compare."
     )
-    overhead: float = Field(
-        description="At that level, the share of those residents' past decisions in the "
-        "categories they considered that they would have kept."
-    )
-    overhead_cap: float = Field(
-        description="The level is the strictest that keeps overhead at or below this."
-    )
-    feasible: bool = Field(
-        description="False when no level reaches the cap; the lowest overhead is then used."
-    )
-    own_record: int = Field(
-        description="A category needs this many past questions of its own to be chosen on "
-        "them; otherwise the broad category it sits inside is used."
+    no_improvement: int = Field(
+        description="Topics with a record where nobody beat the representative's adjusted estimate."
     )
     trusted_by: int = Field(
         description="Anyone handed a category by at least this many people votes at "
@@ -294,11 +281,18 @@ class ScenarioResponse(BaseModel):
     live_judgments: bool = Field(
         description="Whether the server will ask the decision model about a category it has no record of."
     )
+    live_measures: bool = Field(
+        description="Whether the server can ask the decision model about drafted measures."
+    )
     jurisdictions: list[JurisdictionSchema]
     persons: list[PersonSchema]
     categories: list[CategorySchema]
     delegations: list[DelegationSchema] = Field(
         description="The simulated network's delegations."
+    )
+    proxies: dict[str, str] = Field(description="Residents’ whole-record personal proxies.")
+    proxies_without_record: dict[str, str] = Field(
+        description="The same choices when the viewer has never voted."
     )
     viewer_delegations: list[ViewerDelegationSchema] = Field(
         description="The delegations the viewer's account starts with, in list order. "
@@ -350,7 +344,7 @@ class ValidateResponse(BaseModel):
     accepted: bool
     reason: str | None = Field(description="Why the delegation was rejected.")
     chain: list[str] | None = Field(
-        description="When rejected for a loop: the chain from the viewer back to the viewer."
+        description="If the accepted choice completes a same-category cycle, its path back to the viewer."
     )
     category: CategorySchema
     judged: bool = Field(
@@ -358,8 +352,8 @@ class ValidateResponse(BaseModel):
         "Without them the routing rule keeps the viewer's votes."
     )
     warnings: list[LoopWarningSchema] = Field(
-        description="Curated questions on which this delegation would come back to the viewer. "
-        "The delegation is still allowed; on those questions the viewer keeps the decision."
+        description="Open questions where this choice would lead back to the viewer "
+        "if nobody along the way cast a ballot."
     )
 
 
@@ -370,6 +364,9 @@ class ValidateResponse(BaseModel):
 
 class JudgmentsRequest(BaseModel):
     category: CategoryText
+    allow_live: bool = Field(
+        default=True, description="False requests a read-only review of recorded scores."
+    )
     held: list[CategoryText] = Field(
         default_factory=list,
         max_length=MAX_VIEWER_DELEGATIONS,
@@ -430,13 +427,57 @@ class JudgmentsResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# POST /category-history
+# ---------------------------------------------------------------------------
+
+
+HistoryScope = Literal["record", "replay"]
+
+
+class CategoryHistoryRequest(BaseModel):
+    category: CategoryText
+    scope: HistoryScope = Field(
+        description="Use pre-delegation questions for advice or later closed questions for replay."
+    )
+    allow_live: bool = Field(
+        default=False, description="Opt in to one batch of missing judgments."
+    )
+
+
+class HistoryMatchSchema(BaseModel):
+    question_id: str
+    title: str
+    probability: float
+
+
+class CategoryHistoryResponse(BaseModel):
+    category: CategorySchema
+    scope: HistoryScope
+    model: str
+    threshold: float
+    live: bool = Field(description="Whether this server can check more history.")
+    limited: bool
+    judgments: JudgmentCountsSchema
+    matches: list[HistoryMatchSchema]
+    failures: list[str]
+
+
+# ---------------------------------------------------------------------------
 # POST /resolve
 # ---------------------------------------------------------------------------
 
 
 class ResolveRequest(BaseModel):
+    viewer_proxy: PersonRef | None = Field(
+        default=None, description="A chosen personal proxy for every question the viewer skips."
+    )
     ballot_paper: str = Field(description="Id of a curated ballot paper.")
-    viewer_delegations: ViewerDelegations
+    viewer_delegations: ViewerDelegations = Field(default_factory=list)
+    viewer_abstentions: list[Annotated[str, StringConstraints(max_length=80)]] = Field(
+        default_factory=list, max_length=100,
+        description="Explicitly decline representation on these issued questions. "
+        "Omitting a question instead allows delegation and representative fallback.",
+    )
     viewer_votes: dict[str, Choice] = Field(
         default_factory=dict,
         description="Question id to the viewer's choice: one option id, every option in "
@@ -495,8 +536,9 @@ class ChainLengthSchema(BaseModel):
 
 class MetricsSchema(BaseModel):
     voters: int
+    representative_share: float
     delegated_share: float = Field(
-        description="Share of votes resolved by someone other than the voter."
+        description="Share decided through a delegation chain, excluding representative fallback."
     )
     largest_share: float = Field(
         description="Share of all votes held by the heaviest resolver."
@@ -505,7 +547,7 @@ class MetricsSchema(BaseModel):
     gini: float = Field(description="Gini coefficient of effective voting weight.")
     chain_lengths: list[ChainLengthSchema]
     loops: list[list[str]] = Field(
-        description="Each loop found; everyone on it kept the decision."
+        description="Cycles reached without a direct ballot, before representative fallback."
     )
 
 
@@ -516,6 +558,12 @@ class CategoryScoreSchema(BaseModel):
 
 
 class ReceiptSchema(BaseModel):
+    representative: str | None = Field(
+        description="Original voter's district representative when fallback was attempted. "
+        "The resolver and chain describe the route before fallback."
+    )
+    abstained: bool = Field(description="The voter explicitly declined representation.")
+    proxy: str | None = Field(description="First proxy in the chain, if sent by proxy.")
     outcome: OutcomeLiteral = Field(
         description="What the routing rule decided for the viewer."
     )
@@ -529,10 +577,10 @@ class ReceiptSchema(BaseModel):
     set_aside: list[str] = Field(
         description="Texts of categories that cleared the threshold but gave way to a narrower one."
     )
-    chain: list[str] = Field(description="From the viewer to the resolver.")
+    chain: list[str] = Field(description="Full route from the viewer, including any step back to a person already visited.")
     resolver: str
     kept_because: KeptLiteral = Field(
-        description="Why the resolver holds the decision."
+        description="Why the walk stopped before any fallback."
     )
     loop: list[str] | None
     choice: list[str] | None = Field(
@@ -551,11 +599,12 @@ class HeldVoteSchema(BaseModel):
 
 class InboxSchema(BaseModel):
     votes_for_others: int = Field(
-        description="Votes the viewer resolves for other people."
+        description="Other votes awaiting or using the viewer’s ballot, including open loops through the viewer."
     )
     held: list[HeldVoteSchema]
     answered: bool = Field(
-        description="Whether the viewer has voted. Until they do, the votes they hold are abstentions."
+        description="Whether the viewer voted. Unanswered incoming votes fall back "
+        "to each original voter's representative."
     )
 
 
@@ -603,16 +652,17 @@ class ResolveResponse(BaseModel):
 # GET /people/{person_id}
 # ---------------------------------------------------------------------------
 
-HowLiteral = Literal["voted", "delegated", "abstained"]
+HowLiteral = Literal["voted", "delegated", "representative", "abstained"]
 
 
 class ProfileStatsSchema(BaseModel):
     votes_issued: int = Field(description="Closed questions issued to this person.")
     voted_personally: int
-    delegated: int = Field(description="Of those, decided by someone else.")
-    abstained: int = Field(description="Held by this person and not voted on.")
+    delegated: int = Field(description="Decided by a delegate or proxy.")
+    representative: int = Field(description="Decided by the voter's district representative.")
+    abstained: int = Field(description="Questions with no counted ballot.")
     delegation_rate: float | None = Field(
-        description="Share of issued votes decided by someone else; null with none issued."
+        description="Share of issued votes decided through delegation; null with none issued."
     )
     categories_handed_over: int
     delegators: int = Field(
@@ -641,6 +691,12 @@ class ProfileReceivedSchema(BaseModel):
 
 
 class HistoryEntrySchema(BaseModel):
+    office_choice: Choice | None = Field(
+        description="Separate ballot supplied in office for district fallback, if any."
+    )
+    votes_for_district: int = Field(
+        description="Other voters represented in office, included in votes_for_others."
+    )
     ballot_paper: str
     paper_title: str
     jurisdiction: str
@@ -654,14 +710,11 @@ class HistoryEntrySchema(BaseModel):
         description="Whether this person was issued the question. When false they appear "
         "only because other people's votes reached them."
     )
-    how: HowLiteral = Field(
-        description="Whether this person voted themself, their vote was decided by a delegate, "
-        "or they held the decision and did not vote."
-    )
+    how: HowLiteral
     category: str | None = Field(
         description="Text of the category the vote was sent under, when delegated."
     )
-    chain: list[str] = Field(description="From this person to whoever decided.")
+    chain: list[str] = Field(description="Delegation route before representative fallback.")
     resolver: str
     choice: list[str] | None = Field(
         description="The choice on this person's ballot; null is an abstention."
@@ -700,6 +753,7 @@ class DelegationChangeSchema(BaseModel):
 
 
 class ProfileResponse(BaseModel):
+    representative_for: str | None = Field(description="District represented in office, if any.")
     person: PersonSchema
     stats: ProfileStatsSchema
     delegations: list[ProfileDelegationSchema] = Field(
@@ -745,8 +799,9 @@ class CityQuestionSchema(BaseModel):
         description="Ballots that counted with delegation: voters whose resolver voted."
     )
     cast_direct: int = Field(description="Voters who cast their own ballot.")
+    representative_share: float
     delegated_share: float = Field(
-        description="Share of votes resolved by someone other than the voter."
+        description="Share decided through a delegation chain, excluding representative fallback."
     )
     largest_share: float
     largest_resolver: str | None
@@ -773,6 +828,7 @@ class CityPaperSchema(BaseModel):
         description="Ballots people cast themselves over ballots issued, across the paper."
     )
     delegated_share: float
+    representative_share: float
     largest_share: float = Field(description="The largest on any of its questions.")
     changed: int = Field(description="Questions whose result delegation changed.")
 
@@ -794,6 +850,7 @@ class CityTotalsSchema(BaseModel):
     turnout_delegated: float
     turnout_direct: float
     delegated_share: float
+    representative_share: float
     largest_share: float
     largest_resolver: str | None
 
@@ -819,6 +876,14 @@ MAX_SUMMARY_LENGTH = 400
 
 
 class TraceRequest(BaseModel):
+    viewer_proxy: PersonRef | None = Field(
+        default=None, description="A chosen personal proxy for every question the viewer skips."
+    )
+    viewer_abstained: bool = False
+    viewer_vote: Choice | None = Field(
+        default=None, description="The viewer's ballot on the selected open question."
+    )
+    preset: PresetLiteral | None = None
     question_id: str | None = Field(
         default=None,
         max_length=80,
@@ -847,7 +912,7 @@ class TraceRequest(BaseModel):
         max_length=40,
         description="Who a draft is issued to: the city or one district.",
     )
-    viewer_delegations: ViewerDelegations
+    viewer_delegations: ViewerDelegations = Field(default_factory=list)
     threshold: float = Field(default=DEFAULT_THRESHOLD, ge=0, le=1)
 
     @model_validator(mode="after")
@@ -874,10 +939,11 @@ class TraceRequest(BaseModel):
     }
 
 
-TraceSourceLiteral = Literal["recorded", "fetched", "unavailable", "limited"]
+TraceSourceLiteral = Literal["recorded", "fetched", "unavailable", "limited", "proxy"]
 
 
 class TraceQuestionSchema(BaseModel):
+    open: bool | None = Field(description="Whether voting is open. Null for drafts.")
     id: str | None = Field(description="Null for a draft.")
     title: str
     summary: str
@@ -916,14 +982,34 @@ class TraceKeptSchema(BaseModel):
 
 
 class TraceViewerSchema(BaseModel):
+    proxy: str | None = Field(description="First proxy in the chain, if sent by proxy.")
     outcome: OutcomeLiteral
     category: str | None
     set_aside: list[str]
     chain: list[str]
     resolver: str
+    kept_because: KeptLiteral
+    loop: list[str] | None
+    choice: Choice | None
+    abstained: bool
+    representative: str | None = None
+    office_voted: bool | None = None
+
+
+class TraceOutcomesSchema(BaseModel):
+    """One disposition per issued vote after applying the essay's fallback."""
+
+    direct: int
+    delegate: int
+    representative: int
+    uncast: int
+    without_chain_fallback: int = Field(
+        description="Counted ballots if only voters without a first delegate get fallback."
+    )
 
 
 class TraceRoutingSchema(BaseModel):
+    outcomes: TraceOutcomesSchema | None = Field(description="Null on drafts without ballots.")
     threshold: float
     metrics: MetricsSchema
     by_category: list[TraceCategorySchema] = Field(description="Most votes first.")
@@ -941,6 +1027,7 @@ class TraceRoutingSchema(BaseModel):
 
 
 class TraceSweepSchema(BaseModel):
+    reached_share: float = Field(description="Share of issued votes reaching a delegate who voted.")
     threshold: float
     delegated_share: float
     largest_share: float
@@ -948,6 +1035,7 @@ class TraceSweepSchema(BaseModel):
 
 
 class TraceResponse(BaseModel):
+    viewer_proxy: str | None
     model: str
     question: TraceQuestionSchema
     source: TraceSourceLiteral = Field(
@@ -956,8 +1044,7 @@ class TraceResponse(BaseModel):
         "because the day's allowance of drafted measures is used up."
     )
     judged: bool = Field(
-        description="Whether every pool category has a judgment. Without them nobody's "
-        "vote is delegated."
+        description="Whether every pool category has a judgment. Personal proxies need none."
     )
     voters: int
     scores: list[TraceScoreSchema] = Field(
@@ -976,12 +1063,19 @@ class TraceResponse(BaseModel):
 
 
 class BacktestRequest(BaseModel):
+    before_proxy: PersonRef | None = None
+    after_proxy: PersonRef | None = None
     before: ViewerDelegations = Field(
         description="The viewer's delegations as they are now."
     )
     after: ViewerDelegations = Field(
         description="The viewer's delegations with the change being considered."
     )
+    viewer_direct: list[Annotated[str, StringConstraints(max_length=80)]] = Field(
+        default_factory=list, max_length=100,
+        description="Open questions already decided by the viewer, unaffected by this edit.",
+    )
+    preset: PresetLiteral | None = None
     threshold: float = Field(default=DEFAULT_THRESHOLD, ge=0, le=1)
 
     model_config = {
@@ -1003,26 +1097,26 @@ class BacktestRequest(BaseModel):
 
 
 class BacktestRouteSchema(BaseModel):
-    resolver: str = Field(description="Who would have decided the viewer's vote.")
+    chain: list[str]
+    kept_because: KeptLiteral
+    proxy: str | None = Field(description="First proxy in the chain, if sent by proxy.")
+    representative: str | None
+    resolver: str = Field(description="Last person on the route before any fallback.")
     category: str | None = Field(
         description="The category the vote would have left under; null when kept."
     )
     choice: Choice | None = Field(
-        description="What the resolver chose; null when they cast no ballot."
+        description="Ballot that would count, including representative fallback."
     )
-    agrees: bool | None = Field(
-        description=(
-            "Whether a delegate's choice matched the account's own position; null "
-            "when the viewer kept the vote or the delegate cast nothing."
-        )
-    )
+    agrees: bool | None = Field(description="Whether it matched. Null for no ballot.")
 
 
 class BacktestSummarySchema(BaseModel):
-    delegated: int = Field(description="Past questions that would have gone to a delegate.")
-    agreed: int = Field(description="Of those, how many the delegate voted as the account would.")
+    delegated: int
+    representative: int
+    agreed: int
     disagreed: int
-    not_voted: int = Field(description="Of those, how many ended with someone who cast nothing.")
+    not_voted: int
 
 
 class BacktestQuestionSchema(BaseModel):
@@ -1040,8 +1134,17 @@ class BacktestQuestionSchema(BaseModel):
     after: BacktestRouteSchema
 
 
+class OpenChangeSchema(BaseModel):
+    question_id: str
+    before: TraceViewerSchema
+    after: TraceViewerSchema
+
+
 class BacktestResponse(BaseModel):
-    questions: int = Field(description="Closed questions that were issued to the viewer.")
+    open_changes: list[OpenChangeSchema] = Field(
+        description="Open questions whose route would change given the ballots cast so far."
+    )
+    questions: int = Field(description="Closed questions the viewer skipped.")
     threshold: float
     unjudged_categories: list[str] = Field(
         description=(
@@ -1073,13 +1176,8 @@ class CityVoteSiteSchema(BaseModel):
 
 class CityVoteResidentSchema(BaseModel):
     person: str
-    how: Literal["voted", "delegated", "abstained"] = Field(
-        description=(
-            "Whether they cast their own ballot, someone else decided their "
-            "vote, or they kept it and cast nothing."
-        )
-    )
-    resolver: str = Field(description="Who decided the vote; themself unless delegated.")
+    how: HowLiteral
+    resolver: str = Field(description="Decider, or the representative who missed the vote.")
     choice: Choice | None = Field(
         description="The ballot that counted for them; null when the resolver cast nothing."
     )
@@ -1124,12 +1222,18 @@ class CityVoteResponse(BaseModel):
 
 
 class RecommendationsRequest(BaseModel):
-    category: CategoryText = Field(description="The category the viewer is handing over.")
+    category: CategoryText | None = Field(description="A topic, or null for the whole voting record.")
     person: PersonRef | None = Field(
         default=None, description="Someone the viewer is considering, to report as well."
     )
+    compare_with: PersonRef | None = Field(
+        default=None, description="A second person, usually the viewer's current delegate."
+    )
+    include_ballots: bool = Field(
+        default=False, description="Return each direct vote used for this comparison."
+    )
     preset: PresetLiteral | None = None
-    limit: int = Field(default=5, ge=1, le=20)
+    limit: int = Field(default=5, ge=1, le=500)
 
     model_config = {
         "json_schema_extra": {"examples": [{"category": "bike lanes and cycling safety"}]}
@@ -1137,38 +1241,41 @@ class RecommendationsRequest(BaseModel):
 
 
 class RecordSchema(BaseModel):
-    topic: str = Field(description="The pool category the text is a wording of.")
-    source: str = Field(
-        description="The category whose past questions are used: the topic, or the "
-        "broad category it sits inside when its own record is short."
-    )
-    own_questions: int = Field(description="Past questions about the topic itself.")
-    questions: int = Field(description="Past questions in the record used.")
-    your_votes: int = Field(description="The viewer's own ballots in that record.")
+    topic: str
+    questions: int = Field(description="Questions on this topic, or all topics for a proxy.")
+    your_votes: int = Field(description="The viewer's direct ballots in that record.")
 
 
 class MatchSchema(BaseModel):
     person: str
-    agreed: int = Field(description="Past questions in the record where they voted as the viewer did.")
-    votes: int = Field(
-        description="The viewer's ballots in the record; a resident who did not vote "
-        "counts as not agreeing."
-    )
-    lower: float = Field(
-        description="Lower end of the 80% central credible interval for agreement "
-        "(Beta(1, 1) prior), the study's ranking."
-    )
-    clears: bool = Field(
-        description="Whether the bound reaches the acceptance level the city chose by."
-    )
+    agreed: int = Field(description="Direct matches on the viewer's ballots.")
+    cast: int = Field(description="How often this person cast a ballot on those questions.")
+    votes: int = Field(description="The viewer's ballots in the record.")
+    delivered: int = Field(description="Matches including representative cover for skipped ballots.")
+    estimate: float = Field(description="Empirical Bayes estimate of agreement after fallback.")
+    clears: bool = Field(description="Strictly beats the viewer's representative before rounding.")
+    rank: int | None = Field(description="Shared place by unrounded estimate, null for the representative.")
+    tied: int = Field(description="Number at this rank, including this person, before limiting the list.")
+
+
+class ComparisonBallotSchema(BaseModel):
+    """Ballots as cast. A missing vote can mean no ballot was issued to that person."""
+
+    question_id: str
+    title: str
+    summary: str
+    viewer: Literal["yes", "no"]
+    representative: Literal["yes", "no"] | None
+    chosen: Literal["yes", "no"] | None
+    comparison: Literal["yes", "no"] | None
 
 
 class RecommendationsResponse(BaseModel):
-    category: str
-    record: RecordSchema | None = Field(
-        description="Null when no past question was judged for this wording."
-    )
-    acceptance: float = Field(description="The acceptance level the city's residents chose by.")
+    category: str | None
+    record: RecordSchema | None = Field(description="Null until all questions from before delegation have been scored for this category.")
+    elected: str
+    representative: MatchSchema | None
+    recommended: str | None = Field(description="Best candidate only if they beat the representative.")
     matches: list[MatchSchema] = Field(
         description="Best first. Empty when the viewer cast no ballot in the record."
     )
@@ -1176,7 +1283,11 @@ class RecommendationsResponse(BaseModel):
         description="The person asked about, wherever they rank; null when not asked, "
         "when they have no record (people outside the city) or when nobody is ranked."
     )
-    chosen_rank: int | None = Field(description="Their place in the ranking, from 1.")
+    chosen_rank: int | None = Field(description="Their shared place in the ranking, from 1.")
+    comparison: MatchSchema | None = Field(description="The compare_with record, if available.")
+    ballots: list[ComparisonBallotSchema] = Field(
+        description="Direct ballots before fallback, only on questions the viewer voted on."
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1185,6 +1296,9 @@ class RecommendationsResponse(BaseModel):
 
 
 class ScorecardRequest(BaseModel):
+    viewer_proxy: PersonRef | None = Field(
+        default=None, description="A chosen personal proxy for every question the viewer skips."
+    )
     delegations: ViewerDelegations = Field(description="The viewer's delegations as they are now.")
     threshold: float = Field(default=DEFAULT_THRESHOLD, ge=0, le=1)
     preset: PresetLiteral | None = None
@@ -1197,17 +1311,29 @@ class ScorecardRequest(BaseModel):
 ArrangementLiteral = Literal["own", "representative", "proxy"]
 
 
+class ScorecardOutcomeSchema(BaseModel):
+    person: str = Field(description="Whose ballot counted, or the absent representative.")
+    choice: Choice | None = Field(description="Null when the representative also skipped.")
+    agrees: bool | None = Field(description="Whether the choice matched. Null for an uncast vote.")
+    via_representative: bool
+    category: str | None = Field(description="Matched topic on the viewer's first handoff.")
+
+
+class ScorecardReplaySchema(BaseModel):
+    question_id: str
+    own_choice: Choice = Field(description="The simulated viewer's preference on a skipped question.")
+    outcomes: dict[ArrangementLiteral, ScorecardOutcomeSchema]
+
+
 class ScorecardRowSchema(BaseModel):
     arrangement: ArrangementLiteral
     matched: int = Field(description="Closed questions where the ballot counted for the viewer chose what they would.")
     contrary: int = Field(description="Where it chose something else.")
     not_cast: int = Field(description="Where nothing was cast for the viewer.")
-    decided: int = Field(description="Where the viewer decided their own vote.")
-    fidelity: float = Field(description="matched / questions, the study's fidelity for one voter.")
-    overhead: float = Field(
-        description="decided / questions. Votes other people hand the viewer are the "
-        "same in every row and are left out."
-    )
+    via_representative: int = Field(description="Skips sent to the representative, including office absences.")
+    fidelity: float | None = Field(description="Matches divided by skips, null without skips.")
+    reached: int = Field(description="Issued questions where another vote reached you or yours looped back.")
+    overhead: float = Field(description="Reached divided by all issued questions.")
 
 
 class ScorecardCandidateSchema(BaseModel):
@@ -1227,11 +1353,17 @@ class ScorecardElectionSchema(BaseModel):
 
 class ScorecardResponse(BaseModel):
     questions: int = Field(description="Closed questions issued to the viewer.")
+    direct: int = Field(description="Viewer’s direct ballots, held constant across arrangements.")
+    skipped: int = Field(description="Questions requiring a stand-in in every arrangement.")
     threshold: float
     unjudged_categories: list[str]
     rows: list[ScorecardRowSchema] = Field(description="Own delegations, representative, proxy.")
+    replay: list[ScorecardReplaySchema] = Field(description="The skipped questions behind the totals.")
     election: ScorecardElectionSchema
+    representative_record: MatchSchema | None = Field(
+        description="Whole-record baseline used to evaluate the proxy before delegation."
+    )
     proxy: MatchSchema | None = Field(
-        description="The resident who agrees with the viewer most across the whole "
-        "history; null without a record, and the viewer keeps everything."
+        description="Agreement with the selected proxy or the best whole-record match. "
+        "Null without a record or when no suggested proxy beats the representative."
     )

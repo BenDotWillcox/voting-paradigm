@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
+  Repeat2,
   ArrowRight,
   Ban,
   Loader2,
@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import {
@@ -25,11 +25,36 @@ import {
   type HeldDelegation,
 } from "./account-provider";
 import { BacktestPanel } from "./backtest-panel";
+import { CategoryHistory } from "./category-history";
+import { CategoryCheck, CategoryScores, SavedCategoryScores, ScoringNotice } from "./category-scores";
+import type { CategoryJudgmentsResponse } from "@/types/delegation";
 import { otherWordings, suggestCategories } from "./categories";
 import { categoryKey, personName, type Directory } from "./people";
 import { Chain, PersonLine, ProfileButton } from "./person-bits";
 import { PersonSearch } from "./person-search";
-import { RecordMatches } from "./record-matches";
+import { DelegatePicker } from "./record-matches";
+
+function ReviewStatus() {
+  return (
+    <p role="status" className="sticky top-0 z-10 flex items-center gap-2 rounded-md border bg-background p-3 text-sm">
+      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+      Checking open questions and comparing your categories…
+    </p>
+  );
+}
+
+/** A choice far down a long list should open the next step at its heading.
+ * Leave the initial dialog focus and any auto-focused text field alone. */
+export function DelegationTitle({ children }: { children: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const title = heading.current;
+    if (!title) return;
+    title.closest('[role="dialog"]')?.scrollTo({ top: 0 });
+    if (document.activeElement === document.body) title.focus({ preventScroll: true });
+  }, [children]);
+  return <SheetTitle ref={heading} tabIndex={-1}>{children}</SheetTitle>;
+}
 
 function PanelHeader({ children }: { children: React.ReactNode }) {
   return <div className="space-y-1.5 pr-6">{children}</div>;
@@ -54,13 +79,20 @@ export function DelegationNotes({
   held,
   others,
   live,
+  saved = false,
 }: {
   held: HeldDelegation;
+  saved?: boolean;
   /** The viewer's other delegations, to say which broader one this sits inside. */
   others: HeldDelegation[];
   live: boolean;
 }) {
-  const { directory } = useAccount();
+  const { directory, scenario } = useAccount();
+  // Presets and older saved accounts have no validation response.
+  const reciprocal = held.chain?.length === 3 || scenario.delegations.some(
+    (link) => link.delegator === held.delegate && link.delegate === directory.viewer &&
+      directory.categoryText.get(link.category) === held.category
+  );
   const heldKeys = new Set(others.map((entry) => categoryKey(entry.category)));
   const broader = held.inside
     .map((id) => directory.categoryText.get(id))
@@ -68,7 +100,7 @@ export function DelegationNotes({
       (text): text is string =>
         text !== undefined && heldKeys.has(categoryKey(text)),
     );
-  if (broader.length === 0 && held.judged && held.warnings.length === 0)
+  if (!broader.length && held.judged && !reciprocal && !held.chain && !held.warnings.length)
     return null;
   return (
     <div className="space-y-2 text-sm">
@@ -78,33 +110,42 @@ export function DelegationNotes({
           question fits both, this narrower one wins.
         </p>
       )}
-      {held.warnings.length > 0 && (
-        <div className="space-y-1 rounded-md border border-amber-500/50 bg-amber-500/5 p-3">
+      {(reciprocal || held.chain || held.warnings.length > 0) && (
+        <div className="space-y-2 rounded-md border border-primary/30 bg-primary/5 p-3">
           <p className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            Comes back to you on {held.warnings.length} open{" "}
-            {held.warnings.length === 1 ? "question" : "questions"}
+            <Repeat2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {reciprocal
+              ? `${personName(directory, held.delegate)} also chose you for this topic`
+              : held.chain ? "This topic leads back to you" : "This route can loop"}
           </p>
+          {held.chain && !reciprocal && <Chain directory={directory} chain={held.chain} />}
           <p className="text-muted-foreground">
-            On these the chain leads back to you. The delegation is allowed; on
-            a loop everyone keeps their own decision.
+            {reciprocal
+              ? "On a question you hand to each other, one ballot counts for both of you. If you both vote, each of you keeps your own ballot. If neither votes, each person’s district representative steps in."
+              : "The first person in the chain who votes decides. If nobody votes, each vote goes to the original voter’s district representative."}
           </p>
-          <ul className="list-disc pl-5 text-muted-foreground">
-            {held.warnings.map((warning) => (
-              <li key={`${warning.ballot_paper}-${warning.question_id}`}>
-                {warning.title}
-              </li>
-            ))}
-          </ul>
+          {/* The route preview below checks actual ballots for this pair. */}
+          {held.warnings.length > 0 && (saved || !reciprocal) && (
+            <div>
+              <p className="text-xs font-medium">
+                {saved ? "No one in the loop has voted yet" : "Questions that could loop if everyone skips"}
+              </p>
+              <ul className="list-disc pl-5 text-muted-foreground">
+                {held.warnings.map((warning) => (
+                  <li key={warning.question_id}>{warning.title}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
       {!held.judged && (
-        <p className="rounded-md border border-amber-500/50 bg-amber-500/5 p-3">
+        <p className="rounded-md border border-liquid-warning/35 bg-liquid-warning/5 p-3">
+          A missing score stops topic routing for that question, even when another
+          category matches. If you skip it, your district representative’s ballot counts.
           {live
-            ? "The decision model could not judge this category right now."
-            : "This wording is new, and this deployment replays recorded judgments rather than asking the decision model."}{" "}
-          Without a judgment the rule fails closed: you keep every open vote
-          while you hold this category.
+            ? " Retry scoring to resume routing."
+            : " Choose a recorded category or remove this delegation to resume routing."}
         </p>
       )}
     </div>
@@ -112,33 +153,21 @@ export function DelegationNotes({
 }
 
 function Rejected({
-  directory,
   check,
 }: {
-  directory: Directory;
   check: Exclude<DelegationCheck, { status: "ok" }>;
 }) {
   return (
-    <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-      <p className="flex items-center gap-2 font-medium">
-        <Ban className="h-4 w-4" aria-hidden="true" />
-        {check.status === "rejected" && check.chain
-          ? "This would close a loop"
-          : "Not possible"}
-      </p>
-      {check.status === "rejected" && check.chain ? (
-        <>
-          <p className="text-muted-foreground">
-            The same category would come straight back to you, so no question in
-            it could ever reach someone who decides.
-          </p>
-          <Chain directory={directory} chain={check.chain} />
-        </>
-      ) : (
-        <p className="text-muted-foreground">
-          {check.status === "rejected" ? check.reason : check.message}
+    <div role="alert" className="space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+      {check.status === "rejected" && (
+        <p className="flex items-center gap-2 font-medium">
+          <Ban className="h-4 w-4" aria-hidden="true" />
+          Check this delegation
         </p>
       )}
+      <p className="text-muted-foreground">
+        {check.status === "rejected" ? check.reason : check.message}
+      </p>
     </div>
   );
 }
@@ -152,7 +181,8 @@ function CategoryField({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const { directory } = useAccount();
+  const { directory, scenario, delegations } = useAccount();
+  const assigned = new Set(delegations.map((held) => categoryKey(held.category)));
   const typed = categoryKey(value);
   const written = directory.groups.byKey.get(typed);
   // What other people already write that matches, unless this is exactly it
@@ -162,20 +192,42 @@ function CategoryField({
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>Decisions about…</Label>
-      <Input
+      <Textarea
         id={id}
+        autoFocus
+        rows={2}
+        className="resize-none"
         value={value}
         maxLength={MAX_CATEGORY_LENGTH}
-        placeholder="in your own words, broad or narrow"
+        placeholder={
+          scenario.live_judgments
+            ? "In your own words, broad or narrow"
+            : "Try “wages and working conditions”"
+        }
         autoComplete="off"
         onChange={(event) => onChange(event.target.value)}
       />
-      {!typed && (
-        <p className="text-xs text-muted-foreground">
-          Anything from “all things taxes” to “the well-being of tree frogs in
-          the Amazon”.
+      {!scenario.live_judgments && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {typed && !scenario.categories.some((entry) => categoryKey(entry.text) === typed)
+            ? "Live scoring is off. This wording needs existing scores. Try a suggestion or choose from the list."
+            : "Live scoring is off. Pick a recorded category or use the exact wording of a suggestion."}
         </p>
       )}
+      <select
+        aria-label="Available recorded categories"
+        className="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
+        value=""
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option disabled value="">Choose a recorded category…</option>
+        {scenario.categories
+          .filter(({ text }) => !assigned.has(categoryKey(text)))
+          .sort((a, b) => a.text.localeCompare(b.text))
+          .map(({ id, text }) => (
+            <option key={id} value={text}>{text}</option>
+          ))}
+      </select>
       {written && (
         <p className="text-xs text-muted-foreground">
           {written.holders} {written.holders === 1 ? "person hands" : "people hand"}{" "}
@@ -189,13 +241,7 @@ function CategoryField({
           .
         </p>
       )}
-      {typed && !written && similar.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Nobody else writes it this way. That is fine: each question is checked
-          against your words.
-        </p>
-      )}
-      {similar.length > 0 && (
+      {!written && similar.length > 0 && (
         <div className="space-y-1">
           <p className="liquid-label">Others write</p>
           <ul className="space-y-1">
@@ -253,58 +299,66 @@ function Handover({
 // ---------------------------------------------------------------------------
 
 type ManageStep =
-  | { name: "view" }
+  | { name: "view"; review?: CategoryJudgmentsResponse }
   | { name: "category"; text: string }
-  | { name: "delegate" }
-  | { name: "confirm"; held: HeldDelegation }
-  | { name: "remove" }
-  | { name: "refused"; check: Exclude<DelegationCheck, { status: "ok" }> };
+  | { name: "delegate"; text?: string; person?: string }
+  | { name: "confirm"; held: HeldDelegation; review: CategoryJudgmentsResponse }
+  | { name: "remove"; fromComparison?: boolean }
+  | { name: "refused"; text: string; check: Exclude<DelegationCheck, { status: "ok" }> };
 
 /** View one of the viewer's delegations, change its delegate or category, or remove it. */
 export function ManageDelegationSheet({
   index,
   onClose,
+  compare = false,
 }: {
-  index: number | null;
+  index: number;
+  compare?: boolean;
   onClose: () => void;
 }) {
   const { scenario, directory, delegations, check, replace, remove } =
     useAccount();
   const fieldId = useId();
-  const [step, setStep] = useState<ManageStep>({ name: "view" });
+  const [step, setStep] = useState<ManageStep>(compare ? { name: "delegate" } : { name: "view" });
   const [pending, setPending] = useState(false);
-  const current = index === null ? undefined : delegations[index];
+  const current = delegations[index];
 
-  useEffect(() => {
-    setStep({ name: "view" });
-    setPending(false);
-  }, [index]);
-
-  if (index === null || !current) return null;
+  if (!current) return null;
   const others = delegations.filter((_, position) => position !== index);
+  const custom = !directory.groups.byKey.has(categoryKey(current.category));
+  const duplicate = step.name === "category" && others.find(
+    (held) => categoryKey(held.category) === categoryKey(step.text),
+  );
 
-  async function review(category: string, delegate: string) {
+  async function review(category: string, delegate: string, allowLive = false) {
     if (!category.trim()) return;
     setPending(true);
-    const result = await check(category, delegate, index ?? undefined);
+    const result = await check(category, delegate, index, allowLive);
     setPending(false);
+    if (result.status === "ok" && category === current.category && delegate === current.delegate) {
+      replace(index, result.held);
+      setStep({ name: "view", review: result.review });
+      return;
+    }
     setStep(
       result.status === "ok"
-        ? { name: "confirm", held: result.held }
-        : { name: "refused", check: result },
+        ? { name: "confirm", held: result.held, review: result.review }
+        : { name: "refused", text: category, check: result },
     );
   }
 
   return (
-    <AppSheet open onClose={onClose}>
-      <div className="space-y-5">
+    <AppSheet open onClose={onClose} wide={step.name === "delegate" || step.name === "confirm" || step.name === "remove"}>
+      <fieldset disabled={pending} className="min-w-0 space-y-5">
+        {pending && <ReviewStatus />}
         {step.name === "view" && (
           <>
             <PanelHeader>
-              <SheetTitle className="text-lg">{current.category}</SheetTitle>
+              <DelegationTitle>{current.category}</DelegationTitle>
               <SheetDescription>
-                Questions about this are decided for you by the person below,
-                unless you vote yourself.
+                Your own vote always counts first. Otherwise the first person
+                in the chain who has cast a ballot decides for you. If nobody votes,
+                your district representative’s ballot counts.
               </SheetDescription>
             </PanelHeader>
             <div className="space-y-3">
@@ -324,7 +378,7 @@ export function ManageDelegationSheet({
                   Edit
                 </Button>
               </div>
-              <div className="liquid-panel flex items-center justify-between gap-3 p-3">
+              <div className="liquid-panel flex flex-wrap items-center justify-between gap-3 p-3">
                 <PersonLine directory={directory} id={current.delegate} />
                 <span className="flex shrink-0 items-center gap-1.5">
                   <Button
@@ -333,16 +387,35 @@ export function ManageDelegationSheet({
                     onClick={() => setStep({ name: "delegate" })}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    Change
+                    Compare delegates
                   </Button>
                   <ProfileButton directory={directory} id={current.delegate} />
                 </span>
               </div>
               <DelegationNotes
                 held={current}
+                saved
                 others={others}
                 live={scenario.live_judgments}
               />
+              {step.review ? (
+                <CategoryScores review={step.review} expanded />
+              ) : !current.judged && scenario.live_judgments ? (
+                <>
+                  <ScoringNotice />
+                  <Button variant="outline" size="sm" onClick={() => void review(current.category, current.delegate, true)}>
+                    Retry scoring
+                  </Button>
+                </>
+              ) : (
+                <SavedCategoryScores
+                  category={current.category}
+                  held={others.map((held) => held.category)}
+                />
+              )}
+              {custom && (
+                <CategoryHistory category={current.category} scope="replay" disabled={pending} />
+              )}
             </div>
             <PanelFooter className="justify-start">
               <Button
@@ -358,18 +431,12 @@ export function ManageDelegationSheet({
         )}
 
         {step.name === "category" && (
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void review(step.text, current.delegate);
-            }}
-          >
+          <div className="space-y-4">
             <PanelHeader>
-              <SheetTitle className="text-lg">Edit the category</SheetTitle>
+              <DelegationTitle>Edit the category</DelegationTitle>
               <SheetDescription>
-                {personName(directory, current.delegate)} keeps it; only what it
-                covers changes.
+                {personName(directory, current.delegate)} stays your delegate.
+                Change which decisions you hand over.
               </SheetDescription>
             </PanelHeader>
             <CategoryField
@@ -377,105 +444,52 @@ export function ManageDelegationSheet({
               value={step.text}
               onChange={(text) => setStep({ name: "category", text })}
             />
-            <PanelFooter className="gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setStep({ name: "view" })}
-              >
-                Back
-              </Button>
-              <Button
-                type="submit"
-                disabled={
-                  pending ||
-                  !step.text.trim() ||
-                  categoryKey(step.text) === categoryKey(current.category)
-                }
-              >
-                {pending && (
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                )}
-                Review change
-              </Button>
-            </PanelFooter>
-          </form>
+            {duplicate && (
+              <p className="text-sm text-liquid-warning" role="alert">
+                You already hand this category to {personName(directory, duplicate.delegate)}.
+                Choose a different wording or change that delegation in the Hub.
+              </p>
+            )}
+            <CategoryCheck
+              key={categoryKey(step.text)}
+              category={step.text}
+              held={others.map((held) => held.category)}
+              disabled={!!duplicate || !step.text.trim() || categoryKey(step.text) === categoryKey(current.category)}
+              backLabel="Back"
+              nextLabel="Review change"
+              onBack={() => setStep({ name: "view" })}
+              onContinue={() => void review(step.text.trim(), current.delegate)}
+            />
+          </div>
         )}
 
         {step.name === "delegate" && (
-          <div className="space-y-4">
-            <PanelHeader>
-              <SheetTitle className="text-lg">Change the delegate</SheetTitle>
-              <SheetDescription>
-                Who should decide questions about “{current.category}” for you?
-              </SheetDescription>
-            </PanelHeader>
-            <RecordMatches
-              category={current.category}
-              chosen={current.delegate}
-              disabled={pending}
-              onPick={(person) => void review(current.category, person)}
-            />
-            <PersonSearch
-              directory={directory}
-              categoryId={
-                scenario.categories.find(
-                  (entry) =>
-                    categoryKey(entry.text) === categoryKey(current.category),
-                )?.id
-              }
-              onPick={(person) => void review(current.category, person)}
-            />
-            <PanelFooter>
-              <Button
-                variant="ghost"
-                disabled={pending}
-                onClick={() => setStep({ name: "view" })}
-              >
-                {pending && (
-                  <Loader2
-                    className="h-4 w-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                )}
-                Back
-              </Button>
-            </PanelFooter>
-          </div>
+          <DelegatePicker
+            category={step.text ?? current.category}
+            current={current.delegate}
+            initialChoice={step.person}
+            pending={pending}
+            onReview={(person) => void review(step.text ?? current.category, person)}
+            onRemove={step.text ? undefined : () => setStep({ name: "remove", fromComparison: true })}
+            onBack={() => step.text ? setStep({ name: "category", text: step.text })
+              : compare ? onClose() : setStep({ name: "view" })}
+          />
         )}
 
         {step.name === "confirm" && (
           <div className="space-y-4">
             <PanelHeader>
-              <SheetTitle className="text-lg">Confirm the change</SheetTitle>
+              <DelegationTitle>Confirm the change</DelegationTitle>
               <SheetDescription>
-                It takes effect at once on every open vote. Votes that have
-                closed stay as they were.
+                The change applies to open votes. Closed votes stay as they were.
               </SheetDescription>
             </PanelHeader>
-            <div className="space-y-2">
-              <div className="opacity-60">
-                <Handover
-                  directory={directory}
-                  category={current.category}
-                  delegate={current.delegate}
-                />
+            <div className="@container">
+              <div className="grid items-center gap-2 @min-[36rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                <Handover directory={directory} category={current.category} delegate={current.delegate} />
+                <ArrowRight className="mx-auto size-4 rotate-90 text-muted-foreground @min-[36rem]:rotate-0" aria-label="changes to" />
+                <Handover directory={directory} category={step.held.category} delegate={step.held.delegate} />
               </div>
-              <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                <ArrowRight
-                  className="h-3.5 w-3.5 rotate-90"
-                  aria-hidden="true"
-                />
-                becomes
-              </p>
-              <Handover
-                directory={directory}
-                category={step.held.category}
-                delegate={step.held.delegate}
-              />
             </div>
             <DelegationNotes
               held={step.held}
@@ -488,9 +502,25 @@ export function ManageDelegationSheet({
                 position === index ? step.held : held,
               )}
             />
-            <PanelFooter className="gap-2">
-              <Button variant="ghost" onClick={() => setStep({ name: "view" })}>
-                Cancel
+            <CategoryScores review={step.review} />
+            {categoryKey(current.category) !== categoryKey(step.held.category) && (
+              <Button variant="outline" type="button" onClick={() => setStep({ name: "delegate", text: step.held.category })}>
+                Compare delegates for this wording
+              </Button>
+            )}
+            <PanelFooter className="sticky bottom-0 border-t bg-story-surface py-3">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  const changedCategory = categoryKey(current.category) !== categoryKey(step.held.category);
+                  if (current.delegate !== step.held.delegate) {
+                    setStep({ name: "delegate", person: step.held.delegate, text: changedCategory ? step.held.category : undefined });
+                  } else {
+                    setStep({ name: "category", text: step.held.category });
+                  }
+                }}
+              >
+                Back
               </Button>
               <Button
                 onClick={() => {
@@ -507,12 +537,12 @@ export function ManageDelegationSheet({
         {step.name === "remove" && (
           <div className="space-y-4">
             <PanelHeader>
-              <SheetTitle className="text-lg">
+              <DelegationTitle>
                 Remove this delegation?
-              </SheetTitle>
+              </DelegationTitle>
               <SheetDescription>
-                You will decide questions about “{current.category}” yourself
-                again, starting with every open vote.
+                Another matching category can still take over. If none applies, your district
+                representative can cover questions you skip. Your votes and abstentions stay in place.
               </SheetDescription>
             </PanelHeader>
             <Handover
@@ -521,9 +551,9 @@ export function ManageDelegationSheet({
               delegate={current.delegate}
             />
             <BacktestPanel before={delegations} after={others} />
-            <PanelFooter className="gap-2">
-              <Button variant="ghost" onClick={() => setStep({ name: "view" })}>
-                Cancel
+            <PanelFooter className="sticky bottom-0 border-t bg-story-surface py-3">
+              <Button variant="ghost" onClick={() => setStep(step.fromComparison ? { name: "delegate" } : { name: "view" })}>
+                Back
               </Button>
               <Button
                 variant="destructive"
@@ -541,23 +571,29 @@ export function ManageDelegationSheet({
         {step.name === "refused" && (
           <div className="space-y-4">
             <PanelHeader>
-              <SheetTitle className="text-lg">
-                That change was refused
-              </SheetTitle>
+              <DelegationTitle>
+                Couldn’t make this change
+              </DelegationTitle>
               <SheetDescription>Your delegation is unchanged.</SheetDescription>
             </PanelHeader>
-            <Rejected directory={directory} check={step.check} />
+            <Rejected check={step.check} />
             <PanelFooter>
               <Button
                 variant="outline"
-                onClick={() => setStep({ name: "view" })}
+                onClick={() =>
+                  setStep(
+                    step.text === current.category
+                      ? current.judged ? { name: "delegate" } : { name: "view" }
+                      : { name: "category", text: step.text },
+                  )
+                }
               >
                 Back
               </Button>
             </PanelFooter>
           </div>
         )}
-      </div>
+      </fieldset>
     </AppSheet>
   );
 }
@@ -567,9 +603,10 @@ export function ManageDelegationSheet({
 // ---------------------------------------------------------------------------
 
 type AddStep =
-  | { name: "person" }
-  | { name: "category"; delegate: string; text: string }
-  | { name: "confirm"; held: HeldDelegation }
+  | { name: "person"; text: string }
+  | { name: "compare"; text: string; person?: string }
+  | { name: "category"; delegate?: string; text: string }
+  | { name: "confirm"; held: HeldDelegation; review: CategoryJudgmentsResponse }
   | {
       name: "refused";
       delegate: string;
@@ -577,61 +614,52 @@ type AddStep =
       check: Exclude<DelegationCheck, { status: "ok" }>;
     };
 
-/** Find a person, give them a category in the viewer's own words, confirm. */
+/** Start with a person or a category. Both paths review the same proposed change. */
 export function AddDelegateSheet({
-  open,
+  startWith,
   onClose,
 }: {
-  open: boolean;
+  startWith: "category" | "person";
   onClose: () => void;
 }) {
   const { scenario, directory, delegations, check, add } = useAccount();
   const fieldId = useId();
-  const [step, setStep] = useState<AddStep>({ name: "person" });
+  const categoryFirst = startWith === "category";
+  const [step, setStep] = useState<AddStep>(
+    categoryFirst ? { name: "category", text: "" } : { name: "person", text: "" },
+  );
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setStep({ name: "person" });
-      setPending(false);
-    }
-  }, [open]);
-
   const full = delegations.length >= MAX_VIEWER_DELEGATIONS;
+  const title = categoryFirst ? "Add a category" : "Add a delegate";
+  const existing =
+    step.name === "category"
+      ? delegations.find((held) => categoryKey(held.category) === categoryKey(step.text))
+      : undefined;
+
+  function backToSelection(delegate: string, text: string) {
+    setStep({ name: "compare", person: delegate, text });
+  }
 
   async function review(delegate: string, text: string) {
-    const existing = delegations.find(
-      (held) => categoryKey(held.category) === categoryKey(text),
-    );
-    if (existing) {
-      setStep({
-        name: "refused",
-        delegate,
-        text,
-        check: {
-          status: "error",
-          message: `You already hand “${existing.category}” to ${personName(directory, existing.delegate)}. A category has one delegate; change that one instead.`,
-        },
-      });
-      return;
-    }
     setPending(true);
     const result = await check(text, delegate);
     setPending(false);
     setStep(
       result.status === "ok"
-        ? { name: "confirm", held: result.held }
+        ? { name: "confirm", held: result.held, review: result.review }
         : { name: "refused", delegate, text, check: result },
     );
   }
 
   return (
-    <AppSheet open={open} onClose={onClose}>
-      <div className="space-y-5">
+    <AppSheet open onClose={onClose} wide={step.name === "compare" || step.name === "confirm"}>
+      <fieldset disabled={pending} className="min-w-0 space-y-5">
+        {pending && <ReviewStatus />}
         {full ? (
           <>
             <PanelHeader>
-              <SheetTitle className="text-lg">Add a delegate</SheetTitle>
+              <DelegationTitle>{title}</DelegationTitle>
               <SheetDescription>
                 This demo stops at {MAX_VIEWER_DELEGATIONS} delegations. Remove
                 one first.
@@ -648,82 +676,87 @@ export function AddDelegateSheet({
             {step.name === "person" && (
               <div className="space-y-4">
                 <PanelHeader>
-                  <SheetTitle className="text-lg">Add a delegate</SheetTitle>
-                  <SheetDescription>
-                    Find someone you trust. They can live in any district, or
-                    outside the city.
-                  </SheetDescription>
+                  <DelegationTitle>{title}</DelegationTitle>
+                  <SheetDescription>Find someone you trust. They can live in any district, or outside the city.</SheetDescription>
                 </PanelHeader>
                 <PersonSearch
                   directory={directory}
-                  onPick={(delegate) =>
-                    setStep({ name: "category", delegate, text: "" })
-                  }
+                  onPick={(delegate) => setStep({ name: "category", delegate, text: step.text })}
                 />
               </div>
             )}
 
+            {step.name === "compare" && (
+              <DelegatePicker
+                category={step.text}
+                initialChoice={step.person}
+                pending={pending}
+                onReview={(person) => void review(person, step.text)}
+                onBack={() => setStep({ name: "category", text: step.text, delegate: categoryFirst ? undefined : step.person })}
+              />
+            )}
+
             {step.name === "category" && (
-              <form
-                className="space-y-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (step.text.trim())
-                    void review(step.delegate, step.text.trim());
-                }}
-              >
+              <div className="space-y-4">
                 <PanelHeader>
-                  <SheetTitle className="text-lg">
-                    What do you hand over?
-                  </SheetTitle>
+                  <DelegationTitle>
+                    {categoryFirst ? title : "What do you hand over?"}
+                  </DelegationTitle>
                   <SheetDescription>
-                    Write the kind of decision you trust this person with. Each
-                    question is checked against it when a vote opens.
+                    {categoryFirst
+                      ? scenario.live_judgments
+                        ? "Write a topic or choose a recorded one. See open matches before you choose a delegate."
+                        : "Choose which decisions to hand over, then compare delegates by their past votes."
+                      : "Choose the kind of decision you trust this person with."}
                   </SheetDescription>
                 </PanelHeader>
-                <div className="liquid-panel p-3">
-                  <PersonLine directory={directory} id={step.delegate} />
-                </div>
+                {step.delegate && (
+                  <div className="liquid-panel p-3">
+                    <PersonLine directory={directory} id={step.delegate} />
+                  </div>
+                )}
                 <CategoryField
                   id={fieldId}
                   value={step.text}
                   onChange={(text) => setStep({ ...step, text })}
                 />
-                <HandedOver
-                  directory={directory}
-                  delegate={step.delegate}
-                  onPick={(text) => setStep({ ...step, text })}
+                {existing && (
+                  <p className="text-sm text-liquid-warning" role="alert">
+                    You already hand this category to {personName(directory, existing.delegate)}.
+                    Choose a different wording or change that delegation in the Hub.
+                  </p>
+                )}
+                {step.delegate && (
+                  <HandedOver
+                    directory={directory}
+                    delegate={step.delegate}
+                    onPick={(text) => setStep({ ...step, text })}
+                  />
+                )}
+                <CategoryCheck
+                  key={categoryKey(step.text)}
+                  category={step.text}
+                  held={delegations.map((held) => held.category)}
+                  disabled={!!existing || !step.text.trim()}
+                  backLabel={categoryFirst ? "Cancel" : "Back"}
+                  nextLabel="Compare delegates"
+                  onBack={() => categoryFirst ? onClose() : setStep({ name: "person", text: step.text })}
+                  onContinue={() => {
+                    const text = step.text.trim();
+                    setStep({ name: "compare", text, person: step.delegate });
+                  }}
                 />
-                <PanelFooter className="gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setStep({ name: "person" })}
-                  >
-                    Back
-                  </Button>
-                  <Button type="submit" disabled={pending || !step.text.trim()}>
-                    {pending && (
-                      <Loader2
-                        className="h-4 w-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    )}
-                    Review
-                  </Button>
-                </PanelFooter>
-              </form>
+              </div>
             )}
 
             {step.name === "confirm" && (
               <div className="space-y-4">
                 <PanelHeader>
-                  <SheetTitle className="text-lg">
+                  <DelegationTitle>
                     Confirm the delegation
-                  </SheetTitle>
+                  </DelegationTitle>
                   <SheetDescription>
-                    It takes effect at once on every open vote. You can still
-                    vote yourself on any question.
+                    This applies to open votes. You can still vote yourself on any question.
                   </SheetDescription>
                 </PanelHeader>
                 <Handover
@@ -736,30 +769,21 @@ export function AddDelegateSheet({
                   others={delegations}
                   live={scenario.live_judgments}
                 />
-                <RecordMatches
-                  category={step.held.category}
-                  chosen={step.held.delegate}
-                  disabled={pending}
-                  onPick={(person) => void review(person, step.held.category)}
-                />
                 <BacktestPanel
                   before={delegations}
                   after={[...delegations, step.held]}
                 />
-                <PanelFooter className="gap-2">
+                <CategoryScores review={step.review} />
+                <PanelFooter className="sticky bottom-0 border-t bg-story-surface py-3">
                   <Button
                     variant="ghost"
-                    onClick={() =>
-                      setStep({
-                        name: "category",
-                        delegate: step.held.delegate,
-                        text: step.held.category,
-                      })
-                    }
+                    disabled={pending}
+                    onClick={() => backToSelection(step.held.delegate, step.held.category)}
                   >
                     Back
                   </Button>
                   <Button
+                    disabled={pending}
                     onClick={() => {
                       add(step.held);
                       onClose();
@@ -774,9 +798,9 @@ export function AddDelegateSheet({
             {step.name === "refused" && (
               <div className="space-y-4">
                 <PanelHeader>
-                  <SheetTitle className="text-lg">
-                    That delegation was refused
-                  </SheetTitle>
+                  <DelegationTitle>
+                    Couldn’t add this delegation
+                  </DelegationTitle>
                   <SheetDescription>Nothing was added.</SheetDescription>
                 </PanelHeader>
                 <Handover
@@ -784,17 +808,15 @@ export function AddDelegateSheet({
                   category={step.text}
                   delegate={step.delegate}
                 />
-                <Rejected directory={directory} check={step.check} />
+                <Rejected check={step.check} />
                 <PanelFooter>
                   <Button
                     variant="outline"
-                    onClick={() =>
-                      setStep({
-                        name: "category",
-                        delegate: step.delegate,
-                        text: step.text,
-                      })
-                    }
+                    onClick={() => {
+                      if (categoryFirst && step.check.status === "error")
+                        setStep({ name: "category", text: step.text });
+                      else backToSelection(step.delegate, step.text);
+                    }}
                   >
                     Back
                   </Button>
@@ -803,7 +825,7 @@ export function AddDelegateSheet({
             )}
           </>
         )}
-      </div>
+      </fieldset>
     </AppSheet>
   );
 }

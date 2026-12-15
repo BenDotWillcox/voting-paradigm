@@ -2,10 +2,8 @@
 The resolution invariants from prompts/demo-5-liquid-democracy.md, checked
 over seeded random networks.
 
-The networks are built without the creation checks unless a test says
-otherwise, so loops of every kind occur. The last test in this module
-confirms the seeds really do exercise loops, long chains, outside resolvers
-and every reason for keeping a vote.
+The last test confirms the seeds exercise same-category and mixed loops,
+long chains, outside resolvers and every reason for keeping a vote.
 """
 
 from __future__ import annotations
@@ -20,6 +18,7 @@ from delegation import (
     Person,
     PersonId,
     QuestionResolution,
+    add_delegation,
     create_network,
     resolve_question,
 )
@@ -88,7 +87,11 @@ def test_chains_are_simple_paths_along_routing_decisions(seed: int) -> None:
         assert trace.chain[-1] == trace.resolver
         assert len(set(trace.chain)) == len(trace.chain)
         assert len(trace.chain) <= len(scenario.network.persons)
-        for holder, receiver in zip(trace.chain, trace.chain[1:]):
+        path = trace.path
+        assert trace.hops == len(path) - 1
+        assert path[-1] == trace.resolver
+        assert len(set(path)) == len(path) - int(trace.loop is not None)
+        for holder, receiver in zip(path, path[1:]):
             assert resolution.decisions[holder].delegate == receiver
 
 
@@ -149,10 +152,12 @@ def test_relabelling_persons_does_not_matter(seed: int) -> None:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_everyone_on_a_loop_keeps_the_decision(seed: int) -> None:
-    resolution = resolve(random_scenario(seed))
+def test_loops_record_each_entry_point_and_exclude_direct_voters(seed: int) -> None:
+    scenario = random_scenario(seed)
+    resolution = resolve(scenario)
 
     for loop in resolution.loops:
+        assert scenario.direct_voters.isdisjoint(loop)
         assert loop[0] == min(loop)
         for index, member in enumerate(loop):
             # The loop is a real cycle of routing decisions.
@@ -188,23 +193,44 @@ def test_a_direct_vote_changes_only_those_upstream(seed: int) -> None:
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_checked_networks_never_loop_within_one_category(seed: int) -> None:
-    scenario = random_scenario(seed, guarded=True)
-
-    for category in scenario.categories:
-        # Only this category clears the threshold, so every hop uses it.
-        judgments = {
-            (QUESTION, other.id): 1.0 if other.id == category.id else 0.0
-            for other in scenario.categories
-        }
-        resolution = resolve_question(
-            scenario.network, QUESTION, scenario.network.persons, judgments
+def test_adding_delegations_one_by_one_preserves_all_edges(seed: int) -> None:
+    scenario = random_scenario(seed)
+    original = scenario.network
+    network = create_network(
+        original.persons.values(), scenario.categories, nesting=original.nesting
+    )
+    for edge in original.delegations:
+        network = add_delegation(
+            network, edge.delegator, original.categories[edge.category], edge.delegate
         )
-        assert resolution.loops == ()
+    assert network == original
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_one_ballot_per_loop_resolves_every_route_into_it(seed: int) -> None:
+    scenario = random_scenario(seed)
+    before = resolve(scenario)
+    after = resolve_question(
+        scenario.network,
+        QUESTION,
+        scenario.voters,
+        scenario.judgments,
+        direct_voters=scenario.direct_voters | {loop[0] for loop in before.loops},
+    )
+
+    assert after.loops == ()
+    for voter, trace in before.traces.items():
+        if trace.loop is None:
+            assert after.traces[voter] == trace
+        else:
+            assert after.resolver_of(voter) == trace.loop[0]
+            assert after.traces[voter].kept_because is KeepReason.DIRECT_VOTE
 
 
 def test_the_seeds_exercise_the_interesting_cases() -> None:
     loops = 0
+    same_category_lengths: set[int] = set()
+    mixed_loops = 0
     long_chains = 0
     outside_resolvers = 0
     upstream_of_a_loop = 0
@@ -214,6 +240,11 @@ def test_the_seeds_exercise_the_interesting_cases() -> None:
         scenario = random_scenario(seed)
         resolution = resolve(scenario)
         loops += len(resolution.loops)
+        for loop in resolution.loops:
+            if len({resolution.decisions[p].category for p in loop}) == 1:
+                same_category_lengths.add(len(loop))
+            else:
+                mixed_loops += 1
         voters = set(scenario.voters)
         for trace in resolution.traces.values():
             reasons.add(trace.kept_because)
@@ -222,6 +253,8 @@ def test_the_seeds_exercise_the_interesting_cases() -> None:
             upstream_of_a_loop += trace.loop is not None and trace.delegated
 
     assert loops >= 100
+    assert 2 in same_category_lengths and max(same_category_lengths) > 2
+    assert mixed_loops > 0
     assert long_chains >= 100
     assert outside_resolvers >= 100
     assert upstream_of_a_loop >= 100

@@ -13,30 +13,30 @@ Closed ballot papers are history. Each was resolved with the network as it
 stood on the day it closed, the viewer's delegations of that day included,
 so they do not change when the viewer edits their delegations, and
 everyone's profile is read from them. Open ballot papers are resolved with
-whatever the request carries, and count only the ballots cast so far: some
-people have yet to fill theirs in.
+whatever the request carries and show what would count if voting closed now.
 
-Not everyone votes. A simulated person casts their own ballot on a question
-with their own seeded chance, so a vote that ends with someone who did not
-vote is an abstention, and the direct count is of the people who turned out.
+On each question, the first person in the chain who has already cast a
+ballot decides for everyone reaching them. An uncast vote can pass on,
+and a chain without a ballot falls back to the original voter's district
+representative. An absent representative or explicit opt-out leaves no ballot.
 
-There is one exception to "recorded only", and it is opt-in. A category the
-viewer writes has no recorded judgments. POST /judgments will ask hosted Jev
-about it, for the questions that are still open, and record the answers, but
-only when the server has an API key and DELEGATION_LIVE_JUDGMENTS is
-switched on, and only until the day's allowance of new categories is used
-up. Otherwise nothing is asked, the category stays unjudged, and the routing
-rule keeps the viewer's votes.
+Custom categories can use hosted Jev when the server enables it. Checking
+open questions, scoring history and judging a draft have separate allowances.
+Only explicit history requests can spend that allowance. They add judgments
+for recommendations and hypothetical replays without changing closed results.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 from typing import Literal, Protocol
 
 import numpy as np
@@ -44,12 +44,13 @@ import numpy as np
 from delegation import (
     Category,
     CategoryId,
-    DelegationLoopError,
+    GatherReport,
     InvalidCategoryError,
     InvalidNetworkError,
     Judgments,
     JudgmentSource,
     JudgmentStore,
+    NestingReport,
     NestingSource,
     NestingStore,
     Network,
@@ -57,20 +58,19 @@ from delegation import (
     QuestionResolution,
     add_delegation,
     chain_length_counts,
+    closing_chain,
     create_category,
-    delegated_ballots,
     delegated_share,
-    direct_ballots,
     eligible_voters,
     gather_judgments,
     gather_nesting,
-    largest_share,
     loop_warnings,
     resolve_question,
     weight_gini,
     winners_differ,
     with_nesting,
 )
+from delegation.advice import Advice, Candidate, rank_candidates
 from delegation.ballots import (
     METHODS,
     BallotType,
@@ -98,11 +98,11 @@ from delegation.presets import (
     busiest_delegate,
     first_loop,
 )
-from delegation.record import MIN_OWN_RECORD, NOT_CAST, YES, Match, recommend
+from delegation.record import NOT_CAST, YES, personal_proxies
+from delegation.representation import BallotRecord, FinalVote, decision_weights
 from delegation.representatives import (
     OFFICE_RATE,
     DistrictElection,
-    elect_representative,
     office_casts,
 )
 from delegation.simulate import (
@@ -122,7 +122,6 @@ from delegation.simulate import (
     simulate_network,
 )
 from voting import DEFAULT_TIEBREAK_SEED, ElectionResult, IRVResult, random_tiebreak
-from voting.types import Ballot
 
 from ..schemas.delegation import (
     CityVoteDistrictSchema,
@@ -134,10 +133,12 @@ from ..schemas.delegation import (
     BacktestResponse,
     BacktestRouteSchema,
     BacktestSummarySchema,
+    OpenChangeSchema,
     BallotPaperSchema,
     CategorySchema,
     CategoryScoreSchema,
     ChainLengthSchema,
+    ComparisonBallotSchema,
     CityDeciderSchema,
     CityHistorySchema,
     CityPaperSchema,
@@ -149,6 +150,10 @@ from ..schemas.delegation import (
     HeldVoteSchema,
     HistoryEntrySchema,
     InboxSchema,
+    CategoryHistoryRequest,
+    CategoryHistoryResponse,
+    HistoryMatchSchema,
+    HistoryScope,
     JudgmentCountsSchema,
     JudgmentsRequest,
     JudgmentsResponse,
@@ -177,8 +182,11 @@ from ..schemas.delegation import (
     ResolveResponse,
     RoundSchema,
     ScenarioResponse,
+    ArrangementLiteral,
     ScorecardCandidateSchema,
     ScorecardElectionSchema,
+    ScorecardOutcomeSchema,
+    ScorecardReplaySchema,
     ScorecardRequest,
     ScorecardResponse,
     ScorecardRowSchema,
@@ -186,6 +194,7 @@ from ..schemas.delegation import (
     TraceCategorySchema,
     TraceFlowSchema,
     TraceKeptSchema,
+    TraceOutcomesSchema,
     TraceQuestionSchema,
     TraceRequest,
     TraceResolverSchema,
@@ -206,10 +215,17 @@ CACHE_DIR_VARIABLE = "DELEGATION_CACHE_DIR"
 LIVE_VARIABLE = "DELEGATION_LIVE_JUDGMENTS"
 DAILY_CAP_VARIABLE = "DELEGATION_LIVE_DAILY_CATEGORIES"
 MEASURE_CAP_VARIABLE = "DELEGATION_LIVE_DAILY_MEASURES"
-# New categories, and drafted measures, the decision model may be asked about
-# in one day (UTC)
+HISTORY_CAP_VARIABLE = "DELEGATION_LIVE_DAILY_HISTORY_QUESTIONS"
+# Separate UTC daily allowances. A full custom history is 260 + 47 questions.
 DEFAULT_DAILY_CAP = 200
 DEFAULT_MEASURE_CAP = 100
+DEFAULT_HISTORY_CAP = 3070
+HISTORY_BATCH_SIZE = 16
+HISTORY_BATCH_SECONDS = 12
+# Leave time for the last Jev call and the return trip to Next (60s timeout).
+REVIEW_SECONDS = 43
+_review_lock = Lock()
+_usage_lock = Lock()
 # The thresholds a traced question is routed at, to show what moving it does
 TRACE_SWEEP = tuple(round(0.5 + 0.05 * step, 2) for step in range(10))
 TRACE_ROWS = 12
@@ -230,11 +246,11 @@ class RuntimeStores:
 
     judgments: JudgmentStore
     nesting: NestingStore
-    # Where the day's count of newly judged categories is kept; None keeps
-    # no count and applies no limit
+    # Daily spend counters. Tests can use in-memory stores without a usage file.
     usage: Path | None = None
     daily_cap: int = DEFAULT_DAILY_CAP
     daily_measure_cap: int = DEFAULT_MEASURE_CAP
+    daily_history_cap: int = DEFAULT_HISTORY_CAP
 
 
 # ---------------------------------------------------------------------------
@@ -256,6 +272,7 @@ def _simulation() -> Simulation:
         scenario.nesting,
         scenario.wordings,
         scenario.history,
+        viewer_position=scenario.viewer.position,
     )
 
 
@@ -268,6 +285,7 @@ def default_stores() -> RuntimeStores:
     directory = Path(configured) if configured else REPO_ROOT / ".cache" / "delegation"
     cap = read_setting(DAILY_CAP_VARIABLE, ENV_FILE)
     measures = read_setting(MEASURE_CAP_VARIABLE, ENV_FILE)
+    history = read_setting(HISTORY_CAP_VARIABLE, ENV_FILE)
     return RuntimeStores(
         judgments=JudgmentStore(directory / "judgments.jsonl"),
         nesting=NestingStore(directory / "nesting.jsonl"),
@@ -276,10 +294,20 @@ def default_stores() -> RuntimeStores:
         daily_measure_cap=(
             int(measures) if measures and measures.isdigit() else DEFAULT_MEASURE_CAP
         ),
+        daily_history_cap=(
+            int(history) if history and history.isdigit() else DEFAULT_HISTORY_CAP
+        ),
     )
 
 
 @lru_cache(maxsize=1)
+def _jev_source(key: str) -> LiveSource:
+    from delegation.jev import JevSource
+
+    # A review is interactive. Retry only at the viewer's request.
+    return JevSource(key, timeout=8.0, attempts=1)
+
+
 def default_source() -> LiveSource | None:
     """
     Hosted Jev, when the server is set up to ask it.
@@ -287,13 +315,13 @@ def default_source() -> LiveSource | None:
     Live judgments cost money, so they need both an API key and an explicit
     switch. With either missing this returns None and nothing is asked.
     """
-    from delegation.jev import JevSource, read_api_key, read_setting
+    from delegation.jev import read_api_key, read_setting
 
     switch = (read_setting(LIVE_VARIABLE, ENV_FILE) or "").lower()
     if switch not in {"1", "true", "yes", "on"}:
         return None
     key = read_api_key(ENV_FILE)
-    return JevSource(key) if key else None
+    return _jev_source(key) if key else None
 
 
 # ---------------------------------------------------------------------------
@@ -325,17 +353,36 @@ def _category(text: str, stores: RuntimeStores) -> Category:
     return Category(category.id, wording) if wording is not None else category
 
 
-def _viewer_network(
-    delegations: list[ViewerDelegationSchema], stores: RuntimeStores
-) -> Network:
-    """
-    The simulated network with the viewer's delegations applied.
+@lru_cache(maxsize=2)
+def _resident_proxies(no_record: bool) -> dict[str, str]:
+    """The same city choosing one person per delegator instead of one per topic."""
+    sim = _simulation()
+    assert sim.past is not None and sim.choice is not None
+    own, _ = _viewer_past(NEVER_VOTED if no_record else None)
+    return personal_proxies(
+        sim.past, own, VIEWER, sim.config.seed,
+        choosing={p for p, behaviour in sim.behaviours.items() if behaviour == BY_RECORD},
+        representatives=sim.representatives,
+        office_votes=sim.office_votes,
+    )
 
-    Raises:
-        DelegationRequestError: If a delegation is invalid or would close a
-            loop within one category
-    """
-    network = _simulation().network
+
+def _proxy_network(
+    person: str | None, preset: PresetLiteral | None
+) -> dict[str, str] | None:
+    """A null choice means topic routing. A proxy needs no category scores."""
+    if person is None:
+        return None
+    if person == VIEWER or person not in _simulation().network.persons:
+        raise DelegationRequestError("Choose another person in the city or its directory.")
+    return {**_resident_proxies(preset == NEVER_VOTED), VIEWER: person}
+
+
+def _viewer_network(
+    delegations: list[ViewerDelegationSchema], stores: RuntimeStores, *, day: int | None = None
+) -> Network:
+    """Apply the same viewer choices to today's city or a historical snapshot."""
+    network = _simulation().network if day is None else _others_on(day)
     for item in delegations:
         try:
             network = add_delegation(
@@ -493,7 +540,7 @@ def _today() -> str:
     return datetime.now(timezone.utc).date().isoformat()
 
 
-Counted = Literal["categories", "measures"]
+Counted = Literal["categories", "measures", "history"]
 
 
 def _usage_today(stores: RuntimeStores) -> dict[str, int]:
@@ -518,23 +565,29 @@ def _used_today(stores: RuntimeStores, what: Counted = "categories") -> int:
 
 
 def _allowance_left(stores: RuntimeStores, what: Counted = "categories") -> bool:
-    cap = stores.daily_cap if what == "categories" else stores.daily_measure_cap
-    return stores.usage is None or _used_today(stores, what) < cap
+    cap = {
+        "categories": stores.daily_cap,
+        "measures": stores.daily_measure_cap,
+        "history": stores.daily_history_cap,
+    }[what]
+    return _used_today(stores, what) < cap
 
 
-def _count_new(stores: RuntimeStores, what: Counted) -> None:
-    if stores.usage is None:
-        return
-    used = _usage_today(stores)
-    used[what] = used.get(what, 0) + 1
-    stores.usage.parent.mkdir(parents=True, exist_ok=True)
-    stores.usage.write_text(
-        json.dumps({"day": _today(), **used}, sort_keys=True), encoding="utf-8"
-    )
-
-
-def _count_new_category(stores: RuntimeStores) -> None:
-    _count_new(stores, "categories")
+def _reserve(stores: RuntimeStores, what: Counted) -> bool:
+    """Count one live attempt before any calls, including failed attempts."""
+    with _usage_lock:
+        if not _allowance_left(stores, what):
+            return False
+        if stores.usage is not None:
+            used = _usage_today(stores)
+            used[what] = used.get(what, 0) + 1
+            stores.usage.parent.mkdir(parents=True, exist_ok=True)
+            pending = stores.usage.with_suffix(".tmp")
+            pending.write_text(
+                json.dumps({"day": _today(), **used}, sort_keys=True), encoding="utf-8"
+            )
+            pending.replace(stores.usage)
+        return True
 
 
 # ---------------------------------------------------------------------------
@@ -542,7 +595,7 @@ def _count_new_category(stores: RuntimeStores) -> None:
 # ---------------------------------------------------------------------------
 
 
-def scenario_response(live: bool) -> ScenarioResponse:
+def scenario_response(live: bool, live_measures: bool) -> ScenarioResponse:
     """The simulated network, the ballot papers, and the viewer's starting account."""
     scenario = _scenario()
     simulation = _simulation()
@@ -557,6 +610,7 @@ def scenario_response(live: bool) -> ScenarioResponse:
         threshold=scenario.threshold,
         viewer=VIEWER,
         live_judgments=live,
+        live_measures=live_measures,
         jurisdictions=[
             JurisdictionSchema(
                 id=jurisdiction,
@@ -576,6 +630,8 @@ def scenario_response(live: bool) -> ScenarioResponse:
             for jurisdiction in jurisdictions(simulation.config)
         ],
         persons=[_person_schema(person) for person in network.persons],
+        proxies=_resident_proxies(False),
+        proxies_without_record=_resident_proxies(True),
         categories=[_category_schema(category) for category in scenario.categories],
         delegations=[
             DelegationSchema(
@@ -613,16 +669,28 @@ def _presets() -> tuple[PresetSchema, ...]:
     ]
     presets: list[PresetSchema] = []
 
-    busiest = busiest_delegate(_open_resolutions(_network_on(0), all_voters=True), VIEWER)
+    initial = _network_on(0)
+    busiest = busiest_delegate(_open_resolutions(initial, all_voters=True), VIEWER)
     if busiest is not None:
+        # A silent delegate may now pass a question on. Count only votes
+        # that still end with them after their own ballots are removed.
+        silent_votes = [
+            voter
+            for result in _open_resolutions(
+                initial, all_voters=True, silent=frozenset({busiest.delegate})
+            )
+            for voter, trace in result.traces.items()
+            if trace.resolver == busiest.delegate and voter != busiest.delegate
+        ]
+        yours = silent_votes.count(VIEWER)
         presets.append(
             PresetSchema(
                 id=STOPS_VOTING,
                 delegations=start,
                 record=True,
                 silent=busiest.delegate,
-                silent_yours=busiest.yours,
-                silent_others=busiest.others,
+                silent_yours=yours,
+                silent_others=len(silent_votes) - yours,
             )
         )
 
@@ -637,11 +705,7 @@ def _presets() -> tuple[PresetSchema, ...]:
         )
     )
 
-    text, delegate = LOOP_CHANGE
-    changed = [
-        (category, delegate if category == text else held)
-        for category, held in scenario.viewer.delegations
-    ]
+    changed = [*scenario.viewer.delegations, LOOP_CHANGE]
     network: Network | None = _others_on(0)
     by_text = {category.text: category for category in scenario.categories}
     try:
@@ -652,7 +716,7 @@ def _presets() -> tuple[PresetSchema, ...]:
         network = None  # the change no longer fits the city
     found = (
         first_loop(_open_resolutions(network, all_voters=False), VIEWER)
-        if network is not None and text in dict(scenario.viewer.delegations)
+        if network is not None
         else None
     )
     if found is not None and network is not None:
@@ -697,7 +761,9 @@ def _presets() -> tuple[PresetSchema, ...]:
     return tuple(presets)
 
 
-def _open_resolutions(network: Network, all_voters: bool) -> list[QuestionResolution]:
+def _open_resolutions(
+    network: Network, all_voters: bool, silent: frozenset[str] = frozenset()
+) -> list[QuestionResolution]:
     """
     Every question on the open papers issued to the viewer, resolved on
     recorded judgments: for everyone it was issued to, or for the viewer
@@ -712,6 +778,7 @@ def _open_resolutions(network: Network, all_voters: bool) -> list[QuestionResolu
         if VIEWER not in voters:
             continue
         for measure in entry.measures:
+            direct, _ = _turnout(entry, measure, silent)
             resolutions.append(
                 resolve_question(
                     network,
@@ -719,6 +786,7 @@ def _open_resolutions(network: Network, all_voters: bool) -> list[QuestionResolu
                     voters if all_voters else frozenset({VIEWER}),
                     scenario.judgments,
                     threshold=scenario.threshold,
+                    direct_voters=direct,
                 )
             )
     return resolutions
@@ -726,6 +794,8 @@ def _open_resolutions(network: Network, all_voters: bool) -> list[QuestionResolu
 
 def _silent(preset: PresetLiteral | None) -> frozenset[str]:
     """Who casts nothing on the open papers under a preset."""
+    if preset != STOPS_VOTING:
+        return frozenset()
     for item in _presets():
         if item.id == preset and item.silent is not None:
             return frozenset({item.silent})
@@ -733,7 +803,7 @@ def _silent(preset: PresetLiteral | None) -> frozenset[str]:
 
 
 def _city_history_schema() -> CityHistorySchema:
-    """The direct-voting years, and the calibrated choice of delegates from them."""
+    """The direct-voting years and what residents chose from those records."""
     scenario = _scenario()
     simulation = _simulation()
     choice = simulation.choice
@@ -760,12 +830,13 @@ def _city_history_schema() -> CityHistorySchema:
         most_considered=max(per_person, default=0),
         considered=choice.considered,
         delegated=len(choice.chosen),
-        refused=len(choice.refused),
-        acceptance=round(choice.acceptance, 4),
-        overhead=round(choice.overhead, 4),
-        overhead_cap=config.overhead_cap,
-        feasible=choice.feasible,
-        own_record=MIN_OWN_RECORD,
+        reciprocal_pairs=sum(
+            link.delegator < link.delegate
+            and simulation.network.delegate_for(link.delegate, link.category) == link.delegator
+            for link in choice.chosen
+        ),
+        no_record=choice.no_record,
+        no_improvement=choice.no_improvement,
         trusted_by=config.trusted_by,
         delegate_turnout=config.delegate_turnout,
     )
@@ -856,26 +927,19 @@ def validate_response(
     network = _viewer_network(request.viewer_delegations, stores)
     category = _category(request.proposed.category, stores)
 
-    def rejected(reason: str, chain: list[str] | None = None) -> ValidateResponse:
+    try:
+        proposed = add_delegation(network, VIEWER, category, request.proposed.delegate)
+    except InvalidNetworkError as error:
         return ValidateResponse(
             accepted=False,
-            reason=reason,
-            chain=chain,
+            reason=str(error),
+            chain=None,
             category=_category_schema(category, network),
             judged=category.id in _pool_ids(scenario),
             warnings=[],
         )
 
-    try:
-        proposed = add_delegation(network, VIEWER, category, request.proposed.delegate)
-    except DelegationLoopError as error:
-        return rejected(
-            "This would close a loop: the same category comes back to you.",
-            list(error.chain),
-        )
-    except InvalidNetworkError as error:
-        return rejected(str(error))
-
+    chain = closing_chain(network, VIEWER, category.id, request.proposed.delegate)
     proposed = _with_recorded_nesting(proposed, stores)
     questions = _open_questions(scenario)
     judgments, unjudged = _judgments(proposed, questions, stores)
@@ -892,7 +956,7 @@ def validate_response(
     return ValidateResponse(
         accepted=True,
         reason=None,
-        chain=None,
+        chain=list(chain) if chain else None,
         category=_category_schema(category, proposed),
         judged=category not in unjudged,
         warnings=[
@@ -921,67 +985,87 @@ def judgments_response(
     recorded judgments are used first and the rest are asked of the decision
     model when one is available and the day's allowance of new categories
     is not used up. Nesting against the viewer's other categories is judged
-    the same way. Closed questions are never asked about: they were resolved
-    before the category existed.
+    the same way. Historical comparisons have their own opt-in endpoint.
 
     Raises:
         DelegationRequestError: If a category text is invalid
     """
     scenario = _scenario()
     pool = _pool_ids(scenario)
-    category = _category(request.category, stores)
-    held = [
-        other
-        for other in (_category(text, stores) for text in request.held)
-        if other.id != category.id
-    ]
     questions = _open_questions(scenario)
+    deadline = monotonic() + REVIEW_SECONDS
 
-    judgments = dict(scenario.judgments)
-    counts = JudgmentCountsSchema(recorded=len(questions), fetched=0, missing=0)
-    failures: list[str] = []
+    def wordings() -> tuple[Category, list[Category]]:
+        category = _category(request.category, stores)
+        held = [
+            other
+            for other in (_category(text, stores) for text in request.held)
+            if other.id != category.id
+        ]
+        return category, held
+
+    def scores(live: LiveSource | None = None) -> GatherReport:
+        return gather_judgments(
+            questions,
+            [] if category.id in pool else [category],
+            stores.judgments,
+            model=scenario.model,
+            source=live,
+            stop_on_failure=True,
+            deadline=deadline,
+        )
+
+    def comparisons(live: LiveSource | None = None) -> NestingReport:
+        pairs = [
+            pair
+            for other in held
+            if not (category.id in pool and other.id in pool)
+            for pair in ((category, other), (other, category))
+        ]
+        return gather_nesting(
+            pairs,
+            stores.nesting,
+            model=scenario.model,
+            source=live,
+            threshold=scenario.nesting_threshold,
+        )
+
+    # Reads stay available during a live review. Only one writer asks Jev at
+    # a time in the demo process. Recheck after waiting for a duplicate.
+    category, held = wordings()
+    report, nested = scores(), comparisons()
     limited = False
-    if category.id not in pool:
-        on_record = gather_judgments(
-            questions, [category], stores.judgments, model=scenario.model
-        )
-        if on_record.missing and source is not None and not _allowance_left(stores):
-            # Over the day's allowance: ask nothing, for this category or its nesting.
-            limited = True
-            source = None
-        report = gather_judgments(
-            questions, [category], stores.judgments, model=scenario.model, source=source
-        )
-        if report.fetched:
-            _count_new_category(stores)
-        judgments.update(report.judgments)
-        counts = JudgmentCountsSchema(
-            recorded=report.recorded,
-            fetched=report.fetched,
-            missing=len(report.missing),
-        )
-        failures += report.failures
+    failures: list[str] = []
+    if request.allow_live and source is not None and (report.missing or nested.missing):
+        with _review_lock:
+            # The first writer determines the exact spelling used in cache keys.
+            category, held = wordings()
+            report, nested = scores(), comparisons()
+            if report.missing or nested.missing:
+                if monotonic() >= deadline:
+                    failures.append("The review timed out.")
+                elif not _reserve(stores, "categories"):
+                    limited = True
+                else:
+                    if report.missing:
+                        report = scores(source)
+                    if nested.missing and not report.missing and monotonic() < deadline:
+                        nested = comparisons(source)
 
-    pairs = [
-        pair
-        for other in held
-        if not (category.id in pool and other.id in pool)
-        for pair in ((category, other), (other, category))
-    ]
-    nested = gather_nesting(
-        pairs,
-        stores.nesting,
-        model=scenario.model,
-        source=source,
-        threshold=scenario.nesting_threshold,
+    judgments = scenario.judgments if category.id in pool else report.judgments
+    counts = JudgmentCountsSchema(
+        recorded=len(questions) if category.id in pool else report.recorded,
+        fetched=report.fetched,
+        missing=len(report.missing),
     )
-    failures += nested.failures
+    failures.extend(report.failures)
+    failures.extend(nested.failures)
     nesting = scenario.nesting | nested.nesting
 
     return JudgmentsResponse(
         category=_category_schema(category),
         model=scenario.model,
-        live=source is not None or limited,
+        live=request.allow_live and source is not None,
         judgments=counts,
         nesting=JudgmentCountsSchema(
             recorded=nested.recorded,
@@ -1001,6 +1085,98 @@ def judgments_response(
             for question in entry.paper.questions
         ],
         limited=limited,
+        failures=failures,
+    )
+
+
+# ---------------------------------------------------------------------------
+# POST /category-history
+# ---------------------------------------------------------------------------
+
+
+def _history_questions(scope: HistoryScope) -> list[Question]:
+    """Keep the record used for advice separate from the later replay period."""
+    scenario = _scenario()
+    if scope == "record":
+        return [item.question for item in scenario.history.questions]
+    return [q for entry in scenario.closed_papers for q in entry.paper.questions]
+
+
+def _history_scores(
+    questions: list[Question], category: Category, stores: RuntimeStores
+) -> GatherReport:
+    return gather_judgments(questions, [category], stores.judgments, model=_scenario().model)
+
+
+def _history_matches(
+    questions: list[Question], category: Category, report: GatherReport
+) -> list[tuple[Question, float]]:
+    threshold = _scenario().threshold
+    return [
+        (question, score)
+        for question in questions
+        if (score := report.judgments.get((question.id, category.id))) is not None
+        and score >= threshold
+    ]
+
+
+def category_history_response(
+    request: CategoryHistoryRequest, stores: RuntimeStores, source: LiveSource | None
+) -> CategoryHistoryResponse:
+    """Read saved scores or resume one bounded batch at the first missing question."""
+    scenario = _scenario()
+    category = _category(request.category, stores)
+    if category.id in _pool_ids(scenario):
+        raise DelegationRequestError("Choose a custom category. Built-in topics already have a record.")
+    questions = _history_questions(request.scope)
+    report = _history_scores(questions, category, stores)
+    live = source is not None and stores.daily_cap > 0 and stores.daily_history_cap > 0
+    failures: list[str] = []
+    fetched = 0
+    if request.allow_live and live and report.missing:
+        # Share the open-review lock so concurrent requests agree on the first
+        # spelling of a category. Readers never need to wait for the model.
+        if not _review_lock.acquire(timeout=HISTORY_BATCH_SECONDS):
+            failures.append("Another review is in progress. Try again shortly.")
+        else:
+            try:
+                category = _category(request.category, stores)
+                report = _history_scores(questions, category, stores)
+                wanted = {qid for qid, _ in report.missing[:HISTORY_BATCH_SIZE]}
+                deadline = monotonic() + HISTORY_BATCH_SECONDS
+                for question in questions:
+                    if question.id not in wanted:
+                        continue
+                    if monotonic() >= deadline or not _reserve(stores, "history"):
+                        break
+                    batch = gather_judgments(
+                        [question], [category], stores.judgments,
+                        model=scenario.model, source=source,
+                    )
+                    fetched += batch.fetched
+                    if batch.missing:
+                        failures.extend(batch.failures or ("Jev left a question unanswered.",))
+                        break
+                report = _history_scores(questions, category, stores)
+            finally:
+                _review_lock.release()
+
+    return CategoryHistoryResponse(
+        category=_category_schema(category),
+        scope=request.scope,
+        model=scenario.model,
+        threshold=scenario.threshold,
+        live=live,
+        limited=live and bool(report.missing) and not _allowance_left(stores, "history"),
+        judgments=JudgmentCountsSchema(
+            recorded=report.recorded - fetched,
+            fetched=fetched,
+            missing=len(report.missing),
+        ),
+        matches=[
+            HistoryMatchSchema(question_id=q.id, title=q.title, probability=score)
+            for q, score in _history_matches(questions, category, report)
+        ],
         failures=failures,
     )
 
@@ -1041,8 +1217,17 @@ def _tally(result: ElectionResult, ballot_type: BallotType) -> TallySchema:
     )
 
 
-def _metrics(resolution: QuestionResolution) -> MetricsSchema:
-    weights = resolution.weights()
+def _metrics(
+    resolution: QuestionResolution, votes: Mapping[str, FinalVote] | None = None,
+) -> MetricsSchema:
+    # Drafts have no ballots, so only the route endpoints are known.
+    weights = decision_weights(votes) if votes is not None else resolution.weights()
+    total = len(resolution.traces)
+    delegated = delegated_share(resolution)
+    represented = 0.0
+    if votes is not None and total:
+        delegated = sum(v.how == "delegated" for v in votes.values()) / total
+        represented = sum(v.how == "representative" for v in votes.values()) / total
     heaviest: str | None = None
     if weights:
         top = max(weights.values())
@@ -1050,10 +1235,11 @@ def _metrics(resolution: QuestionResolution) -> MetricsSchema:
         heaviest = min(person for person, weight in weights.items() if weight == top)
     return MetricsSchema(
         voters=len(resolution.voters),
-        delegated_share=round(delegated_share(resolution), 4),
-        largest_share=round(largest_share(resolution), 4),
+        delegated_share=round(delegated, 4),
+        representative_share=round(represented, 4),
+        largest_share=round(max(weights.values(), default=0) / total, 4) if total else 0.0,
         largest_resolver=heaviest,
-        gini=round(weight_gini(resolution), 4),
+        gini=round(weight_gini(resolution, weights), 4),
         chain_lengths=[
             ChainLengthSchema(hops=hops, votes=votes)
             for hops, votes in chain_length_counts(resolution).items()
@@ -1069,8 +1255,8 @@ class _Resolved:
     measure: Measure
     voters: frozenset[str]
     resolution: QuestionResolution
-    # The ballots cast so far: everyone's own, the viewer's only if they voted
-    cast: Mapping[str, Ballot]
+    record: BallotRecord
+    votes: Mapping[str, FinalVote]
     # People who have not filled in an open paper yet, and the day they will
     pending: Mapping[str, int]
     delegated: ElectionResult
@@ -1080,10 +1266,9 @@ class _Resolved:
     def question(self) -> Question:
         return self.measure.question
 
-    def choice_of(self, person: str) -> list[str] | None:
-        """What a person's own ballot says; None when they cast nothing."""
-        ballot = self.cast.get(person)
-        return choice_on(ballot, self.question) if ballot is not None else None
+    @property
+    def cast(self) -> Mapping[str, list[str]]:
+        return self.record.cast
 
 
 def _receipt(network: Network, resolved: _Resolved) -> ReceiptSchema | None:
@@ -1092,7 +1277,11 @@ def _receipt(network: Network, resolved: _Resolved) -> ReceiptSchema | None:
     if trace is None:
         return None  # the viewer is not issued this ballot paper
     decision = resolution.decisions[VIEWER]
+    vote = resolved.votes[VIEWER]
     return ReceiptSchema(
+        representative=vote.representative,
+        abstained=vote.abstained,
+        proxy=decision.delegate if decision.category is None else None,
         outcome=decision.outcome.value,
         threshold=decision.threshold,
         scores=[
@@ -1109,19 +1298,66 @@ def _receipt(network: Network, resolved: _Resolved) -> ReceiptSchema | None:
         set_aside=[
             network.categories[category].text for category in decision.set_aside
         ],
-        chain=list(trace.chain),
+        chain=list(trace.path),
         resolver=trace.resolver,
         kept_because=trace.kept_because.value,
         loop=list(trace.loop) if trace.loop is not None else None,
-        choice=resolved.choice_of(trace.resolver),
+        choice=vote.choice,
         resolver_votes_in_days=(
-            resolved.pending.get(trace.resolver) if trace.resolver != VIEWER else None
+            resolved.pending.get(trace.resolver) if trace.resolver != VIEWER and not vote.abstained else None
         ),
     )
 
 
-def _abstention(measure: Measure) -> Callable[[str], Ballot]:
-    return lambda voter: ballot_for(measure.ballot_type, voter, None, measure.question)
+def _ballot_record(
+    measure: Measure, direct: frozenset[str], viewer_choice: Sequence[str] | None = None,
+    abstained: bool = False,
+) -> BallotRecord:
+    simulation = _simulation()
+    question = measure.question
+    choices = {
+        person: sincere_choice_for(
+            measure.ballot_type,
+            person_utilities(simulation, person, question, measure.support),
+            question,
+        )
+        for person in direct if person != VIEWER
+    }
+    if viewer_choice is not None:
+        ballot = ballot_for(measure.ballot_type, VIEWER, viewer_choice, question)
+        normalized = choice_on(ballot, question)
+        assert normalized is not None
+        choices[VIEWER] = normalized
+    reps = simulation.representatives
+    return BallotRecord(
+        choices, reps, {rep: _office_choice(measure, rep) for rep in set(reps.values())},
+        frozenset({VIEWER}) if abstained else frozenset(),
+    )
+
+
+def _turnout(
+    entry: ScenarioPaper, measure: Measure, silent: frozenset[str]
+) -> tuple[frozenset[str], dict[str, int]]:
+    """Simulated ballots already cast and those still pending, including
+    delegates outside the jurisdiction. The viewer votes separately.
+    """
+    simulation = _simulation()
+    direct: set[str] = set()
+    pending: dict[str, int] = {}
+    for person in simulation.positions:
+        if entry.is_open and person in silent:
+            continue
+        if not casts(simulation, person, measure.question, measure.support.salience):
+            continue
+        if entry.is_open:
+            day = cast_day(
+                simulation, person, entry.id, entry.opens_in_days, entry.closes_in_days
+            )
+            if day > 0:
+                pending[person] = day
+                continue
+        direct.add(person)
+    return frozenset(direct), pending
 
 
 def _resolve_paper(
@@ -1133,6 +1369,8 @@ def _resolve_paper(
     threshold: float,
     tiebreak_seed: int,
     silent: frozenset[str] = frozenset(),
+    proxies: Mapping[str, str] | None = None,
+    abstentions: frozenset[str] = frozenset(),
 ) -> list[_Resolved]:
     """
     Resolve and count every question on a ballot paper.
@@ -1146,68 +1384,48 @@ def _resolve_paper(
     Raises:
         InvalidChoiceError: If one of the viewer's votes does not fit its question
     """
-    simulation = _simulation()
     voters = frozenset(eligible_voters(network, entry.paper.jurisdiction))
-
     resolved: list[_Resolved] = []
     for measure in entry.measures:
         question = measure.question
-        resolution = resolve_question(
-            network,
-            question.id,
-            voters,
-            judgments,
-            threshold=threshold,
-            direct_voters={VIEWER} if question.id in viewer_direct else frozenset(),
-        )
+        cast_by, pending = _turnout(entry, measure, silent)
 
-        cast: dict[str, Ballot] = {}
-        pending: dict[str, int] = {}
-        for person in simulation.positions:
-            if entry.is_open and person in silent:
-                continue  # a preset has stopped this person voting
-            if not casts(simulation, person, question, measure.support.salience):
-                continue  # this person sits the question out
-            if entry.is_open:
-                day = cast_day(
-                    simulation,
-                    person,
-                    entry.id,
-                    entry.opens_in_days,
-                    entry.closes_in_days,
-                )
-                if day > 0:
-                    pending[person] = day
-                    continue
-            utilities = person_utilities(simulation, person, question, measure.support)
-            cast[person] = ballot_for(
-                measure.ballot_type,
-                person,
-                sincere_choice_for(measure.ballot_type, utilities, question),
-                question,
-            )
-        if question.id in viewer_votes:
-            cast[VIEWER] = ballot_for(
-                measure.ballot_type, VIEWER, viewer_votes[question.id], question
+        def route_for(direct: frozenset[str]) -> QuestionResolution:
+            return resolve_question(
+                network, question.id, voters, judgments, threshold=threshold,
+                direct_voters=direct, proxies=proxies,
             )
 
-        abstain = _abstention(measure)
-        # A fresh tiebreak for each count, so neither depends on the other.
-        delegated = count(
-            measure.ballot_type,
-            question.options,
-            delegated_ballots(resolution, cast, abstain),
-            random_tiebreak(tiebreak_seed),
-        )
-        direct = count(
-            measure.ballot_type,
-            question.options,
-            direct_ballots(voters, cast, abstain),
-            random_tiebreak(tiebreak_seed),
-        )
-        resolved.append(
-            _Resolved(measure, voters, resolution, cast, pending, delegated, direct)
-        )
+        choice = viewer_votes.get(question.id)
+        if choice is not None and question.id in viewer_direct:
+            cast_by = cast_by | {VIEWER}
+        resolution = route_for(cast_by)
+        if choice is not None and VIEWER not in cast_by:
+            # The scenario stores sincere comparisons as well as real votes.
+            # Besides explicit overrides, only a question originally kept by
+            # this account was voted directly. Freeze that cohort before fallback.
+            if VIEWER in voters and resolution.resolver_of(VIEWER) == VIEWER:
+                cast_by = cast_by | {VIEWER}
+                resolution = route_for(cast_by)
+            else:
+                choice = None
+        record = _ballot_record(measure, cast_by, choice, question.id in abstentions)
+        votes = record.decisions(resolution)
+
+        def tally(choices: Mapping[str, list[str] | None]) -> ElectionResult:
+            ballots = [
+                ballot_for(measure.ballot_type, voter, choices.get(voter), question)
+                for voter in resolution.voters
+            ]
+            return count(
+                measure.ballot_type, question.options, ballots, random_tiebreak(tiebreak_seed)
+            )
+
+        resolved.append(_Resolved(
+            measure, voters, resolution, record, votes, pending,
+            tally({voter: vote.choice for voter, vote in votes.items()}),
+            tally(record.cast),
+        ))
     return resolved
 
 
@@ -1282,13 +1500,20 @@ def _held_by(resolved: _Resolved, person: str) -> list[str]:
     """The other voters whose vote this person decided."""
     return [
         voter
-        for voter, trace in resolved.resolution.traces.items()
-        if trace.resolver == person and voter != person
+        for voter, vote in resolved.votes.items()
+        if vote.person == person and vote.choice is not None and voter != person
     ]
 
 
-def _question_result(network: Network, resolved: _Resolved) -> QuestionResultSchema:
-    held = _held_by(resolved, VIEWER)
+def _question_result(network: Network, resolved: _Resolved, is_open: bool) -> QuestionResultSchema:
+    # A pending handoff still belongs in the open inbox. It only counts
+    # towards a person's history once they have supplied a ballot.
+    held = [
+        voter for voter, trace in resolved.resolution.traces.items()
+        if voter != VIEWER and (
+            trace.resolver == VIEWER or (trace.loop is not None and VIEWER in trace.loop)
+        )
+    ] if is_open else _held_by(resolved, VIEWER)
     return QuestionResultSchema(
         question_id=resolved.question.id,
         title=resolved.question.title,
@@ -1297,7 +1522,7 @@ def _question_result(network: Network, resolved: _Resolved) -> QuestionResultSch
         delegated=_tally(resolved.delegated, resolved.measure.ballot_type),
         direct=_tally(resolved.direct, resolved.measure.ballot_type),
         winner_changed=winners_differ(resolved.direct, resolved.delegated),
-        metrics=_metrics(resolved.resolution),
+        metrics=_metrics(resolved.resolution, resolved.votes),
         receipt=_receipt(network, resolved),
         inbox=InboxSchema(
             votes_for_others=len(held),
@@ -1336,13 +1561,22 @@ def resolve_response(request: ResolveRequest, stores: RuntimeStores) -> ResolveR
     unjudged: list[Category] = []
     if entry.is_open:
         on_paper = {question.id for question in paper.questions}
-        for question_id in request.viewer_votes:
+        abstentions = frozenset(request.viewer_abstentions)
+        if abstentions.intersection(request.viewer_votes):
+            raise DelegationRequestError("You cannot both vote and abstain on the same question.")
+        if abstentions and VIEWER not in eligible_voters(_simulation().network, paper.jurisdiction):
+            raise DelegationRequestError("You can only abstain on questions issued to you.")
+        for question_id in request.viewer_votes.keys() | abstentions:
             if question_id not in on_paper:
                 raise DelegationRequestError(
                     f"Question {question_id!r} is not on this ballot paper"
                 )
-        network = _viewer_network(request.viewer_delegations, stores)
-        judgments, unjudged = _judgments(network, list(paper.questions), stores)
+        proxies = _proxy_network(request.viewer_proxy, request.preset)
+        if proxies is None:
+            network = _viewer_network(request.viewer_delegations, stores)
+            judgments, unjudged = _judgments(network, list(paper.questions), stores)
+        else:
+            network, judgments = _simulation().network, {}
         threshold, tiebreak_seed = request.threshold, request.tiebreak_seed
         try:
             resolved = _resolve_paper(
@@ -1354,6 +1588,8 @@ def resolve_response(request: ResolveRequest, stores: RuntimeStores) -> ResolveR
                 threshold,
                 tiebreak_seed,
                 _silent(request.preset),
+                proxies=proxies,
+                abstentions=abstentions,
             )
         except InvalidChoiceError as error:
             raise DelegationRequestError(str(error)) from error
@@ -1373,7 +1609,7 @@ def resolve_response(request: ResolveRequest, stores: RuntimeStores) -> ResolveR
         threshold=threshold,
         tiebreak_seed=tiebreak_seed,
         unjudged_categories=[category.text for category in unjudged],
-        questions=[_question_result(network, item) for item in resolved],
+        questions=[_question_result(network, item, entry.is_open) for item in resolved],
     )
 
 
@@ -1406,22 +1642,18 @@ def profile_response(person: str, preset: PresetLiteral | None = None) -> Profil
         for resolved in _history()[paper.id]:
             resolution = resolved.resolution
             trace = resolution.traces.get(person)
-            held = len(_held_by(resolved, person))
-            if trace is None and held == 0:
+            held = _held_by(resolved, person)
+            if trace is None and not held:
                 continue  # neither issued to them nor decided by them
 
-            most_held = max(most_held, held)
-            share = resolution.weights().get(person, 0) / len(resolved.voters)
+            most_held = max(most_held, len(held))
+            share = decision_weights(resolved.votes)[person] / len(resolved.voters)
             largest = max(largest, share)
 
-            resolver = trace.resolver if trace is not None else person
-            how: Literal["voted", "delegated", "abstained"]
-            if resolver != person:
-                how = "delegated"
-            elif resolved.choice_of(person) is not None:
-                how = "voted"
-            else:
-                how = "abstained"
+            final = resolved.votes.get(person)
+            # Someone outside the electorate can still cast for other voters.
+            resolver = final.person if final else person
+            how = final.how if final else "voted"
             decision = resolution.decisions.get(person)
             then = _network_on(paper.closes_in_days)
             sent_under = (
@@ -1443,10 +1675,14 @@ def profile_response(person: str, preset: PresetLiteral | None = None) -> Profil
                     issued=trace is not None,
                     how=how,
                     category=sent_under,
-                    chain=list(trace.chain) if trace is not None else [person],
+                    chain=list(trace.path) if trace is not None else [person],
                     resolver=resolver,
-                    choice=resolved.choice_of(resolver),
-                    votes_for_others=held,
+                    choice=final.choice if final else resolved.cast.get(person),
+                    votes_for_others=len(held),
+                    votes_for_district=sum(
+                        resolved.votes[voter].how == "representative" for voter in held
+                    ),
+                    office_choice=resolved.record.office.get(person) if trace else None,
                     share=round(share, 4),
                     winners=resolved.delegated.winners,
                 )
@@ -1456,11 +1692,16 @@ def profile_response(person: str, preset: PresetLiteral | None = None) -> Profil
     delegated = sum(1 for entry in issued if entry.how == "delegated")
     received = [d for d in network.delegations if d.delegate == person]
     return ProfileResponse(
+        representative_for=next(
+            (district for district, election in _simulation().elections.items()
+             if person == election.elected), None,
+        ),
         person=_person_schema(person),
         stats=ProfileStatsSchema(
             votes_issued=len(issued),
             voted_personally=sum(1 for entry in issued if entry.how == "voted"),
             delegated=delegated,
+            representative=sum(1 for entry in issued if entry.how == "representative"),
             abstained=sum(1 for entry in issued if entry.how == "abstained"),
             delegation_rate=round(delegated / len(issued), 4) if issued else None,
             categories_handed_over=len(network.delegations_of(person)),
@@ -1531,6 +1772,9 @@ def city_response() -> CityResponse:
     changes.
     """
     scenario = _scenario()
+    # Aggregate counts before rounding shares. Small changes in turnout
+    # around a loop can otherwise shift the reported city total.
+    city_counts: Counter[str] = Counter()
     questions: list[CityQuestionSchema] = []
     papers: list[CityPaperSchema] = []
     decided: dict[str, int] = {}
@@ -1538,20 +1782,23 @@ def city_response() -> CityResponse:
     share_of: dict[str, float] = {}
 
     for paper in scenario.closed_papers:
+        paper_counts: Counter[str] = Counter()
         rows: list[CityQuestionSchema] = []
         for resolved in _history()[paper.id]:
             resolution = resolved.resolution
             voters = len(resolved.voters)
             delegated, direct = resolved.delegated, resolved.direct
             cast = delegated.total_ballots - delegated.abstentions
-            weights = resolution.weights()
+            weights = decision_weights(resolved.votes)
             for person, weight in weights.items():
-                others = weight - (1 if person in resolved.voters else 0)
+                own = resolved.votes.get(person)
+                others = weight - int(own is not None and own.person == person and own.choice is not None)
                 if others > 0:
                     decided[person] = decided.get(person, 0) + others
                     held_on[person] = held_on.get(person, 0) + 1
                     share_of[person] = max(share_of.get(person, 0.0), weight / voters)
-            metrics = _metrics(resolution)
+            paper_counts.update(vote.how for vote in resolved.votes.values())
+            metrics = _metrics(resolution, resolved.votes)
             yes = (
                 delegated.vote_counts.get("yes", 0) / cast
                 if resolved.measure.ballot_type == "single_choice" and cast
@@ -1576,6 +1823,7 @@ def city_response() -> CityResponse:
                     cast_delegated=cast,
                     cast_direct=direct.total_ballots - direct.abstentions,
                     delegated_share=metrics.delegated_share,
+                    representative_share=metrics.representative_share,
                     largest_share=metrics.largest_share,
                     largest_resolver=metrics.largest_resolver,
                     gini=metrics.gini,
@@ -1585,6 +1833,7 @@ def city_response() -> CityResponse:
                     support=round(yes, 4) if yes is not None else None,
                 )
             )
+        city_counts.update(paper_counts)
         issued = sum(row.voters for row in rows)
         papers.append(
             CityPaperSchema(
@@ -1595,9 +1844,8 @@ def city_response() -> CityResponse:
                 questions=len(rows),
                 turnout_delegated=round(sum(r.cast_delegated for r in rows) / issued, 4),
                 turnout_direct=round(sum(r.cast_direct for r in rows) / issued, 4),
-                delegated_share=round(
-                    sum(r.delegated_share * r.voters for r in rows) / issued, 4
-                ),
+                delegated_share=round(paper_counts["delegated"] / issued, 4),
+                representative_share=round(paper_counts["representative"] / issued, 4),
                 largest_share=max(row.largest_share for row in rows),
                 changed=sum(row.winner_changed for row in rows),
             )
@@ -1616,9 +1864,8 @@ def city_response() -> CityResponse:
                 sum(row.cast_delegated for row in questions) / issued, 4
             ),
             turnout_direct=round(sum(row.cast_direct for row in questions) / issued, 4),
-            delegated_share=round(
-                sum(row.delegated_share * row.voters for row in questions) / issued, 4
-            ),
+            delegated_share=round(city_counts["delegated"] / issued, 4),
+            representative_share=round(city_counts["representative"] / issued, 4),
             largest_share=heaviest.largest_share,
             largest_resolver=heaviest.largest_resolver,
         ),
@@ -1641,43 +1888,76 @@ def city_response() -> CityResponse:
 # ---------------------------------------------------------------------------
 
 
+def _viewer_trace(
+    network: Network, resolution: QuestionResolution, record: BallotRecord | None = None
+) -> TraceViewerSchema:
+    decision, trace = resolution.decisions[VIEWER], resolution.traces[VIEWER]
+    vote = record.decide(trace) if record else None
+    return TraceViewerSchema(
+        loop=list(trace.loop) if trace.loop else None,
+        representative=vote.representative if vote else None,
+        office_voted=vote.choice is not None if vote and vote.representative else None,
+        abstained=vote.abstained if vote else False,
+        choice=vote.choice if vote else None,
+        proxy=decision.delegate if decision.category is None else None,
+        outcome=decision.outcome.value,
+        category=network.categories[decision.category].text if decision.category else None,
+        set_aside=[network.categories[c].text for c in decision.set_aside],
+        chain=list(trace.path),
+        resolver=trace.resolver,
+        kept_because=trace.kept_because.value,
+    )
+
+
 def _trace_routing(
-    network: Network, resolution: QuestionResolution, voters: int
+    network: Network, resolution: QuestionResolution, record: BallotRecord | None
 ) -> TraceRoutingSchema:
-    """One resolution, summarised: where votes left, where they ended, and why some stayed."""
+    """Apply the live count and compare the two alternatives on the same votes."""
+    voters = len(resolution.voters)
+    votes = record.decisions(resolution) if record else None
+    outcomes = None
+    if votes is not None:
+        direct = sum(v.how == "voted" for v in votes.values())
+        delegate = sum(v.how == "delegated" for v in votes.values())
+        covered = sum(v.how == "representative" for v in votes.values())
+        # The essay's abstention alternative still covers voters who did
+        # not hand off. An unvoted loop is a failed handoff, even at home.
+        no_route = sum(
+            vote.how == "representative" and resolution.decisions[voter].delegate is None
+            for voter, vote in votes.items()
+        )
+        outcomes = TraceOutcomesSchema(
+            direct=direct, delegate=delegate, representative=covered,
+            uncast=voters - direct - delegate - covered,
+            without_chain_fallback=direct + delegate + no_route,
+        )
     by_category: dict[str, int] = {}
     flows: dict[tuple[str, str], int] = {}
     kept: dict[str, int] = {}
     for voter, trace in resolution.traces.items():
         decision = resolution.decisions[voter]
-        if trace.resolver == voter or decision.category is None:
-            # Kept outright, or sent out and returned by a loop.
+        final = votes[voter] if votes is not None else None
+        if final and final.abstained:
+            continue
+        if decision.delegate is None:
+            # A handoff that loops back still left under the original topic.
             reason = trace.kept_because.value
             kept[reason] = kept.get(reason, 0) + 1
             continue
+        if decision.category is None:
+            continue  # personal proxies carry votes without a topic
         text = network.categories[decision.category].text
         by_category[text] = by_category.get(text, 0) + 1
-        flows[(text, trace.resolver)] = flows.get((text, trace.resolver), 0) + 1
+        if final is None or final.choice is not None:
+            decider = final.person if final else trace.resolver
+            flows[(text, decider)] = flows.get((text, decider), 0) + 1
 
-    weights = resolution.weights()
+    weights = decision_weights(votes) if votes is not None else resolution.weights()
     heaviest = sorted(weights, key=lambda person: (-weights[person], person))
-    viewer: TraceViewerSchema | None = None
-    if VIEWER in resolution.traces:
-        decision, trace = resolution.decisions[VIEWER], resolution.traces[VIEWER]
-        viewer = TraceViewerSchema(
-            outcome=decision.outcome.value,
-            category=(
-                network.categories[decision.category].text
-                if decision.category
-                else None
-            ),
-            set_aside=[network.categories[c].text for c in decision.set_aside],
-            chain=list(trace.chain),
-            resolver=trace.resolver,
-        )
     return TraceRoutingSchema(
+        outcomes=outcomes,
         threshold=resolution.threshold,
-        metrics=_metrics(resolution),
+        metrics=_metrics(resolution, votes),
         by_category=[
             TraceCategorySchema(category=text, votes=votes)
             for text, votes in sorted(by_category.items(), key=lambda item: (-item[1], item[0]))
@@ -1701,7 +1981,7 @@ def _trace_routing(
             TraceKeptSchema(reason=reason, votes=votes)  # type: ignore[arg-type]
             for reason, votes in sorted(kept.items(), key=lambda item: (-item[1], item[0]))
         ],
-        viewer=viewer,
+        viewer=_viewer_trace(network, resolution, record) if VIEWER in resolution.traces else None,
     )
 
 
@@ -1724,10 +2004,16 @@ def trace_response(
     """
     scenario = _scenario()
     simulation = _simulation()
-    network = _viewer_network(request.viewer_delegations, stores)
+    proxies = _proxy_network(request.viewer_proxy, request.preset)
+    network = (
+        simulation.network if proxies is not None
+        else _viewer_network(request.viewer_delegations, stores)
+    )
     pool = _pool_ids(scenario)
     failures: list[str] = []
-    origin: Literal["recorded", "fetched", "unavailable", "limited"] = "recorded"
+    origin: Literal["recorded", "fetched", "unavailable", "limited", "proxy"] = "recorded"
+    direct: frozenset[str] = frozenset()
+    record = None
 
     if request.question_id is not None:
         try:
@@ -1737,18 +2023,34 @@ def trace_response(
                 f"Unknown question {request.question_id!r}"
             ) from None
         question = measure.question
-        jurisdiction = next(
-            entry.paper.jurisdiction
-            for entry in scenario.papers
-            if measure in entry.measures
-        )
-        judgments, _ = _judgments(network, [question], stores)
+        paper = next(entry for entry in scenario.papers if measure in entry.measures)
+        jurisdiction = paper.paper.jurisdiction
+        direct, _ = _turnout(paper, measure, _silent(request.preset))
+        viewer_choice = request.viewer_vote if paper.is_open else None
+        abstained = paper.is_open and request.viewer_abstained
+        if abstained and viewer_choice is not None:
+            raise DelegationRequestError("You cannot both vote and abstain on the same question.")
+        if abstained and VIEWER not in eligible_voters(network, jurisdiction):
+            raise DelegationRequestError("You can only abstain on questions issued to you.")
+        if viewer_choice is not None:
+            direct = direct | {VIEWER}
+        try:
+            record = _ballot_record(measure, direct, viewer_choice, abstained)
+        except InvalidChoiceError as error:
+            raise DelegationRequestError(str(error)) from error
     else:
         assert request.title and request.summary and request.jurisdiction
         jurisdiction = request.jurisdiction
         if jurisdiction not in jurisdictions(simulation.config):
             raise DelegationRequestError(f"Unknown jurisdiction {jurisdiction!r}")
         question = Question(DRAFT_ID, request.title, request.summary, YES_NO)
+
+    judgments: Judgments
+    if proxies is not None:
+        origin, judgments = "proxy", {}
+    elif request.question_id is not None:
+        judgments, _ = _judgments(network, [question], stores)
+    else:
         categories = list(scenario.categories) + [
             category
             for category in _viewer_categories(network)
@@ -1760,7 +2062,7 @@ def trace_response(
         limited = (
             bool(on_record.missing)
             and source is not None
-            and not _allowance_left(stores, "measures")
+            and not _reserve(stores, "measures")
         )
         report = gather_judgments(
             [question],
@@ -1770,7 +2072,6 @@ def trace_response(
             source=None if limited else source,
         )
         if report.fetched:
-            _count_new(stores, "measures")
             origin = "fetched"
         elif report.missing:
             origin = "limited" if limited else "unavailable"
@@ -1786,7 +2087,8 @@ def trace_response(
 
     def resolve_at(threshold: float) -> QuestionResolution:
         return resolve_question(
-            network, question.id, voters, judgments, threshold=threshold
+            network, question.id, voters, judgments, threshold=threshold,
+            direct_voters=direct, proxies=proxies,
         )
 
     holders: dict[str, int] = {}
@@ -1796,27 +2098,41 @@ def trace_response(
     in_use = [
         category
         for category in network.categories.values()
-        if category.id in pool or holders.get(category.id)
+        if proxies is None and (category.id in pool or holders.get(category.id))
     ]
     in_use.sort(
         key=lambda category: (-scored.get(category.id, -1.0), category.text)
     )
 
+    current = resolve_at(request.threshold)
+    routing = _trace_routing(network, current, record)
     sweep: list[TraceSweepSchema] = []
     for threshold in TRACE_SWEEP:
-        metrics = _metrics(resolve_at(threshold))
+        # Scores and thresholds have no effect on a proxy chain.
+        trial = current if proxies is not None or threshold == request.threshold else resolve_at(threshold)
+        metrics = routing.metrics if trial is current else _metrics(
+            trial, record.decisions(trial) if record else None
+        )
+        handed = sum(
+            trial.decisions[voter].delegate is not None
+            and (not record or voter not in record.abstentions)
+            for voter in trial.traces
+        )
         sweep.append(
             TraceSweepSchema(
                 threshold=threshold,
-                delegated_share=metrics.delegated_share,
+                reached_share=metrics.delegated_share if record else 0.0,
+                delegated_share=round(handed / len(voters), 4) if voters else 0.0,
                 largest_share=metrics.largest_share,
                 largest_resolver=metrics.largest_resolver,
             )
         )
 
     return TraceResponse(
+        viewer_proxy=request.viewer_proxy,
         model=scenario.model,
         question=TraceQuestionSchema(
+            open=paper.is_open if request.question_id else None,
             id=request.question_id,
             title=question.title,
             summary=question.summary,
@@ -1838,7 +2154,7 @@ def trace_response(
             )
             for category in in_use
         ],
-        routing=_trace_routing(network, resolve_at(request.threshold), len(voters)),
+        routing=routing,
         sweep=sweep,
         failures=failures,
     )
@@ -1847,30 +2163,6 @@ def trace_response(
 # ---------------------------------------------------------------------------
 # POST /backtest
 # ---------------------------------------------------------------------------
-
-
-def _viewer_network_on(
-    day: int, delegations: list[ViewerDelegationSchema], stores: RuntimeStores
-) -> Network:
-    """
-    Everyone else's network as it stood on a day, with these delegations as
-    the viewer's. One that would have closed a loop that day is left out, as
-    it could not have been made then.
-
-    Raises:
-        DelegationRequestError: If a delegation is invalid
-    """
-    network = _others_on(day)
-    for item in delegations:
-        try:
-            network = add_delegation(
-                network, VIEWER, _category(item.category, stores), item.delegate
-            )
-        except DelegationLoopError:
-            continue
-        except InvalidNetworkError as error:
-            raise DelegationRequestError(str(error)) from error
-    return _with_recorded_nesting(network, stores)
 
 
 def _agrees(
@@ -1885,26 +2177,83 @@ def _agrees(
     return list(own[:1]) == list(other[:1])
 
 
+def _preview_sides(
+    request: BacktestRequest, stores: RuntimeStores, questions: list[Question],
+    unjudged: dict[str, None], day: int | None = None,
+) -> list[tuple[Network, Judgments, Mapping[str, str] | None]]:
+    """Build both alternatives from the same electorate and voting record."""
+    sides: list[tuple[Network, Judgments, Mapping[str, str] | None]] = []
+    for delegations, proxy in (
+        (request.before, request.before_proxy), (request.after, request.after_proxy)
+    ):
+        proxies = _proxy_network(proxy, request.preset)
+        if proxies is not None:
+            sides.append((_simulation().network, {}, proxies))
+            continue
+        network = _viewer_network(delegations, stores, day=day)
+        judgments, missing = _judgments(network, questions, stores)
+        unjudged.update((category.text, None) for category in missing)
+        sides.append((network, judgments, None))
+    return sides
+
+
+def _route_changed(
+    before: TraceViewerSchema | BacktestRouteSchema,
+    after: TraceViewerSchema | BacktestRouteSchema,
+) -> bool:
+    # Changing why a vote stayed home does not change its route. The full
+    # walk distinguishes different cycles even when the same person repeats.
+    return (before.category, before.proxy, before.chain) != (
+        after.category, after.proxy, after.chain
+    )
+
+
+def _open_changes(request: BacktestRequest, stores: RuntimeStores) -> list[OpenChangeSchema]:
+    """Preview only the viewer's routes, without tallying whole elections."""
+    scenario = _scenario()
+    sides = _preview_sides(request, stores, _open_questions(scenario), {})
+
+    silent = _silent(request.preset)
+    changes: list[OpenChangeSchema] = []
+    for paper in sorted(scenario.open_papers, key=lambda entry: entry.closes_in_days):
+        if VIEWER not in eligible_voters(_simulation().network, paper.paper.jurisdiction):
+            continue
+        for measure in paper.measures:
+            question = measure.question.id
+            if question in request.viewer_direct:
+                continue  # a direct ballot always stays put
+            direct, _ = _turnout(paper, measure, silent)
+            record = _ballot_record(measure, direct)
+            routes = []
+            for network, judgments, proxies in sides:
+                resolution = resolve_question(
+                    network, question, {VIEWER}, judgments,
+                    threshold=request.threshold, direct_voters=direct, proxies=proxies,
+                )
+                routes.append(_viewer_trace(network, resolution, record))
+            before, after = routes
+            if _route_changed(before, after):
+                changes.append(OpenChangeSchema(question_id=question, before=before, after=after))
+    return changes
+
+
 def backtest_response(
     request: BacktestRequest, stores: RuntimeStores
 ) -> BacktestResponse:
     """
-    Replay the closed questions under two sets of the viewer's delegations.
+    Preview open votes and replay closed questions under two sets of delegations.
 
-    For every closed question that was issued to the viewer, the viewer's
-    vote is routed twice through the network of the day the paper closed:
-    once with the delegations they have now and once with the change they are
-    considering. Whoever it ends with is looked up in the record, so the
-    answer says what that person actually chose. The votes the viewer cast
-    themself in the past are set aside: this asks what the delegations alone
-    would have done. Reads recorded judgments only.
+    Replay just the skipped questions on the scorecard, with the same
+    original-voter fallback and the same network and ballots of that day.
+    Reads recorded judgments only.
 
     Raises:
         DelegationRequestError: If a delegation is invalid
     """
     scenario = _scenario()
     summaries = [
-        {"delegated": 0, "agreed": 0, "disagreed": 0, "not_voted": 0} for _ in range(2)
+        {"delegated": 0, "representative": 0, "agreed": 0, "disagreed": 0, "not_voted": 0}
+        for _ in range(2)
     ]
     unjudged: dict[str, None] = {}
     changed: list[BacktestQuestionSchema] = []
@@ -1914,41 +2263,33 @@ def backtest_response(
         day = entry.closes_in_days
         if VIEWER not in eligible_voters(_others_on(day), entry.paper.jurisdiction):
             continue
-        sides: list[tuple[Network, Judgments]] = []
-        for delegations in (request.before, request.after):
-            network = _viewer_network_on(day, delegations, stores)
-            judgments, missing = _judgments(
-                network, list(entry.paper.questions), stores
-            )
-            unjudged.update((category.text, None) for category in missing)
-            sides.append((network, judgments))
+        sides = _preview_sides(request, stores, list(entry.paper.questions), unjudged, day)
 
         for resolved in _history()[entry.id]:
+            if _voted_in_history(resolved):
+                continue
             measure = resolved.measure
             own = _viewer_past_choice(measure)
             issued += 1
             routes: list[BacktestRouteSchema] = []
-            for index, (network, judgments) in enumerate(sides):
+            for index, (network, judgments, proxies) in enumerate(sides):
                 resolution = resolve_question(
                     network,
                     measure.question.id,
                     frozenset({VIEWER}),
                     judgments,
                     threshold=request.threshold,
+                    direct_voters=resolved.cast.keys() - {VIEWER},
+                    proxies=proxies,
                 )
-                resolver = resolution.traces[VIEWER].resolver
+                trace = resolution.traces[VIEWER]
+                vote = resolved.record.decide(trace)
                 decision = resolution.decisions[VIEWER]
-                if resolver == VIEWER:
-                    routes.append(
-                        BacktestRouteSchema(
-                            resolver=VIEWER, category=None, choice=own, agrees=None
-                        )
-                    )
-                    continue
-                choice = resolved.choice_of(resolver)
-                agrees = _agrees(measure.ballot_type, own, choice)
+                proxy = decision.delegate if proxies is not None else None
+                agrees = _agrees(measure.ballot_type, own, vote.choice)
                 summary = summaries[index]
-                summary["delegated"] += 1
+                if vote.how in ("delegated", "representative"):
+                    summary[vote.how] += 1
                 summary[
                     "not_voted"
                     if agrees is None
@@ -1956,18 +2297,22 @@ def backtest_response(
                 ] += 1
                 routes.append(
                     BacktestRouteSchema(
-                        resolver=resolver,
+                        chain=list(trace.path),
+                        kept_because=trace.kept_because.value,
+                        resolver=trace.resolver,
+                        representative=vote.representative,
+                        proxy=proxy,
                         category=(
                             network.categories[decision.category].text
                             if decision.category
                             else None
                         ),
-                        choice=choice,
+                        choice=vote.choice,
                         agrees=agrees,
                     )
                 )
             before, after = routes
-            if (before.resolver, before.category) != (after.resolver, after.category):
+            if _route_changed(before, after):
                 changed.append(
                     BacktestQuestionSchema(
                         ballot_paper=entry.id,
@@ -1984,6 +2329,7 @@ def backtest_response(
                 )
 
     return BacktestResponse(
+        open_changes=_open_changes(request, stores),
         questions=issued,
         threshold=request.threshold,
         unjudged_categories=list(unjudged),
@@ -1998,66 +2344,149 @@ def backtest_response(
 # ---------------------------------------------------------------------------
 
 
-def _match_schema(match: Match, acceptance: float) -> MatchSchema:
+def _election() -> DistrictElection:
+    simulation = _simulation()
+    home = _home(simulation.network, VIEWER)
+    assert home is not None
+    return simulation.elections[home]
+
+
+@lru_cache(maxsize=64)
+def _advice(questions: tuple[str, ...], no_record: bool) -> Advice:
+    """Share bounded results across categories with the same matching questions."""
+    simulation = _simulation()
+    past = simulation.past
+    assert past is not None
+    own, _ = _viewer_past(NEVER_VOTED if no_record else None)
+    return rank_candidates(
+        past, own, questions, simulation.config.seed,
+        simulation.representatives, _election().elected, simulation.office_votes,
+    )
+
+
+def _match_schema(match: Candidate, representative: Candidate) -> MatchSchema:
     return MatchSchema(
         person=match.person,
         agreed=match.agreed,
+        cast=match.cast,
         votes=match.votes,
-        lower=round(match.lower, 4),
-        clears=match.lower >= acceptance,
+        delivered=match.delivered,
+        estimate=match.estimate,
+        clears=match.estimate > representative.estimate,
+        rank=match.rank,
+        tied=match.tied,
     )
+
+
+def _comparison_ballots(
+    questions: Sequence[str],
+    representative: Candidate,
+    chosen: Candidate | None,
+    comparison: Candidate | None,
+) -> list[ComparisonBallotSchema]:
+    """Expose only the direct ballots behind a scored record, before fallback."""
+    simulation = _simulation()
+    past = simulation.past
+    assert past is not None
+    # The never-voted preset has no scored record and never reaches this step.
+    own, _ = _viewer_record()
+    columns = {q: i for i, q in enumerate(past.questions)}
+    history = {entry.question.id: entry.question for entry in _scenario().history.questions}
+
+    def record(match: Candidate | None) -> VoteArray | None:
+        if match is None:
+            return None
+        # As in score_record, an officeholder's official ballots take precedence.
+        if match.person in simulation.office_votes:
+            return simulation.office_votes[match.person]
+        return past.votes[past.people.index(match.person)]
+
+    def choice(votes: VoteArray | None, index: int) -> Literal["yes", "no"] | None:
+        if votes is None or votes[index] == NOT_CAST:
+            return None
+        return "yes" if votes[index] == YES else "no"
+
+    rep_votes = record(representative)
+    chosen_votes = record(chosen)
+    comparison_votes = record(comparison)
+    ballots = []
+    for question in questions:
+        index = columns[question]
+        viewer = choice(own, index)
+        if viewer is None:
+            continue
+        ballots.append(
+            ComparisonBallotSchema(
+                question_id=question,
+                title=history[question].title,
+                summary=history[question].summary,
+                viewer=viewer,
+                representative=choice(rep_votes, index),
+                chosen=choice(chosen_votes, index),
+                comparison=choice(comparison_votes, index),
+            )
+        )
+    return ballots
 
 
 def recommendations_response(
     request: RecommendationsRequest, stores: RuntimeStores
 ) -> RecommendationsResponse:
-    """
-    The residents whose past votes in a category agree most with the
-    viewer's, ranked as the city's residents ranked their delegates.
-
-    A category's record is the past questions the router put under its
-    topic, or the broad category it sits inside when its own record is
-    short (delegation/record.py). A wording the viewer wrote that was never
-    judged against the past questions has no record.
-
-    Raises:
-        DelegationRequestError: If the category text is invalid
-    """
+    """Compare candidates on the topic alone, or on all past ballots for a proxy."""
     simulation = _simulation()
-    category = _category(request.category, stores)
     choice, past = simulation.choice, simulation.past
-    assert choice is not None and past is not None, "the scenario has a history"
-    record = choice.records.get(category.id)
-    if record is None:
-        return RecommendationsResponse(
-            category=category.text,
-            record=None,
-            acceptance=choice.acceptance,
-            matches=[],
-            chosen=None,
-            chosen_rank=None,
+    assert choice is not None and past is not None
+    category = _category(request.category, stores) if request.category is not None else None
+    record = choice.records.get(category.id) if category else None
+    # Topic records stand alone, even for one question.
+    topic: str | None
+    if category is None:
+        topic, questions = "All topics", past.questions
+    elif record is not None:
+        topic, questions = simulation.network.categories[record.topic].text, record.own
+    else:
+        # A partial sample would favor the earliest questions. A complete
+        # record with zero matches is different from an unfinished review.
+        earlier = _history_questions("record")
+        scores = _history_scores(earlier, category, stores)
+        topic = None if scores.missing else category.text
+        questions = () if scores.missing else tuple(
+            q.id for q, _ in _history_matches(earlier, category, scores)
         )
-    own, _ = _viewer_past(request.preset)
-    column = {question: index for index, question in enumerate(past.questions)}
-    categories = simulation.network.categories
-    ranked = recommend(past, own, record.questions, simulation.config.seed)
-    rank = next(
-        (place for place, match in enumerate(ranked, 1) if match.person == request.person),
-        None,
-    )
+    advice = _advice(questions, request.preset == NEVER_VOTED)
+    rep = advice.representative
+    elected = _election().elected
+
+    def selected(person: str | None) -> Candidate | None:
+        if person is None:
+            return None
+        if person == elected:
+            return rep
+        return next((match for match in advice.ranked if match.person == person), None)
+
+    chosen = selected(request.person)
+    comparison = selected(request.compare_with)
+    matches = [
+        _match_schema(match, rep) for match in advice.ranked[:request.limit]
+    ] if rep else []
     return RecommendationsResponse(
-        category=category.text,
+        category=category.text if category else None,
         record=RecordSchema(
-            topic=categories[record.topic].text,
-            source=categories[record.source].text,
-            own_questions=len(record.own),
-            questions=len(record.questions),
-            your_votes=sum(1 for q in record.questions if own[column[q]] != NOT_CAST),
+            topic=topic,
+            questions=len(questions),
+            your_votes=rep.votes if rep else 0,
+        ) if topic is not None else None,
+        elected=elected,
+        representative=_match_schema(rep, rep) if rep else None,
+        recommended=matches[0].person if matches and matches[0].clears else None,
+        matches=matches,
+        chosen=_match_schema(chosen, rep) if chosen and rep else None,
+        chosen_rank=chosen.rank if chosen else None,
+        comparison=_match_schema(comparison, rep) if comparison and rep else None,
+        ballots=(
+            _comparison_ballots(questions, rep, chosen, comparison)
+            if request.include_ballots and rep else []
         ),
-        acceptance=choice.acceptance,
-        matches=[_match_schema(match, choice.acceptance) for match in ranked[: request.limit]],
-        chosen=_match_schema(ranked[rank - 1], choice.acceptance) if rank else None,
-        chosen_rank=rank,
     )
 
 
@@ -2066,81 +2495,48 @@ def recommendations_response(
 # ---------------------------------------------------------------------------
 
 
-@lru_cache(maxsize=1)
-def _election() -> DistrictElection:
-    """The viewer's district representative, elected by the study's rule."""
-    scenario = _scenario()
+def _office_choice(measure: Measure, representative: str) -> list[str] | None:
     simulation = _simulation()
-    district = next(
-        place for place in simulation.network.persons[VIEWER].residences if place != CITY
-    )
-    residents = [
-        person
-        for person, about in simulation.network.persons.items()
-        if district in about.residences and person in simulation.positions
-    ]
-    return elect_representative(
-        simulation, district, residents, {VIEWER: scenario.viewer.position}
+    if not office_casts(simulation, representative, measure.question):
+        return None
+    return sincere_choice_for(
+        measure.ballot_type,
+        person_utilities(simulation, representative, measure.question, measure.support),
+        measure.question,
     )
 
 
-def _personal_proxy(preset: PresetLiteral | None) -> Match | None:
-    """The resident who agrees with the viewer most across the whole history."""
-    simulation = _simulation()
-    past = simulation.past
-    assert past is not None, "the scenario has a history"
-    own, _ = _viewer_past(preset)
-    best = recommend(past, own, past.questions, simulation.config.seed, 1)
-    return best[0] if best else None
+def _voted_in_history(resolved: _Resolved) -> bool:
+    return VIEWER in resolved.cast
 
 
 def scorecard_response(
     request: ScorecardRequest, stores: RuntimeStores
 ) -> ScorecardResponse:
-    """
-    The viewer's fidelity and overhead on the closed questions issued to
-    them, three ways, with the rest of the city as it stood when each paper
-    closed. Only who decides the viewer's own vote changes:
+    """Replay the same skipped questions three ways, leaving closed votes untouched.
 
-      - own: the delegations the viewer has now, routed as the backtest
-        does. A question they keep counts their own past vote, or nothing
-        where they missed it.
-      - representative: the district's elected representative decides every
-        question, voting at the office-holder rate, sincerely.
-      - proxy: the resident who agrees with the viewer most across the whole
-        history decides every question, and the vote goes where the proxy's
-        own went: their ballot, or on to their delegate. A chain that comes
-        back to the viewer returns the decision to them, as the loop rule
-        does. Without a record there is no proxy and the viewer keeps
-        everything.
-
-    Fidelity is the share of questions on which the ballot counted for the
-    viewer chose what their position chooses (the same first choice, or the
-    same approvals); nothing cast is a miss. Overhead is the share they
-    decide themself; the votes others hand the viewer are the same in every
-    row and are left out. Reads recorded judgments only.
-
-    Raises:
-        DelegationRequestError: If a delegation is invalid
+    Every chain stops at the first ballot. Otherwise the original viewer's
+    representative covers the skip. An absent representative is still a miss.
+    Count incoming votes separately, across all questions issued to the viewer.
     """
     scenario = _scenario()
-    simulation = _simulation()
     election = _election()
-    proxy = _personal_proxy(request.preset)
-    rows = {
-        name: {"matched": 0, "contrary": 0, "not_cast": 0, "decided": 0}
-        for name in ("own", "representative", "proxy")
-    }
-
-    def tally(
-        name: str, ballot_type: BallotType, own: Sequence[str],
-        counted: Sequence[str] | None, decided: bool,
-    ) -> None:
-        agrees = _agrees(ballot_type, own, counted)
-        row = rows[name]
-        row["not_cast" if agrees is None else "matched" if agrees else "contrary"] += 1
-        row["decided"] += int(decided)
-
+    options = recommendations_response(
+        RecommendationsRequest(
+            category=None, person=request.viewer_proxy, preset=request.preset, limit=1
+        ),
+        stores,
+    )
+    selected = request.viewer_proxy or options.recommended
+    proxy = options.chosen if request.viewer_proxy else (
+        options.matches[0] if options.recommended else None
+    )
+    proxies = (
+        _proxy_network(selected, request.preset) if selected
+        else _resident_proxies(request.preset == NEVER_VOTED)
+    )
+    reached = {"own": 0, "representative": 0, "proxy": 0}
+    replay: list[ScorecardReplaySchema] = []
     unjudged: dict[str, None] = {}
     issued = 0
     for entry in reversed(scenario.closed_papers):
@@ -2148,56 +2544,82 @@ def scorecard_response(
         others = _others_on(day)
         if VIEWER not in eligible_voters(others, entry.paper.jurisdiction):
             continue
-        network = _viewer_network_on(day, request.delegations, stores)
+        network = _viewer_network(request.delegations, stores, day=day)
         judgments, missing = _judgments(network, list(entry.paper.questions), stores)
         unjudged.update((category.text, None) for category in missing)
         for resolved in _history()[entry.id]:
             measure = resolved.measure
-            question = measure.question
-            own = _viewer_past_choice(measure)
             issued += 1
-
-            mine = resolve_question(
-                network, question.id, frozenset({VIEWER}), judgments,
-                threshold=request.threshold,
-            ).traces[VIEWER].resolver
-            tally("own", measure.ballot_type, own, resolved.choice_of(mine), mine == VIEWER)
-
-            rep = election.elected
-            counted = (
-                sincere_choice_for(
-                    measure.ballot_type,
-                    person_utilities(simulation, rep, question, measure.support),
-                    question,
+            voted = _voted_in_history(resolved)
+            cast = set(resolved.cast)
+            outcomes: dict[ArrangementLiteral, ScorecardOutcomeSchema] = {}
+            if not voted:
+                cast.discard(VIEWER)
+                own = _viewer_past_choice(measure)
+                office = resolved.record.office[election.elected]
+                outcomes["representative"] = ScorecardOutcomeSchema(
+                    person=election.elected,
+                    choice=office,
+                    agrees=_agrees(measure.ballot_type, own, office),
+                    via_representative=True,
+                    category=None,
                 )
-                if office_casts(simulation, rep, question)
-                else None
-            )
-            tally("representative", measure.ballot_type, own, counted, False)
 
-            if proxy is None:
-                theirs = VIEWER
-            else:
-                theirs = resolve_question(
-                    others, question.id, frozenset({proxy.person}), scenario.judgments,
-                    threshold=request.threshold,
-                ).traces[proxy.person].resolver
-            tally("proxy", measure.ballot_type, own, resolved.choice_of(theirs), theirs == VIEWER)
+            for name, links, scores, proxy_map in (
+                ("own", network, judgments, None),
+                ("proxy", others, {}, proxies),
+            ):
+                resolution = resolve_question(
+                    links, measure.question.id, resolved.voters, scores,
+                    threshold=request.threshold, direct_voters=cast, proxies=proxy_map,
+                )
+                # An incoming edge counts even if the viewer passes the vote
+                # on, or if this is a loop that comes back to the viewer.
+                reached[name] += int(any(
+                    decision.delegate == VIEWER for decision in resolution.decisions.values()
+                ))
+                if voted:
+                    continue
+                vote = resolved.record.decide(resolution.traces[VIEWER])
+                category = resolution.decisions[VIEWER].category
+                outcomes[name] = ScorecardOutcomeSchema(
+                    person=vote.person,
+                    choice=vote.choice,
+                    agrees=_agrees(measure.ballot_type, own, vote.choice),
+                    via_representative=vote.representative is not None,
+                    category=links.categories[category].text if category else None,
+                )
+            if not voted:
+                replay.append(ScorecardReplaySchema(
+                    question_id=measure.question.id, own_choice=own, outcomes=outcomes,
+                ))
 
-    def row(name: Literal["own", "representative", "proxy"]) -> ScorecardRowSchema:
-        counts = rows[name]
+    # Derive each total from the very ballots returned for inspection.
+    skipped = len(replay)
+
+    def row(name: ArrangementLiteral) -> ScorecardRowSchema:
+        ballots = [question.outcomes[name] for question in replay]
+        matched = sum(ballot.agrees is True for ballot in ballots)
         return ScorecardRowSchema(
             arrangement=name,
-            **counts,
-            fidelity=round(counts["matched"] / issued, 4) if issued else 0.0,
-            overhead=round(counts["decided"] / issued, 4) if issued else 0.0,
+            matched=matched,
+            contrary=sum(ballot.agrees is False for ballot in ballots),
+            not_cast=sum(ballot.agrees is None for ballot in ballots),
+            via_representative=sum(ballot.via_representative for ballot in ballots),
+            reached=reached[name],
+            fidelity=matched / skipped if skipped else None,
+            overhead=reached[name] / issued if issued else 0.0,
         )
 
     return ScorecardResponse(
         questions=issued,
+        direct=issued - skipped,
+        skipped=skipped,
         threshold=request.threshold,
         unjudged_categories=list(unjudged),
         rows=[row("own"), row("representative"), row("proxy")],
+        replay=replay,
+        representative_record=options.representative,
         election=ScorecardElectionSchema(
             district=election.district,
             candidates=[
@@ -2210,11 +2632,7 @@ def scorecard_response(
             viewer_voted_for=election.chose[VIEWER],
             office_rate=OFFICE_RATE,
         ),
-        proxy=(
-            _match_schema(proxy, simulation.choice.acceptance)
-            if proxy is not None and simulation.choice is not None
-            else None
-        ),
+        proxy=proxy,
     )
 
 
@@ -2253,16 +2671,11 @@ def city_vote_response(question_id: str) -> CityVoteResponse:
     residents: list[CityVoteResidentSchema] = []
     districts: dict[str, CityVoteDistrictSchema] = {}
     for person in sorted(resolved.voters):
-        resolver = resolved.resolution.traces[person].resolver
-        choice = resolved.choice_of(resolver)
-        how: Literal["voted", "delegated", "abstained"] = (
-            "delegated"
-            if resolver != person
-            else "voted" if choice is not None else "abstained"
-        )
+        vote = resolved.votes[person]
+        choice = vote.choice
         residents.append(
             CityVoteResidentSchema(
-                person=person, how=how, resolver=resolver, choice=choice
+                person=person, how=vote.how, resolver=vote.person, choice=choice
             )
         )
         home = _home(network, person)

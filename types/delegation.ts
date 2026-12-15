@@ -1,6 +1,8 @@
 import type { z } from "zod";
 import type {
   cityResponseSchema,
+  categoryHistoryRequestSchema,
+  categoryHistoryResponseSchema,
   categoryJudgmentsRequestSchema,
   categoryJudgmentsResponseSchema,
   categorySchema,
@@ -41,6 +43,8 @@ export type DelegationQuestion = DelegationBallotPaper["questions"][number];
 export type ValidateDelegationRequest = z.infer<typeof validateDelegationRequestSchema>;
 export type ValidateDelegationResponse = z.infer<typeof validateDelegationResponseSchema>;
 
+export type CategoryHistoryRequest = z.infer<typeof categoryHistoryRequestSchema>;
+export type CategoryHistoryResponse = z.infer<typeof categoryHistoryResponseSchema>;
 export type CategoryJudgmentsRequest = z.infer<typeof categoryJudgmentsRequestSchema>;
 export type CategoryJudgmentsResponse = z.infer<typeof categoryJudgmentsResponseSchema>;
 

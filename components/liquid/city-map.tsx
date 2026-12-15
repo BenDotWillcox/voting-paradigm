@@ -3,15 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getCityVoteAction } from "@/actions/delegation-actions";
+import { INK, SERIES_SLOTS, seriesColor } from "@/lib/story/palette";
 import type { CityResults, CityVote } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { AppLink as Link } from "./app-link";
 import { choiceLabel, findQuestion, optionName } from "./ballots";
 import { ago, percent, personName, profileHref } from "./people";
-
-// Validated together for a dark surface (dataviz validate_palette, all checks).
-const OPTION_COLORS = ["#2f8fd0", "#d97706", "#8b5cf6", "#1fa97f"];
-const OTHER_COLOR = "#8a8f98";
 
 const HOMES = "";
 const SITE_LETTERS = "ABCDEFGH";
@@ -49,7 +46,14 @@ export function CityMap({ city }: { city: CityResults }) {
     };
   }, [questionId]);
 
-  const districts = scenario.jurisdictions.filter((place) => place.area);
+  const districts = scenario.jurisdictions.flatMap((place) => {
+    if (!place.area) return [];
+    const [x0, y0, x1, y1] = place.area;
+    return [{
+      id: place.id, name: place.name, ...at([x0, y1]),
+      width: (x1 - x0) * 100, height: (y1 - y0) * 100,
+    }];
+  });
   const residents = useMemo(
     () => scenario.persons.filter((person) => person.location),
     [scenario.persons],
@@ -70,13 +74,13 @@ export function CityMap({ city }: { city: CityResults }) {
     ? []
     : approval
       ? [
-          { id: "approved", label: `Approved ${optionName(question, winner ?? "")}`, color: OPTION_COLORS[0] },
-          { id: "not", label: "Did not", color: OPTION_COLORS[1] },
+          { id: "approved", label: `Approved ${optionName(question, winner ?? "")}`, color: seriesColor(0) },
+          { id: "not", label: "Did not", color: seriesColor(1) },
         ]
       : vote.options.map((option, index) => ({
           id: option.id,
           label: vote.ballot_type === "ranked" ? `${option.name} first` : option.name,
-          color: OPTION_COLORS[index] ?? OTHER_COLOR,
+          color: index < SERIES_SLOTS ? seriesColor(index) : INK.muted,
         }));
   const keyOf = (choice: string[] | null): Key | null => {
     if (!choice) return null;
@@ -118,8 +122,8 @@ export function CityMap({ city }: { city: CityResults }) {
   return (
     <section className="space-y-3">
       <h3 className="liquid-label">Map</h3>
-      <div className="liquid-panel grid gap-5 p-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
-        <div className="space-y-2">
+      <div className="liquid-panel grid gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-2">
           <svg
             viewBox="-1 -1 102 102"
             role="img"
@@ -130,35 +134,22 @@ export function CityMap({ city }: { city: CityResults }) {
             }
             className="aspect-square w-full"
           >
-            {districts.map((place) => {
-              const [x0, y0, x1, y1] = place.area ?? [0, 0, 0, 0];
-              const corner = at([x0, y1]);
-              return (
-                <g key={place.id}>
-                  <rect
-                    x={corner.x}
-                    y={corner.y}
-                    width={(x1 - x0) * 100}
-                    height={(y1 - y0) * 100}
-                    className="fill-white/[0.03] stroke-white/25"
-                    strokeWidth={0.4}
-                  />
-                  <text
-                    x={corner.x + 1.5}
-                    y={corner.y + 4}
-                    fontSize={3}
-                    className="fill-muted-foreground font-mono uppercase"
-                  >
-                    {place.name}
-                  </text>
-                </g>
-              );
-            })}
+            {districts.map(({ id, x, y, width, height }) => (
+              <rect
+                key={id}
+                x={x}
+                y={y}
+                width={width}
+                height={height}
+                className="fill-story-page stroke-story-axis"
+                strokeWidth={0.3}
+              />
+            ))}
 
             {vote && lines && (
-              <g className="stroke-white/20" strokeWidth={0.18}>
+              <g className="stroke-story-accent/35" strokeWidth={0.18}>
                 {vote.residents.map((resident) => {
-                  if (resident.how !== "delegated") return null;
+                  if (resident.how !== "delegated" && resident.how !== "representative") return null;
                   const from = directory.persons.get(resident.person)?.location;
                   const to = directory.persons.get(resident.resolver)?.location;
                   if (!from || !to) return null;
@@ -175,7 +166,7 @@ export function CityMap({ city }: { city: CityResults }) {
                 cy={at(vote.sites[0].location).y}
                 r={vote.reach * 100}
                 fill="none"
-                className="stroke-white/40"
+                className="stroke-story-ink-2"
                 strokeWidth={0.3}
                 strokeDasharray="1.2 1.2"
               />
@@ -191,7 +182,7 @@ export function CityMap({ city }: { city: CityResults }) {
               if (!vote) {
                 const held = deciders.get(person.id);
                 dot = held ? (
-                  <circle r={1.1 + (held / most) * 1.6} className="fill-primary" />
+                  <circle r={1.1 + (held / most) * 1.6} className="fill-primary stroke-story-surface" strokeWidth={0.2} />
                 ) : (
                   <circle r={0.75} className="fill-muted-foreground" opacity={0.75} />
                 );
@@ -208,11 +199,13 @@ export function CityMap({ city }: { city: CityResults }) {
                   );
                   title += ": no ballot counted";
                 } else {
-                  dot = <circle r={0.95} fill={key.color} />;
+                  dot = <circle r={0.95} fill={key.color} className="stroke-story-surface" strokeWidth={0.15} />;
                   title += `: ${key.label}${
-                    resident.how === "delegated"
-                      ? `, decided by ${personName(directory, resident.resolver)}`
-                      : ""
+                    resident.how === "representative"
+                      ? `, via district representative ${personName(directory, resident.resolver)}`
+                      : resident.how === "delegated"
+                        ? `, decided by ${personName(directory, resident.resolver)}`
+                        : ""
                   }`;
                 }
               }
@@ -228,10 +221,10 @@ export function CityMap({ city }: { city: CityResults }) {
                   <circle r={1.8} fill="transparent" />
                   {dot}
                   {ring && (
-                    <circle r={2.1} fill="none" className="stroke-white" strokeWidth={0.35} />
+                    <circle r={2.1} fill="none" className="stroke-story-ink" strokeWidth={0.35} />
                   )}
                   {isViewer && (
-                    <text x={2.8} y={1} fontSize={2.6} className="fill-foreground font-medium">
+                    <text x={2.8} y={1} fontSize={2.8} className="fill-foreground stroke-story-surface font-semibold [paint-order:stroke]">
                       You
                     </text>
                   )}
@@ -250,7 +243,7 @@ export function CityMap({ city }: { city: CityResults }) {
                     width={3.4}
                     height={3.4}
                     transform="rotate(45)"
-                    className="fill-background stroke-white"
+                    className="fill-story-surface stroke-story-ink"
                     strokeWidth={0.4}
                   />
                   <text
@@ -264,10 +257,21 @@ export function CityMap({ city }: { city: CityResults }) {
                 </g>
               );
             })}
+            {districts.map(({ id, name, x, y }) => (
+              <text
+                key={id}
+                x={x + 1.5}
+                y={y + 4}
+                fontSize={3}
+                className="pointer-events-none fill-story-ink-2 stroke-story-page font-story-mono uppercase [paint-order:stroke]"
+              >
+                {name}
+              </text>
+            ))}
           </svg>
-          <p className="text-xs text-muted-foreground">
-            Homes are seeded points in each district’s part of a unit square. The city has no
-            streets; only distance to a site matters. Select a dot for the person.
+          <p className="font-story-serif leading-relaxed text-story-ink-2">
+            Each dot marks a simulated home. Select one to see who lives there. The model
+            measures distance to a proposed site in a straight line.
           </p>
         </div>
 
@@ -283,7 +287,7 @@ export function CityMap({ city }: { city: CityResults }) {
                 setQuestionId(event.target.value);
                 setPicked(null);
               }}
-              className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+              className="w-full cursor-pointer rounded-md border border-story-grid bg-story-surface px-2 py-2 text-sm text-story-ink hover:border-story-axis focus-visible:outline-story-ink pointer-coarse:min-h-11"
             >
               <option value={HOMES}>Where people live, and who decides most</option>
               <optgroup label="Closed votes about a place">
@@ -309,9 +313,11 @@ export function CityMap({ city }: { city: CityResults }) {
                 <svg viewBox="0 0 10 10" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
                   <circle cx={5} cy={5} r={4.5} className="fill-primary" />
                 </svg>
-                One of the {city.deciders.length} people who decided the most votes for others;
-                larger means more.{" "}
-                {residents.filter((person) => deciders.has(person.id)).length} live in the city
+                <span>
+                  The largest dots show who decided the most votes for others.{" "}
+                  {residents.filter((person) => deciders.has(person.id)).length} of the top{" "}
+                  {city.deciders.length} live in the city.
+                </span>
               </li>
               <li className="flex items-center gap-2">
                 <svg viewBox="0 0 10 10" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
@@ -321,7 +327,7 @@ export function CityMap({ city }: { city: CityResults }) {
               </li>
               <li className="flex items-center gap-2">
                 <svg viewBox="0 0 10 10" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
-                  <circle cx={5} cy={5} r={4} fill="none" className="stroke-white" strokeWidth={1} />
+                  <circle cx={5} cy={5} r={4} fill="none" className="stroke-story-ink" strokeWidth={1} />
                 </svg>
                 You, or the person selected
               </li>
@@ -403,7 +409,7 @@ export function CityMap({ city }: { city: CityResults }) {
                   checked={lines}
                   onChange={(event) => setLines(event.target.checked)}
                 />
-                Draw a line from each delegated vote to whoever decided it
+                Show connections to delegates and district representatives who voted
               </label>
 
               <div className="overflow-x-auto">
@@ -476,12 +482,10 @@ export function CityMap({ city }: { city: CityResults }) {
                   {!chosenVote
                     ? "Was not issued this question."
                     : !chosenVote.choice
-                      ? chosenVote.how === "delegated"
-                        ? `Their vote went to ${personName(directory, chosenVote.resolver)}, who did not vote.`
-                        : "Did not vote."
-                      : chosenVote.how === "delegated"
-                        ? `Their vote was decided by ${personName(directory, chosenVote.resolver)}: ${choiceLabel(question, chosenVote.choice)}.`
-                        : `Voted ${choiceLabel(question, chosenVote.choice)}.`}
+                      ? `No ballot counted. District representative ${personName(directory, chosenVote.resolver)} also missed this vote.`
+                      : chosenVote.how === "voted"
+                        ? `Voted ${choiceLabel(question, chosenVote.choice)}.`
+                        : `${chosenVote.how === "representative" ? "District representative" : "Delegate"} ${personName(directory, chosenVote.resolver)} voted ${choiceLabel(question, chosenVote.choice)} for them.`}
                 </p>
               )}
             </div>
