@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { observeThemeChanges, resolveCssColor } from "@/lib/canvas-color";
 import { CIRCUIT_COLORS } from "@/lib/districts-palette";
 
 const PITCH = 28;
@@ -128,16 +129,18 @@ export function CircuitBackdrop() {
     };
 
     const drawBoard = () => {
+      const traceColor = resolveCssColor(boardCanvas, "--dd-steel");
+      const padColor = resolveCssColor(boardCanvas, "--dd-board");
       board.setTransform(ratio, 0, 0, ratio, 0, 0);
       board.clearRect(0, 0, width, height);
-      board.lineCap = "round"; board.lineJoin = "round"; board.strokeStyle = CIRCUIT_COLORS.trace;
+      board.lineCap = "round"; board.lineJoin = "round"; board.strokeStyle = traceColor;
       for (const trace of traces) {
         board.globalAlpha = trace.alpha; board.lineWidth = 1.5; board.beginPath();
         trace.points.forEach(([x, y], i) => i ? board.lineTo(x, y) : board.moveTo(x, y));
         board.stroke();
         for (const [x, y] of [trace.points[0], trace.points[trace.points.length - 1]]) {
           board.beginPath(); board.arc(x, y, 3.5, 0, Math.PI * 2);
-          board.fillStyle = CIRCUIT_COLORS.board; board.fill(); board.stroke();
+          board.fillStyle = padColor; board.fill(); board.stroke();
         }
       }
       board.globalAlpha = 1;
@@ -221,13 +224,14 @@ export function CircuitBackdrop() {
 
     const observer = new ResizeObserver(layout);
     observer.observe(frame);
+    const stopThemeWatch = observeThemeChanges(drawBoard);
     motion.addEventListener("change", start);
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); motion.removeEventListener("change", start); };
+    return () => { cancelAnimationFrame(raf); observer.disconnect(); stopThemeWatch(); motion.removeEventListener("change", start); };
   }, []);
 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-      <div ref={frameRef} className="sticky top-0 h-dvh w-full opacity-90">
+      <div ref={frameRef} className="sticky top-0 h-dvh w-full opacity-90 dark:opacity-55">
         <canvas ref={boardRef} className="absolute inset-0 h-full w-full" />
         <canvas ref={signalRef} className="absolute inset-0 h-full w-full" />
       </div>

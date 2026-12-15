@@ -71,7 +71,7 @@ export function SweepsFigure() {
   return (
     <StoryFigure
       title="What the lead depends on: the robustness sweeps"
-      subtitle={`Liquid minus the representative across the dial, ${cities} cities per setting. In each panel the dark line is the baseline; the others vary one setting, light to dark in order. A hollow point: fewer than ${Math.round(100 * gate)}% of cities under the 10% cap at that level.`}
+      subtitle={`Liquid minus the representative across the dial, ${cities} cities per setting. Each panel compares its labeled baseline with variations of one setting. A hollow point means fewer than ${Math.round(100 * gate)}% of cities stayed under the 10% cap at that level.`}
       source="eval/benchmarks/delegation_frontier_v1 (levels.csv, thresholds.csv)"
       note="City-level 95% intervals are about ±0.7 points, so lines closer than about a point are not distinguished."
       table={{

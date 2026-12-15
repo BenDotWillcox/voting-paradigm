@@ -211,7 +211,7 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
         <>
           <p>
             Each variation changes one assumption. Every line averages the same {cities} simulated cities.
-            The dark line keeps the original settings. In the overview, the other lines show the lowest
+            The “Main settings” line keeps the original settings. In the overview, the other lines show the lowest
             and highest averages across variations at each turnout. Different variations can set those limits.
           </p>
           <p>
@@ -222,7 +222,7 @@ export function SweepsFigure({ model, number }: { model: ModelData; number: numb
           <p>
             For uneven turnout, the spread of voting rates on the logit scale is 1.0 in the more even
             cities, 2.81 for the Geneva pattern and 3.5 in the less even cities. For views, the synthetic
-            populations share a one-axis comparison with each other. The dark line still shows the survey fit.
+            populations share a one-axis comparison with each other. The baseline still shows the survey fit.
           </p>
           <p>
             View data lists all variations at {formatLevel(initial)} turnout for one delegate per topic

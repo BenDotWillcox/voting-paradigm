@@ -2,8 +2,6 @@
 
 import * as React from "react";
 
-import { SITE_PALETTE as P } from "@/lib/site";
-
 import { Sketch, rng, type Stroke } from "./pencil";
 
 /**
@@ -12,9 +10,6 @@ import { Sketch, rng, type Stroke } from "./pencil";
  * it, a few birds, or a ballot folded into a paper plane. Everything
  * travels left to right, the way the tree's leaves blow.
  */
-
-const GRAPHITE = "#3c4252";
-const GREEN = "#3fae6a";
 
 function drawn(seed: number, draw: (s: Sketch) => void): Stroke[] {
   const sketch = new Sketch(rng(seed));
@@ -56,8 +51,6 @@ const STREAKS = [0, 1, 2].map((i) => {
   return drawn(20 + i, (s) => s.curve(points, { width: 1.2, wobble: 2 }))[0];
 });
 
-const TONE: Record<string, string> = { graphite: GRAPHITE, blue: P.blue, green: GREEN };
-
 function Drawing({ strokes, width, height }: { strokes: Stroke[]; width: number; height: number }) {
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="block size-full overflow-visible">
@@ -67,7 +60,7 @@ function Drawing({ strokes, width, height }: { strokes: Stroke[]; width: number;
             key={i}
             d={stroke.d}
             fill="none"
-            stroke={TONE[stroke.tone] ?? GRAPHITE}
+            stroke={`var(--sk-${stroke.tone})`}
             strokeWidth={stroke.width}
             strokeOpacity={stroke.soft ? 0.45 : 0.7}
             strokeLinecap="round"
@@ -104,7 +97,7 @@ function Gust() {
               d={stroke.d}
               pathLength={1}
               className="sk-streak"
-              stroke={GRAPHITE}
+              stroke="var(--sk-graphite)"
               strokeWidth={1.2}
               strokeOpacity={0.5}
               vectorEffect="non-scaling-stroke"

@@ -268,7 +268,7 @@ export function HeadToHeadView({ resolution }: { resolution: ProfileResolveRespo
               </p>
               <span className="flex h-2.5 overflow-hidden rounded-[3px]">
                 <span style={{ width: `${(100 * race.for) / total}%`, background: candidateColor(race.winner) }} />
-                <span style={{ width: `${(100 * race.against) / total}%`, background: candidateColor(race.loser), opacity: 0.45 }} />
+                <span className="opacity-45 dark:opacity-90 dark:saturate-50" style={{ width: `${(100 * race.against) / total}%`, background: candidateColor(race.loser) }} />
               </span>
             </li>
           );
@@ -566,13 +566,13 @@ export function SampleElectionView({ sample }: { sample: SampleElection }) {
         <line x1={PLANE_PX / 2} y1={0} x2={PLANE_PX / 2} y2={PLANE_PX} stroke="var(--mi-rule)" />
         <line x1={0} y1={PLANE_PX / 2} x2={PLANE_PX} y2={PLANE_PX / 2} stroke="var(--mi-rule)" />
         {sample.voter_positions.map(([x, y], index) => (
-          <circle key={index} cx={at(x)} cy={at(-y)} r={2.2} fill="var(--mi-muted)" opacity={0.55} />
+          <circle key={index} cx={at(x)} cy={at(-y)} r={2.2} fill="var(--mi-muted)" className="opacity-55 dark:opacity-75" />
         ))}
         {Object.entries(sample.candidate_positions).map(([id, [x, y]]) => (
           <g key={id}>
             <circle cx={at(x)} cy={at(-y)} r={11} fill="var(--mi-surface)" stroke="var(--mi-ink)" />
             <GlyphShapeSvg id={id} cx={at(x)} cy={at(-y)} r={7} strokeWidth={1.4} />
-            <text x={at(x) + 13} y={at(-y) - 9} className="fill-mi-ink font-mi-mono text-[11px]">
+            <text x={at(x) + 13} y={at(-y) - 9} className="fill-mi-ink stroke-mi-page font-mi-mono text-[11px]" paintOrder="stroke" strokeWidth={3}>
               {id}
             </text>
           </g>

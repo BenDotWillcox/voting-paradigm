@@ -195,11 +195,10 @@ function Bars({
             />
             <span className={cn("w-full", large ? "h-6" : "h-3")}>
               <span
-                className="block h-full rounded-r-[4px]"
+                className={cn("block h-full rounded-r-[4px]", out && "opacity-30 dark:opacity-90 dark:saturate-50")}
                 style={{
                   width: `${max > 0 ? (100 * value) / max : 0}%`,
                   background: candidateColor(id),
-                  opacity: out ? 0.3 : 1,
                 }}
               />
             </span>

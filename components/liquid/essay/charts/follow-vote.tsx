@@ -99,7 +99,7 @@ function VotePath({ example }: { example: FollowExample }) {
                   horizontal && "@xl:flex-col @xl:items-start @xl:justify-center @xl:gap-1 @xl:py-3",
                   casts ? "bg-story-ink text-story-surface ring-story-ink" : "text-story-ink ring-story-grid",
                   active && "outline-2 outline-offset-2 outline-story-ink",
-                  playing && i > step && "opacity-30"
+                  playing && i > step && "opacity-30 dark:opacity-65"
                 )}
                 style={!casts && i > 0 && !rep ? { background: `color-mix(in srgb, ${seriesColor(0)} 8%, transparent)` } : undefined}
               >

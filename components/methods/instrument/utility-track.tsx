@@ -64,12 +64,12 @@ export function UtilityTrack({
         dragging.current = null;
       }}
     >
-      <div ref={track} className="absolute inset-x-2.5 top-1/2 h-px bg-mi-rule">
+      <div ref={track} className="absolute inset-x-2.5 top-1/2 h-px bg-mi-rule dark:bg-mi-muted/75">
         {Array.from({ length: 11 }, (_, i) => (
           <span
             key={i}
             aria-hidden
-            className={cn("absolute top-1/2 w-px -translate-y-1/2 bg-mi-rule", i % 5 === 0 ? "h-2.5" : "h-1.5")}
+            className={cn("absolute top-1/2 w-px -translate-y-1/2 bg-mi-rule dark:bg-mi-muted/75", i % 5 === 0 ? "h-2.5" : "h-1.5")}
             style={{ left: `${i * 10}%` }}
           />
         ))}

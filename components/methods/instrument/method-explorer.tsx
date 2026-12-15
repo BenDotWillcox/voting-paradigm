@@ -79,8 +79,8 @@ export function MethodExplorer({ method, onMethod, reference, cycle, useCycle, o
   </div>;
 
   return <div className="min-w-0 overflow-hidden rounded-xl border border-mi-rule bg-mi-surface">
-    <div ref={methodStrip} role="group" aria-label="Choose a voting method" className="flex gap-1 overflow-x-auto overscroll-x-contain border-b border-mi-rule bg-mi-ink p-1.5 [scrollbar-width:none] lg:grid lg:grid-cols-7 lg:overflow-visible [&::-webkit-scrollbar]:hidden">
-      {COUNT_ORDER.map((value) => <button type="button" key={value} ref={(element) => { if (element) methodButtons.current[value] = element; }} onClick={() => onMethod(value)} aria-pressed={method === value} title={METHOD_META[value].rule} className={cn("min-h-11 shrink-0 whitespace-nowrap rounded-md px-3.5 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mi-surface lg:min-h-12 lg:min-w-0 lg:px-2", method === value ? "bg-mi-surface text-mi-ink shadow-sm" : "text-mi-surface/85 hover:bg-mi-surface/15")}>
+    <div ref={methodStrip} role="group" aria-label="Choose a voting method" className="flex gap-1 overflow-x-auto overscroll-x-contain border-b border-mi-rule bg-mi-ink p-1.5 dark:bg-mi-island [scrollbar-width:none] lg:grid lg:grid-cols-7 lg:overflow-visible [&::-webkit-scrollbar]:hidden">
+      {COUNT_ORDER.map((value) => <button type="button" key={value} ref={(element) => { if (element) methodButtons.current[value] = element; }} onClick={() => onMethod(value)} aria-pressed={method === value} title={METHOD_META[value].rule} className={cn("min-h-11 shrink-0 whitespace-nowrap rounded-md px-3.5 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-mi-surface lg:min-h-12 lg:min-w-0 lg:px-2", method === value ? "bg-mi-surface text-mi-ink shadow-sm dark:bg-mi-ink dark:text-mi-surface" : "text-mi-surface/85 hover:bg-mi-surface/15 dark:text-mi-ink-2 dark:hover:bg-mi-wash dark:focus-visible:outline-mi-ink")}>
         {SEGMENT_LABEL[value]}
       </button>)}
     </div>

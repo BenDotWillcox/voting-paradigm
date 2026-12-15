@@ -15,6 +15,7 @@ import { ExpressiveCard } from "@/components/home/expressive-card";
 import { MethodsCard } from "@/components/home/methods-card";
 import { DemoGrid } from "@/components/home/demo-grid";
 import { SketchBackdrop } from "@/components/home/sketch/sketch-backdrop";
+import { ThemeMenu } from "@/components/theme-menu";
 import {
   showcaseData,
   statusLabel,
@@ -190,24 +191,25 @@ export default async function LandingPage() {
   const [methodsAtlas, districting] = await Promise.all([loadHomeCardAtlas(), loadDistrictingCard()]);
   const cards = showcaseCards(methodsAtlas, districting);
   return (
-    <main className="relative isolate min-h-dvh overflow-x-clip bg-white text-site-navy">
+    <main className="relative isolate min-h-dvh overflow-x-clip bg-white text-site-navy dark:bg-background dark:text-foreground">
       <SketchBackdrop />
-      <div className="container mx-auto max-w-7xl px-4 pt-10 pb-24 sm:pt-12">
+      <div className="container relative mx-auto max-w-7xl px-4 pt-14 pb-24 sm:pt-12">
+        <ThemeMenu className="absolute top-3 right-4 border-site-navy/15 bg-card hover:bg-muted sm:top-5 dark:border-border" />
         {/* data-sketch-avoid marks what the background sketches keep clear of. */}
-        <header className="mx-auto max-w-5xl text-center" data-sketch-avoid>
+        <header className="mx-auto max-w-5xl text-center sm:px-12" data-sketch-avoid>
           <h1 className="text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">{SITE_NAME}</h1>
         </header>
 
         <section
           aria-label="About this project"
           data-sketch-avoid
-          className="relative mx-auto mt-8 max-w-5xl rounded-2xl border border-site-navy/10 bg-white/85 px-6 py-5 text-center shadow-[0_18px_50px_-30px_rgb(13_23_38/0.35)] backdrop-blur-md sm:px-8"
+          className="relative mx-auto mt-8 max-w-5xl rounded-2xl border border-site-navy/10 bg-card/90 px-6 py-5 text-center shadow-[0_18px_50px_-30px_rgb(13_23_38/0.35)] backdrop-blur-md sm:px-8 dark:border-border"
         >
           <div
             aria-hidden
             className="absolute inset-x-10 -top-px h-px bg-[linear-gradient(90deg,transparent,var(--color-site-aqua),var(--color-site-blue),var(--color-site-rose),var(--color-site-sun),transparent)]"
           />
-          <p className="text-base leading-relaxed text-pretty text-site-navy/85">
+          <p className="text-base leading-relaxed text-pretty text-site-navy/85 dark:text-foreground">
             Democracy has come a long way since its beginnings in ancient
             Athens. A less-told part of that story is the ideas and technology
             behind its mechanics: how votes are cast, counted and turned into
@@ -218,14 +220,14 @@ export default async function LandingPage() {
             gap.
           </p>
           <div aria-hidden className="mx-auto my-3.5 flex w-44 items-center gap-2">
-            <span className="h-px flex-1 bg-site-navy/10" />
+            <span className="h-px flex-1 bg-border" />
             <span className="size-1.5 rounded-full bg-site-blue" />
             <span className="size-1.5 rounded-full bg-site-aqua" />
             <span className="size-1.5 rounded-full bg-site-rose" />
             <span className="size-1.5 rounded-full bg-site-sun" />
-            <span className="h-px flex-1 bg-site-navy/10" />
+            <span className="h-px flex-1 bg-border" />
           </div>
-          <p className="text-[13px] leading-relaxed text-balance text-site-navy/60">
+          <p className="text-[13px] leading-relaxed text-balance text-site-navy/65 dark:text-muted-foreground">
             This is a personal portfolio project. Nothing here runs a real
             election or produces a binding result; the demos use public data
             and simulations to show what each idea could do.
@@ -259,7 +261,7 @@ function DemoCard({ demo }: { demo: Demo }) {
       className={
         isClickable
           ? "h-full transition-shadow hover:shadow-md"
-          : "h-full opacity-75"
+          : "h-full opacity-75 dark:opacity-100 dark:bg-card/75"
       }
     >
       <CardHeader>

@@ -77,7 +77,7 @@ export function MethodCodeInspector({ method, resolution, source, sourceLabel = 
       <h3 className="sr-only">{sourceLabel}</h3>
       <div className="grid grid-cols-2 gap-1 border-b border-mi-rule bg-mi-wash/60 p-1.5 sm:flex sm:flex-wrap" role="group" aria-label={`${label} calculation stage`}>
         {steps.map((step, index) => (
-          <button key={step.id} type="button" aria-pressed={activePhase === step.id} onClick={() => { setPhase(step.id); setShowCheck(false); if (step.id === "winner" && result.trace.kind === "irv") setRoundIndex(result.trace.rounds.length - 1); }} className={cn("flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mi-ink sm:flex-1", activePhase === step.id ? "bg-mi-surface text-mi-ink shadow-sm ring-1 ring-mi-rule" : "text-mi-ink-2 hover:bg-mi-surface/70")}>
+          <button key={step.id} type="button" aria-pressed={activePhase === step.id} onClick={() => { setPhase(step.id); setShowCheck(false); if (step.id === "winner" && result.trace.kind === "irv") setRoundIndex(result.trace.rounds.length - 1); }} className={cn("flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mi-ink sm:flex-1", activePhase === step.id ? "bg-mi-surface text-mi-ink shadow-sm ring-1 ring-mi-rule dark:ring-mi-ink-2" : "text-mi-ink-2 hover:bg-mi-surface/70")}>
             <span className="font-mi-mono text-mi-muted">{index + 1}</span>{step.label}
           </button>
         ))}

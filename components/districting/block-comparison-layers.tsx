@@ -129,8 +129,8 @@ export function DensityLegend() {
   return <div className="space-y-1 text-xs">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="font-medium text-foreground">2020 residents per km² of land · tract averages</span>
-      {DENSITY_BINS.map((bin) => <span key={bin.label} className="inline-flex items-center gap-1.5 text-foreground"><span className="h-3 w-5 rounded-sm ring-1 ring-black/10" style={{ background: bin.color }} />{bin.label}</span>)}
-      <span className="inline-flex items-center gap-1.5 text-foreground"><span className="h-3 w-5 rounded-sm ring-1 ring-black/10" style={{ background: DENSITY_NO_LAND_COLOR }} />No land area · N/A</span>
+      {DENSITY_BINS.map((bin) => <span key={bin.label} className="inline-flex items-center gap-1.5 text-foreground"><span className="h-3 w-5 rounded-sm ring-1 ring-black/10 dark:ring-white/40" style={{ background: bin.color }} />{bin.label}</span>)}
+      <span className="inline-flex items-center gap-1.5 text-foreground"><span className="h-3 w-5 rounded-sm ring-1 ring-black/10 dark:ring-white/40" style={{ background: DENSITY_NO_LAND_COLOR }} />No land area · N/A</span>
     </div>
     <p className="text-[11px] text-muted-foreground">Population divided by land area, excluding water. Tract averages do not show the distribution within a tract.</p>
   </div>;

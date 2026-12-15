@@ -103,7 +103,7 @@ export function EssayPage({ essay }: { essay: Essay }) {
   const entries = essay.sections.map(({ id, title }) => ({ id, title: title ?? "Opening" }));
 
   return (
-    <StoryRoot className={cn(storyMono.variable, styles.essay)}>
+    <StoryRoot className={cn(storyMono.variable, "liquid-essay", styles.essay)}>
       <main>
         <LiquidMotion>
           <TitleBlock meta={essay.meta} />

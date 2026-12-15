@@ -298,14 +298,14 @@ const NationalStateButton = React.memo(function NationalStateButton({ group, hig
     <title>{group.name}: {group.districts.length} districts</title>
     {inset && <>
       <rect data-layer="state-inset" data-state={group.fips} x={inset.x} y={inset.y} width={inset.width} height={inset.height} rx="8"
-        fill={highlighted ? MAP_COLORS.insetHover : MAP_COLORS.insetFill} stroke={highlighted ? MAP_COLORS.insetActive : MAP_COLORS.line} strokeOpacity={highlighted ? 1 : 0.35} strokeDasharray="3 5" />
-      <text aria-hidden="true" pointerEvents="none" x={inset.x + 12} y={inset.y + 18} fill={MAP_COLORS.label} fillOpacity={0.7} fontSize="11" fontWeight="500" style={{ fontFamily: "var(--dd-mono)" }}>{inset.label}</text>
+        fill={highlighted ? "var(--dd-hover)" : "var(--dd-plate)"} stroke={highlighted ? "var(--dd-map-active)" : "var(--dd-map-line)"} strokeOpacity={highlighted ? 1 : 0.35} strokeDasharray="3 5" />
+      <text aria-hidden="true" pointerEvents="none" x={inset.x + 12} y={inset.y + 18} fill="var(--dd-map-line)" fontSize="13" fontWeight="500" style={{ fontFamily: "var(--dd-mono)" }}>{inset.label}</text>
     </>}
     {shortcut && <>
       <rect data-layer="state-shortcut" data-state={group.fips} x={shortcut.x} y={shortcut.y} width="44" height="40" rx="6"
-        fill={highlighted ? MAP_COLORS.insetHover : MAP_COLORS.insetFill} stroke={highlighted ? MAP_COLORS.insetActive : MAP_COLORS.line} strokeOpacity={highlighted ? 1 : 0.3} strokeWidth={highlighted ? 1.5 : 1} vectorEffect="non-scaling-stroke" />
+        fill={highlighted ? "var(--dd-hover)" : "var(--dd-plate)"} stroke={highlighted ? "var(--dd-map-active)" : "var(--dd-map-line)"} strokeOpacity={highlighted ? 1 : 0.3} strokeWidth={highlighted ? 1.5 : 1} vectorEffect="non-scaling-stroke" />
       <text aria-hidden="true" pointerEvents="none" x={shortcut.x + 22} y={shortcut.y + 21} textAnchor="middle" dominantBaseline="middle"
-        fill={highlighted ? MAP_COLORS.insetActive : MAP_COLORS.label} fontSize="15" fontWeight="600" style={{ fontFamily: "var(--dd-mono)" }}>{shortcut.label}</text>
+        fill={highlighted ? "var(--dd-map-active)" : "var(--dd-map-line)"} fontSize="15" fontWeight="600" style={{ fontFamily: "var(--dd-mono)" }}>{shortcut.label}</text>
     </>}
     {/* Inherited fill-opacity preserves per-path compositing; group opacity would change overlaps. */}
     <g data-layer="state-district-fills" data-state={group.fips} fillOpacity={highlighted ? 1 : 0.84}>
@@ -330,12 +330,12 @@ const NationalStateBorder = React.memo(function NationalStateBorder({ outline, h
 
 const NationalConnections = React.memo(function NationalConnections({ derived, recorded }: { derived: NationalPreparedMap["derived"]; recorded: NationalPreparedMap["recorded"] }) {
   return <>
-    <g fill="none" stroke={MAP_COLORS.derivedWater} strokeOpacity={0.5} strokeWidth="0.85" strokeDasharray="3 3" pointerEvents="none" aria-hidden="true" data-layer="derived-water-connections">
+    <g fill="none" stroke="var(--dd-map-derived)" strokeOpacity={0.5} className="dark:[stroke-opacity:0.85]" strokeWidth="0.85" strokeDasharray="3 3" pointerEvents="none" aria-hidden="true" data-layer="derived-water-connections">
       {derived.map((connection) => <path key={connection.state} data-state={connection.state} data-connection-count={connection.count} d={connection.d} vectorEffect="non-scaling-stroke" />)}
     </g>
     <g fill="none" strokeWidth="1.1" strokeDasharray="5 3" pointerEvents="none" aria-hidden="true" data-layer="recorded-connections">
       {recorded.map((connection) => <path key={connection.id} data-state={connection.state} data-kind={connection.kind} d={connection.d}
-        stroke={connection.kind === "exclave" ? MAP_COLORS.recordedExclave : MAP_COLORS.recordedWater} vectorEffect="non-scaling-stroke" />)}
+        stroke={connection.kind === "exclave" ? "var(--dd-map-exclave)" : "var(--dd-map-recorded)"} vectorEffect="non-scaling-stroke" />)}
     </g>
   </>;
 });

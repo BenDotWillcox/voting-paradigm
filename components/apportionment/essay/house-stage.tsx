@@ -1383,17 +1383,18 @@ function ClipCard({
   }, [visible]);
   const text = full || !clip.excerpt ? clip.quote : clip.excerpt;
   // Where the document is taller than its frame (phones), keep the latest
-  // highlighted phrase in view as it lights up.
+  // highlighted phrase or the stamp in view as it appears.
   const scrollerRef = React.useRef<HTMLElement | null>(null);
+  const stampRef = React.useRef<HTMLSpanElement | null>(null);
   const lit = visible ? (clip.highlights ?? []).filter((h) => progress >= h.at).length : 0;
   React.useEffect(() => {
     const scroller = scrollerRef.current;
     if (!scroller || scroller.scrollHeight <= scroller.clientHeight) return;
     const marks = scroller.querySelectorAll("mark");
-    const target = lit > 0 ? (marks[lit - 1] as HTMLElement | undefined) : undefined;
+    const target = stamped ? stampRef.current : marks[lit - 1];
     const top = target ? target.offsetTop - scroller.clientHeight / 3 : 0;
     scroller.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  }, [lit]);
+  }, [lit, stamped]);
   return (
     <div
       aria-hidden={!visible}
@@ -1413,6 +1414,16 @@ function ClipCard({
         <blockquote className="mt-2 font-story-serif text-[0.8rem] leading-relaxed text-story-ink italic sm:mt-3 sm:text-lg">
           <Highlighted text={text} highlights={clip.highlights ?? []} progress={visible ? progress : 0} />
         </blockquote>
+        {clip.stamp ? (
+          // Leave the highlighted clause readable when the stamp lands.
+          <span
+            ref={stampRef}
+            className="pointer-events-none mx-auto my-4 block w-fit rounded-sm border-[3px] border-[var(--gap-more-3)] px-3 py-1 text-center font-sans text-base font-black tracking-[0.12em] text-[var(--gap-more-3)] uppercase transition-[opacity,scale] duration-300 ease-out sm:text-xl"
+            style={{ opacity: stamped ? 1 : 0, scale: stamped ? "1" : "1.3", rotate: "-5deg" }}
+          >
+            {clip.stamp.text}
+          </span>
+        ) : null}
         {clip.excerpt ? (
           <button
             type="button"
@@ -1432,15 +1443,6 @@ function ClipCard({
             </React.Fragment>
           ))}
         </p>
-        {clip.stamp ? (
-          // Stamped across the text, as on the real thing.
-          <span
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm border-[3px] border-[var(--gap-more-3)] bg-story-surface/40 px-4 py-1.5 font-sans text-lg font-black tracking-[0.18em] whitespace-nowrap text-[var(--gap-more-3)] uppercase transition-[opacity,scale] duration-300 ease-out sm:text-2xl"
-            style={{ opacity: stamped ? 0.88 : 0, scale: stamped ? "1" : "1.7", rotate: "-10deg" }}
-          >
-            {clip.stamp.text}
-          </span>
-        ) : null}
       </figure>
     </div>
   );

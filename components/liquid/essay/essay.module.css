@@ -3,6 +3,7 @@
   --sand: #dfd0c3;
   --lilac: #cfcbd7;
   --sky: #d0dcf1;
+  --glass-ink: #0d1044;
   --story-page: #fafaf8;
   --story-surface: #fff;
   --story-ink: #0d1044;
@@ -25,6 +26,31 @@
   clip-path: inset(0);
 }
 
+:global(.dark) .essay:global(.story) {
+  --ice: #265774;
+  --sand: #44313d;
+  --lilac: #383464;
+  --sky: #20375d;
+  --glass-ink: #050a23;
+  --story-page: #0c1221;
+  --story-surface: #141d2f;
+  --story-ink: #eff5ff;
+  --story-ink-2: #c7d5eb;
+  --story-muted: #aabdd7;
+  --story-grid: #3b4a63;
+  --story-axis: #8196b4;
+  --story-rule: rgb(171 199 239 / 22%);
+  --story-accent: #8fd8ec;
+  --story-empty: #8d9099;
+}
+
+/* The vector fallback uses the same cool reflections as the moving glass. */
+:global(.dark) .art {
+  --ice: #3898b1;
+  --sky: #264979;
+  --lilac: #7778aa;
+}
+
 .essay ::selection {
   background: var(--ice);
   color: var(--story-ink);
@@ -38,11 +64,11 @@
   min-height: max(calc(40rem + var(--demo-header-height)), 100svh);
   padding: calc(6rem + var(--demo-header-height)) 0 8rem;
   background:
-    radial-gradient(ellipse at 0 15%, #b5e3edbb, transparent 48%),
-    radial-gradient(ellipse at 94% 6%, #dfd0c38c, transparent 39%),
-    radial-gradient(ellipse at 102% 90%, #d0dcf1, transparent 49%),
-    radial-gradient(ellipse at 2% 110%, #cfcbd7aa, transparent 44%),
-    #fafaf8;
+    radial-gradient(ellipse at 0 15%, color-mix(in srgb, var(--ice) 73%, transparent), transparent 48%),
+    radial-gradient(ellipse at 94% 6%, color-mix(in srgb, var(--sand) 55%, transparent), transparent 39%),
+    radial-gradient(ellipse at 102% 90%, var(--sky), transparent 49%),
+    radial-gradient(ellipse at 2% 110%, color-mix(in srgb, var(--lilac) 67%, transparent), transparent 44%),
+    var(--story-page);
   border-bottom: 1px solid var(--story-rule);
 }
 
@@ -211,13 +237,13 @@
   z-index: 5;
   width: 2.5rem;
   height: 2.5rem;
-  background: rgb(255 255 255 / 77%);
-  border: 1px solid rgb(13 16 68 / 24%);
+  background: color-mix(in srgb, var(--story-surface) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--story-ink) 32%, transparent);
   border-radius: 50%;
   cursor: pointer;
 }
 
-.motion:hover { background: white; }
+.motion:hover { background: var(--story-surface); }
 .contents .motion { display: none; }
 
 .reader {
@@ -284,7 +310,7 @@
 }
 
 .contents a[aria-current] {
-  background: linear-gradient(90deg, #b5e3ed70, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ice) 44%, transparent), transparent);
   font-weight: 600;
 }
 

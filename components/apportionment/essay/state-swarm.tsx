@@ -101,15 +101,29 @@ export function StateSwarm({
   const above = Math.min(...points.map((p) => p.dy)) - radius;
   const below = Math.max(...points.map((p) => p.dy)) + radius;
   const header = compact ? 34 : 42;
-  const labelRoom = compact ? 34 : 42;
+  const labelRoom = compact ? 38 : 46;
   const block = header - above + below + labelRoom + 24 + (focus ? 40 : 0);
   const top = Math.max(4, (height - block) / 2);
   const center = top + header - above;
   const axisY = center + below + labelRoom;
   const placed = points.map((p) => ({ ...p.entry, x: p.x, y: center + p.dy }));
   const extremes = [placed[0], placed[placed.length - 1]];
-  const labeled = new Set([...extremes.map((p) => p.state.fips), ...(focus ? [focus.fips] : [])]);
-  const outward = extremes[1].x - extremes[0].x < (compact ? 160 : 260);
+  // In a dense group keep the selected ring on top of its neighbors.
+  const highlighted = (fips: string) => fips === spotlight || fips === focus?.fips;
+  const dots = [...placed].sort((a, b) => Number(highlighted(a.state.fips)) - Number(highlighted(b.state.fips)));
+  // Give each extreme half the row below the entire swarm. A nearby
+  // state's dot can otherwise cover a label, especially on narrow screens.
+  const middle = area.left + area.width / 2;
+  const inset = Math.min(area.width / 4, compact ? 55 : 83);
+  const labels = placed.flatMap((point) => {
+    const extreme = extremes.indexOf(point);
+    if (extreme === -1 && point.state.fips !== focus?.fips) return [];
+    const min = (extreme === 1 ? middle : area.left) + inset;
+    const max = (extreme === 0 ? middle : area.left + area.width) - inset;
+    const lx = Math.max(min, Math.min(point.x, max));
+    const ly = extreme === -1 ? axisY + (compact ? 36 : 40) : center + below + (compact ? 17 : 21);
+    return [{ ...point, lx, ly }];
+  });
   const zeroX = left + ((relative ? 0 : nationalAverage) - lo) / (hi - lo) * (right - left);
   const ticks = relative ? [-0.4, -0.2, 0, 0.2, 0.4] : [500_000, 600_000, 700_000, 800_000, 900_000, 1_000_000];
   const tickX = (v: number) => left + ((v - lo) / (hi - lo)) * (right - left);
@@ -129,6 +143,21 @@ export function StateSwarm({
       className="pointer-events-none absolute inset-0 overflow-visible font-sans transition-opacity duration-500"
       style={{ opacity: dim ? 0.14 : 1 }}
     >
+      {/* Draw leaders behind the text. Transform a vertical unit line from
+          the dot to the label so both ends glide with their marks. */}
+      {labels.map(({ state, x, y, lx, ly }) => (
+        <line
+          key={state.fips}
+          y2={1}
+          vectorEffect="non-scaling-stroke"
+          stroke={INK.secondary}
+          className="motion-safe:animate-[story-fade-in_400ms_ease-out_500ms_both]"
+          style={{
+            transform: `matrix(1, 0, ${lx - x}, ${ly - (compact ? 11 : 13) - y - radius}, ${x}, ${y + radius})`,
+            transition: move,
+          }}
+        />
+      ))}
       <text x={left} y={top + 12} fontSize={12} fill={INK.muted}>
         {relative
           ? compact
@@ -146,7 +175,7 @@ export function StateSwarm({
       {ticks.map((tick) => (
         <g key={`${relative}-${tick}`}>
           <line x1={tickX(tick)} x2={tickX(tick)} y1={axisY} y2={axisY + 4} stroke={INK.axis} />
-          <text x={tickX(tick)} y={axisY + 18} textAnchor="middle" fontSize={11} fill={INK.muted} className="tabular-nums">
+          <text x={tickX(tick)} y={axisY + 18} textAnchor="middle" fontSize={11} fill={INK.muted} className="tabular-nums" {...halo}>
             {relative
               ? tick === 0
                 ? "avg"
@@ -157,11 +186,11 @@ export function StateSwarm({
           </text>
         </g>
       ))}
-      {placed.map(({ state, perSeat, value, x: px, y: py }, i) => {
+      {dots.map(({ state, perSeat, value, x: px, y: py }, i) => {
         // Colored as on the picker; at other sizes, by the same share above
         // or below the average as the picker's classes are at 2020's.
         const { token } = gapClassFor(relative ? (1 + value) * nationalAverage : perSeat, nationalAverage);
-        const ringed = state.fips === spotlight || state.fips === focus?.fips;
+        const ringed = highlighted(state.fips);
         return (
           <circle
             key={state.fips}
@@ -172,6 +201,7 @@ export function StateSwarm({
             fillOpacity={packed ? 0.7 : 1}
             stroke={ringed ? INK.primary : INK.surface}
             strokeWidth={ringed ? 2.5 : 1.5}
+            className={ringed ? undefined : "dark:stroke-story-axis dark:stroke-[1px]"}
             onClick={pickable ? () => setFocus(state.fips === focus?.fips ? null : state.fips) : undefined}
             style={{
               transform: entered ? `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)` : `translate(${zeroX.toFixed(1)}px, ${center.toFixed(1)}px)`,
@@ -189,44 +219,26 @@ export function StateSwarm({
           </circle>
         );
       })}
-      {placed
-        .filter((p) => labeled.has(p.state.fips))
-        .map(({ state, seats, perSeat, value, x: px, y: py }) => {
-          const extreme = extremes.some((p) => p.state.fips === state.fips);
-          // The extremes are labeled just under their dots, reading toward
-          // the middle; the reader's state under the axis, on a leader.
-          // When the extremes sit close together, their labels point outward
-          // instead, so they never cross.
-          const isLeft = state.fips === extremes[0].state.fips;
-          const anchor = !extreme ? "middle" : outward ? (isLeft ? "end" : "start") : px < zeroX ? "start" : "end";
-          const lx = !extreme
-            ? px
-            : outward
-              ? px + (isLeft ? -radius - 6 : radius + 6)
-              : px + (px < zeroX ? -radius : radius);
-          const ly = !extreme ? axisY + (compact ? 36 : 40) : outward ? py - 2 : py + radius + (compact ? 13 : 16);
-          const strong = state.fips === spotlight;
-          // Positioned by transform, so labels glide with their dots; a label
-          // for a new extreme fades in once its dot has arrived.
-          return (
-            <g
-              key={state.fips}
-              className="motion-safe:animate-[story-fade-in_400ms_ease-out_500ms_both]"
-              style={{ transform: `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`, transition: move }}
-            >
-              {!extreme ? (
-                <line x1={0} x2={0} y1={py + radius - ly} y2={compact ? -11 : -13} stroke={INK.secondary} strokeWidth={1} />
-              ) : null}
-              <text x={0} y={0} textAnchor={anchor} fontSize={compact ? 11 : 13} fontWeight={strong ? 700 : 600} fill={INK.primary} {...halo}>
-                <tspan x={0}>{compact ? state.abbr : state.name}</tspan>
-                <tspan x={0} dy={compact ? 13 : 16} fontWeight={400} fill={INK.secondary} className="tabular-nums">
-                  {relative ? signedPercent(value) : Math.round(perSeat).toLocaleString("en-US")} · {seats} seat
-                  {seats === 1 ? "" : "s"}
-                </tspan>
-              </text>
-            </g>
-          );
-        })}
+      {labels.map(({ state, seats, perSeat, value, lx, ly }) => {
+        const strong = state.fips === spotlight;
+        // Positioned by transform, so labels glide with their dots; a label
+        // for a new extreme fades in once its dot has arrived.
+        return (
+          <g
+            key={state.fips}
+            className="motion-safe:animate-[story-fade-in_400ms_ease-out_500ms_both]"
+            style={{ transform: `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`, transition: move }}
+          >
+            <text x={0} y={0} textAnchor="middle" fontSize={compact ? 11 : 13} fontWeight={strong ? 700 : 600} fill={INK.primary} {...halo}>
+              <tspan x={0}>{compact ? state.abbr : state.name}</tspan>
+              <tspan x={0} dy={compact ? 13 : 16} fontWeight={400} fill={INK.secondary} className="tabular-nums">
+                {relative ? signedPercent(value) : Math.round(perSeat).toLocaleString("en-US")} · {seats} seat
+                {seats === 1 ? "" : "s"}
+              </tspan>
+            </text>
+          </g>
+        );
+      })}
     </svg>
   );
 }

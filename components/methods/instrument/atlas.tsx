@@ -324,7 +324,7 @@ export function Atlas({
         <p className="break-words font-mi-mono text-xs leading-relaxed text-mi-muted sm:text-[0.6875rem]">
           {atlas.size} × {atlas.size} cells · {atlas.cloud.offsets.length} voter types ×{" "}
           {atlas.cloud.voters_per_type} voters on a sunflower spiral, spread {atlas.cloud.spread} ·
-          utility linear in distance · ballots {atlas.ballot_model} · lighter cells: a tiebreak
+          utility linear in distance · ballots {atlas.ballot_model} · faded cells: a tiebreak
           (seed {atlas.tiebreak_seed}) decided.
           {layoutId ? " Curated layouts: public/data/methods/atlas.json." : " Counted live: POST /api/voting/atlas."}
         </p>
@@ -573,7 +573,7 @@ function Legend({ atlas, view }: { atlas: AtlasResponse; view: AtlasView }) {
       ) : (
         <p className="text-mi-muted">
           {ties > 0
-            ? `Tied for the lead in ${percent(ties)} of the cells, drawn lighter in the color the seeded tiebreak picked.`
+            ? `Tied for the lead in ${percent(ties)} of the cells, shown in a faded version of the color the seeded tiebreak picked.`
             : "No cell needed a tiebreak."}
         </p>
       )}

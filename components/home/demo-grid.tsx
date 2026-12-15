@@ -152,8 +152,8 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
   return (
     <section aria-label="Demos" className="mt-10">
       <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-        <div role="radiogroup" aria-label="Sort demos by" className="inline-flex items-center gap-0.5 rounded-full border border-site-navy/10 bg-white/85 p-1 shadow-[0_1px_2px_rgb(13_23_38/0.06)] backdrop-blur-sm">
-          <span className="hidden px-2.5 text-xs font-medium whitespace-nowrap text-site-navy/50 sm:inline">Sort by</span>
+        <div role="radiogroup" aria-label="Sort demos by" className="inline-flex items-center gap-0.5 rounded-full border border-site-navy/10 bg-card/90 p-1 shadow-[0_1px_2px_rgb(13_23_38/0.06)] backdrop-blur-sm dark:border-border">
+          <span className="hidden px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground sm:inline">Sort by</span>
           {SORTS.map((option) => (
             <button
               key={option.key}
@@ -162,15 +162,17 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
               aria-checked={option.key === sort}
               onClick={() => choose(option.key)}
               className={cn(
-                "rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-site-blue",
-                option.key === sort ? "bg-site-navy text-white shadow-sm" : "text-site-navy/70 hover:bg-site-blue/[0.08] hover:text-site-blue"
+                "rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-site-blue sm:px-3",
+                option.key === sort
+                  ? "bg-site-navy text-white shadow-sm dark:bg-primary dark:text-primary-foreground"
+                  : "text-site-navy/70 hover:bg-site-blue/[0.08] hover:text-site-blue dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-primary"
               )}
             >
               {option.label}
             </button>
           ))}
         </div>
-        <p aria-live="polite" className="text-center text-xs text-site-navy/55 sm:text-right">
+        <p aria-live="polite" className="text-center text-xs text-muted-foreground sm:text-right">
           {active.note}
         </p>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { observeThemeChanges } from "@/lib/canvas-color";
 import { rainOnGlass } from "./rain-on-glass";
 import styles from "./margin-drips.module.css";
 
@@ -36,10 +37,12 @@ export function MarginDrips({ paused }: { paused: boolean }) {
       }
     }
     refresh.current = update;
-    const resize = new ResizeObserver(() => {
+    function rebuild() {
       draw = panes.map((pane, i) => rainOnGlass(pane, i === 1));
       paint();
-    });
+    }
+    const resize = new ResizeObserver(rebuild);
+    const stopThemeObserver = observeThemeChanges(rebuild);
     panes.forEach(pane => resize.observe(pane));
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -51,6 +54,7 @@ export function MarginDrips({ paused }: { paused: boolean }) {
     return () => {
       cancelAnimationFrame(frame);
       resize.disconnect();
+      stopThemeObserver();
       observer.disconnect();
       document.removeEventListener("visibilitychange", update);
       refresh.current = null;

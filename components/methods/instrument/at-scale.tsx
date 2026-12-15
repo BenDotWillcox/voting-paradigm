@@ -94,7 +94,7 @@ export function DisagreementStep({ summary }: { summary: SimulationSummary }) {
           elect different winners in{" "}
           <span className="font-mi-mono text-mi-ink">{percent(most, 0)}</span> of these{" "}
           {group.elections.toLocaleString("en-US")} elections ({withInterval(most)} with its 95%
-          interval). The darker the cell, the more often the pair splits: every pair splits
+          interval). Stronger shading means the pair splits more often. Every pair splits
           sometimes, and more candidates mean more splits.
         </p>
         <StudyCaption summary={summary} />
@@ -328,7 +328,10 @@ function DisagreementMatrix({
                   aria-label={`${METHOD_META[row].label} and ${METHOD_META[column].label} disagree in ${rate ? percent(rate) : "no"} of elections`}
                   className={cn(
                     "flex h-10 items-center justify-center rounded-[2px] font-mi-mono text-sm tabular-nums",
-                    shade > 45 ? "text-mi-surface" : "text-mi-ink",
+                    // The two ink ramps cross the black/white contrast threshold
+                    // at different points. Keep small numbers legible mid-ramp.
+                    shade >= 58.5 ? "text-white" : "text-black",
+                    shade >= 44.25 ? "dark:text-black" : "dark:text-white",
                     highlight?.includes(row) &&
                       highlight.includes(column) &&
                       "ring-2 ring-mi-ink ring-offset-2 ring-offset-mi-surface"

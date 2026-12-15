@@ -264,14 +264,14 @@ function WalkthroughPanel({ videoSrc }: { videoSrc?: string | null }) {
             src={videoSrc}
           />
         ) : (
-          <div className="flex aspect-video w-full items-center justify-center rounded-md border bg-[linear-gradient(135deg,oklch(0.97_0.02_220),oklch(0.92_0.04_145))] p-6 text-center">
+          <div className="flex aspect-video w-full items-center justify-center rounded-md border bg-linear-to-br from-sky-50 to-emerald-100 dark:from-sky-950 dark:to-teal-950 p-6 text-center">
             <div className="max-w-md space-y-3">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-background/90 shadow-sm">
                 <Play className="h-5 w-5" />
               </div>
               <div>
                 <p className="font-medium">Recorded walkthrough slot</p>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   The replay below mirrors the story used for the recording
                   without exposing a live model endpoint.
                 </p>
@@ -493,7 +493,7 @@ function MessageBubble({ message }: { message: PreferenceMessage }) {
         className={cn(
           "max-w-[85%] rounded-md border px-3 py-2 text-sm leading-6",
           isUser
-            ? "bg-primary text-primary-foreground"
+            ? "bg-primary text-primary-foreground dark:border-primary/30 dark:bg-accent dark:text-accent-foreground"
             : "bg-background text-foreground"
         )}
       >
@@ -550,7 +550,7 @@ function DimensionRow({ estimate }: { estimate: PreferenceEstimate }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              className="h-2.5 w-2.5 shrink-0 rounded-full dark:brightness-125"
               style={{ backgroundColor: dimension.color }}
             />
             <p className="font-medium">{dimension.label}</p>
@@ -565,7 +565,7 @@ function DimensionRow({ estimate }: { estimate: PreferenceEstimate }) {
         </div>
       </div>
       <div className="space-y-1">
-        <div className="relative h-2 rounded-full bg-muted">
+        <div className="relative h-2 rounded-full bg-muted dark:bg-input">
           <div
             className="absolute inset-y-0 w-1 rounded-full bg-foreground"
             style={{ left: `calc(${position}% - 2px)` }}
@@ -603,7 +603,7 @@ function EvidenceList({ signals }: { signals: PreferenceSignal[] }) {
                 className="grid grid-cols-[auto_1fr_auto] items-start gap-2 rounded-md bg-background p-2 text-sm"
               >
                 <span
-                  className="mt-1 h-2 w-2 rounded-full"
+                  className="mt-1 h-2 w-2 rounded-full dark:brightness-125"
                   style={{ backgroundColor: dimension?.color }}
                 />
                 <div>

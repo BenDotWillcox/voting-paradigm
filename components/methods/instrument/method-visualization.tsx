@@ -122,9 +122,18 @@ function RecordedBars({ candidates, values, scaleValues, label, winner, entries,
     const value = values[candidate] ?? 0;
     const out = eliminated.includes(candidate);
     const width = Math.abs(value) / max * (negative ? 50 : 100);
-    return <li key={candidate} className={cn("min-w-0 space-y-2 rounded-md p-2 motion-safe:transition-colors", candidate === winner && "bg-mi-surface ring-1 ring-mi-ink", out && "opacity-55")}>
+    return <li key={candidate} className={cn("min-w-0 space-y-2 rounded-md p-2 motion-safe:transition-colors", candidate === winner && "bg-mi-surface ring-1 ring-mi-ink", out && "opacity-55 dark:opacity-75")}>
       <div className="flex flex-wrap items-center justify-between gap-2 text-mi-ink"><CandidateMark id={candidate} size={17} className="min-w-0 [&>span]:break-all" /><span className="flex flex-wrap items-baseline justify-end gap-2"><span className="font-mi-mono text-xl">{absent.includes(candidate) ? "—" : signedValues ? signed(value) : value}</span>{candidate === winner ? <span className="text-sm">Winner</span> : out ? <span className="text-sm">Out</span> : entries && entries[candidate] !== 0 ? <span className="rounded bg-mi-surface px-1.5 py-0.5 text-sm">{signed(entries[candidate])} per selected ballot</span> : null}</span></div>
-      <div className="relative h-4 overflow-hidden rounded-sm bg-mi-rule/55" aria-hidden>{negative && <span className="absolute inset-y-0 left-1/2 z-10 border-l border-mi-ink/50" />}<span className="absolute inset-y-0 motion-safe:transition-[width,left,opacity] motion-safe:duration-500" style={{ left: negative ? `${value < 0 ? 50 - width : 50}%` : 0, width: `${width}%`, background: candidateColor(candidate), opacity: entries && !entries[candidate] ? 0.3 : 0.9 }} /></div>
+      <div className="relative h-4 overflow-hidden rounded-sm bg-mi-rule/55 dark:bg-mi-surface dark:ring-1 dark:ring-mi-rule" aria-hidden>
+        {negative && <span className="absolute inset-y-0 left-1/2 z-10 border-l border-mi-ink/50 dark:border-mi-ink" />}
+        <span
+          className={cn(
+            "absolute inset-y-0 motion-safe:transition-[width,left,opacity] motion-safe:duration-500",
+            entries && !entries[candidate] ? "opacity-30 dark:opacity-90 dark:saturate-50" : "opacity-90 dark:opacity-100"
+          )}
+          style={{ left: negative ? `${value < 0 ? 50 - width : 50}%` : 0, width: `${width}%`, background: candidateColor(candidate) }}
+        />
+      </div>
     </li>;
   })}</ul>{negative && <p className="text-sm text-mi-ink-2">Negative votes extend left of zero; positive votes extend right.</p>}</div>;
 }

@@ -279,7 +279,7 @@ export function BlockStateMap({ plan, comparisonLayers, landDisplay }: BlockStat
       </div>
       {availableLand && <p className="text-xs leading-5 text-muted-foreground">{landFocused ? "Land-focused boundaries hide water-only census blocks; blocks with both land and water remain visible. This is a display change, not an exact shoreline." : "Full census extent includes water-only blocks. Enable exact outlines to inspect their unsimplified boundaries."} All saved assignments and population totals remain unchanged, including {availableLand.summary.zeroLandPopulation.toLocaleString()} residents in water-only blocks.</p>}
       {landFocused && <p className="text-xs leading-5 text-muted-foreground">Overview boundaries are generalized for clarity. County and connection inspection automatically restore finer edges{automaticFineDetail ? " (active now)" : ""}; block assignments stay unchanged.</p>}
-      <div className="relative aspect-[1000/620] overflow-hidden rounded-xl bg-white ring-1 ring-[var(--dd-steel)]"
+      <div className="relative aspect-[1000/620] overflow-hidden rounded-xl bg-[var(--dd-plate)] ring-1 ring-[var(--dd-steel)]"
         data-boundary-detail={landFocused ? showFineDetail ? "fine" : "overview" : exact ? "exact" : "standard"}>
         {!data && <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground" role={outlineError ? "alert" : "status"}>
           {outlineError ? <div>{outlineError}<button type="button" onClick={() => setRetry((value) => value + 1)} className="ml-3 rounded border px-3 py-1">Retry map</button></div>
@@ -339,9 +339,9 @@ export function BlockStateMap({ plan, comparisonLayers, landDisplay }: BlockStat
         </>}
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-md border bg-card px-3 py-2 text-xs" aria-label="Map line legend">
-        <span><span className="mr-2 inline-block w-6 border-t border-[#454545] align-middle" />Our computed districts · solid</span>
-        {counties.data && <span><span className="mr-2 inline-block w-6 border-t-2 border-dotted border-[#454545] align-middle" />2020 counties · dotted</span>}
-        {congressional.data && <span><span className="mr-2 inline-block w-6 border-t-2 border-dashed border-[#454545] align-middle" />119th Congress · dashed</span>}
+        <span><span className="mr-2 inline-block w-6 border-t border-[var(--dd-map-line)] align-middle" />Our computed districts · solid</span>
+        {counties.data && <span><span className="mr-2 inline-block w-6 border-t-2 border-dotted border-[var(--dd-map-line)] align-middle" />2020 counties · dotted</span>}
+        {congressional.data && <span><span className="mr-2 inline-block w-6 border-t-2 border-dashed border-[var(--dd-map-line)] align-middle" />119th Congress · dashed</span>}
         {showDerived && availableLand && <span><span className="mr-2 inline-block w-6 border-t border-dashed border-[var(--dd-map-derived)] align-middle" />Derived water connections · teal dashes</span>}
         {showLinks && plan.assets.connections && <span><span className="mr-2 inline-block w-6 border-t-2 border-dashed border-[var(--dd-map-recorded)] align-middle" />Recorded connections · drawn above all layers</span>}
       </div>

@@ -128,8 +128,8 @@ export function RoundTrace({ values: raw, current, label, log = true }: { values
   const d = values.map((value, index) => `${index ? "L" : "M"}${x(index).toFixed(2)} ${y(value).toFixed(2)}`).join("");
   return <div className="grid gap-1">
     <svg viewBox={`0 0 ${width} ${height}`} className="h-11 w-full" preserveAspectRatio="none" aria-hidden="true">
-      <path d={d} fill="none" stroke={WALKTHROUGH_COLORS.edge} strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
-      <line x1={x(current)} x2={x(current)} y1={0} y2={height} stroke={MAP_COLORS.selection} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+      <path d={d} fill="none" stroke="var(--dd-olive-deep)" strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
+      <line x1={x(current)} x2={x(current)} y1={0} y2={height} stroke="var(--dd-ink)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
     </svg>
     <p className="dd-meta flex justify-between font-mono"><span>1</span><span>{label}</span><span>{values.length}</span></p>
   </div>;

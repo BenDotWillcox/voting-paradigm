@@ -3,10 +3,9 @@
 import * as React from "react";
 
 import { useReducedMotion } from "@/components/story/chart";
-import { SITE_PALETTE as P } from "@/lib/site";
 
 import { DOODLES, MOTIFS, type Motif } from "./motifs";
-import { rng, type Motion, type Tone } from "./pencil";
+import { rng, type Motion } from "./pencil";
 import { Weather } from "./weather";
 
 /**
@@ -27,16 +26,6 @@ import { Weather } from "./weather";
  * Plain SVG and CSS animations: no canvas, nothing to load. A pencil filter
  * roughens each stroke's edge and breaks it with graphite grain.
  */
-
-const TONES: Record<Tone, string> = {
-  graphite: "#3c4252",
-  blue: P.blue,
-  aqua: "#14adbd",
-  rose: P.rose,
-  sun: "#f0a53a",
-  violet: P.violet,
-  green: "#3fae6a",
-};
 
 /** How a kind of sketch paces itself, in seconds, and how wide it is drawn: a share of the viewport, clamped in pixels. */
 interface Pace {
@@ -199,7 +188,7 @@ function MotifSketch({ sketching, still }: { sketching: Sketching; still: boolea
               d={stroke.d}
               pathLength={1}
               className="sk-stroke"
-              stroke={TONES[stroke.tone]}
+              stroke={`var(--sk-${stroke.tone})`}
               strokeWidth={stroke.width}
               strokeOpacity={(stroke.tone === "graphite" ? 0.62 : 0.8) * (stroke.soft ? 0.6 : 1)}
               style={

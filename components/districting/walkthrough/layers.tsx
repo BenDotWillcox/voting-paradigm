@@ -10,9 +10,9 @@ import { MAP_COLORS } from "@/lib/districts-palette";
 
 /** Walkthrough fills: neutral land and water, so map data colors stay the explorer's. */
 export const WALKTHROUGH_COLORS = {
-  land: "#f1f3ea",
-  silhouette: "#e7eadb",
-  water: "#d4eff3",
+  land: "var(--dd-land)",
+  silhouette: "var(--dd-silhouette)",
+  water: "var(--dd-water)",
   highlight: "rgba(177, 235, 252, 0.6)",
   highlightWater: "rgba(0, 131, 143, 0.32)",
   /** Highlighted land beside water, where the blue highlight would read as water. */

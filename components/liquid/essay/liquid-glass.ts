@@ -37,6 +37,7 @@ precision highp float;
 uniform vec2 size;
 uniform float time;
 uniform bool portrait;
+uniform bool dark;
 uniform vec4 pairs[${strands.length * 2}];
 out vec4 color;
 
@@ -65,12 +66,6 @@ float strand(vec2 p, vec4 a, vec4 b) {
   return joinSurface(z, rb-dot(pb,pb), rb * .49);
 }
 
-const vec3 ink = vec3(.051,.063,.267);
-const vec3 ice = vec3(.710,.890,.929);
-const vec3 sand = vec3(.875,.816,.765);
-const vec3 haze = vec3(.812,.796,.843);
-const vec3 sky = vec3(.816,.863,.945);
-
 float band(float x, float offset, float width) {
   float v = (x - offset)/width;
   return exp(-v*v);
@@ -78,6 +73,11 @@ float band(float x, float offset, float width) {
 
 // Curved reflections of a softbox, dark flags and the four paper colours.
 vec3 pearl(vec3 n, vec2 p) {
+  vec3 ink = dark ? vec3(.020,.039,.137) : vec3(.051,.063,.267);
+  vec3 ice = dark ? vec3(.220,.596,.694) : vec3(.710,.890,.929);
+  vec3 sand = dark ? vec3(.580,.431,.561) : vec3(.875,.816,.765);
+  vec3 haze = dark ? vec3(.467,.471,.667) : vec3(.812,.796,.843);
+  vec3 sky = dark ? vec3(.149,.286,.475) : vec3(.816,.863,.945);
   vec3 ray = reflect(vec3(0.,0.,-1.), n);
   float y = ray.y + .20*sin(ray.x*3. + p.y*.009 + time*.31)
                 + .17*sin(p.x*.013 - time*.25);
@@ -87,14 +87,14 @@ vec3 pearl(vec3 n, vec2 p) {
   vec3 tint = mix(ice, sand, smoothstep(-.4,.8,sin(p.x*.012 + p.y*.008)));
   vec3 surface = mix(sky, tint, smoothstep(-1.1,.22, ray.x - .2*y));
   surface = mix(surface, haze, .42*band(x,.31,.32));
-  surface = mix(surface, vec3(1.), .64*band(y,-.24,.34));
+  surface = mix(surface, vec3(1.), (dark ? .29 : .64)*band(y,-.24,.34));
   surface = mix(surface, ice*vec3(.52,.85,.98), .63*band(y,.5,.35));
   surface = mix(surface, ink, .76*band(y,.87,.19));
   surface = mix(surface, ink, .92*band(x,-.92,.12));
   surface = mix(surface, ink, .65*band(x,.96,.07));
   surface = mix(surface, vec3(1.), .87*band(y,.48,.059));
   surface = mix(surface, vec3(1.), .8*band(x,-.69,.035));
-  surface = mix(surface, vec3(1.), .78*band(y,-.82,.16));
+  surface = mix(surface, vec3(1.), (dark ? .45 : .78)*band(y,-.82,.16));
   surface += vec3(.32)*band(x,.16,.042)*band(y,-.39,.6);
   surface = mix(surface, ink, .7*edge);
   surface += band(facing,.24,.10)*vec3(.45,.59,.62);
@@ -169,10 +169,11 @@ export function createGlass(canvas: HTMLCanvasElement) {
   const size = gl.getUniformLocation(program, "size");
   const time = gl.getUniformLocation(program, "time");
   const portrait = gl.getUniformLocation(program, "portrait");
+  const dark = gl.getUniformLocation(program, "dark");
   const pairs = gl.getUniformLocation(program, "pairs");
   const points = new Float32Array(strands.length * 8);
 
-  const draw = (seconds: number) => {
+  const draw = (seconds: number, darkMode: boolean) => {
     const { width, height } = canvas;
     const rotate = canvas.clientWidth <= 688;
     const aspect = rotate ? width / height : height / width;
@@ -208,6 +209,7 @@ export function createGlass(canvas: HTMLCanvasElement) {
     gl.uniform2f(size, width, height);
     gl.uniform1f(time, seconds);
     gl.uniform1i(portrait, Number(rotate));
+    gl.uniform1i(dark, Number(darkMode));
     gl.uniform4fv(pairs, points);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

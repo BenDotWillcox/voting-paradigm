@@ -4,6 +4,7 @@ import * as React from "react";
 import { Pause, Play } from "lucide-react";
 
 import { useReducedMotion } from "@/components/story/chart";
+import { observeThemeChanges } from "@/lib/canvas-color";
 import { createGlass, drops, strands } from "./liquid-glass";
 import { MarginDrips } from "./margin-drips";
 import styles from "./essay.module.css";
@@ -44,7 +45,7 @@ function Filaments() {
           <stop offset=".18" stopColor="var(--ice)" />
           <stop offset=".57" stopColor="var(--sky)" />
           <stop offset=".81" stopColor="var(--lilac)" />
-          <stop offset=".94" stopColor="var(--story-ink)" />
+          <stop offset=".94" stopColor="var(--glass-ink)" />
           <stop offset="1" stopColor="var(--ice)" />
         </radialGradient>
       </defs>
@@ -86,6 +87,7 @@ export function TitleArtwork() {
   React.useEffect(() => {
     const element = canvas.current;
     if (!element) return;
+    let dark = document.documentElement.classList.contains("dark");
     let glass = createGlass(element);
 
     let frame = 0;
@@ -99,7 +101,7 @@ export function TitleArtwork() {
       const width = Math.round(w * ratio), height = Math.round(h * ratio);
       if (element.width !== width) element.width = width;
       if (element.height !== height) element.height = height;
-      glass.draw(clock.current);
+      glass.draw(clock.current, dark);
       if (!element.dataset.ready) element.dataset.ready = "true";
     };
 
@@ -146,6 +148,10 @@ export function TitleArtwork() {
       update();
     });
     resize.observe(element);
+    const stopThemeObserver = observeThemeChanges(() => {
+      dark = document.documentElement.classList.contains("dark");
+      update();
+    });
     window.addEventListener("scroll", onScroll, { passive: true });
     element.addEventListener("webglcontextlost", lost);
     element.addEventListener("webglcontextrestored", restored);
@@ -154,6 +160,7 @@ export function TitleArtwork() {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       resize.disconnect();
+      stopThemeObserver();
       element.removeEventListener("webglcontextlost", lost);
       element.removeEventListener("webglcontextrestored", restored);
       document.removeEventListener("visibilitychange", update);

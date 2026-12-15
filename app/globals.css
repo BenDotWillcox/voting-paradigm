@@ -30,6 +30,15 @@
   --dd-ink: #464a3b;
   --dd-ink-soft: #6a6e5c;
   --dd-warn: #8a5a00;
+  --dd-led-off: #c9cfd2;
+  --dd-plate: #ffffff;
+  --dd-map-line: #454545;
+  --dd-map-active: #17708c;
+  --dd-grid: 217 222 225;
+  --dd-land: #f1f3ea;
+  --dd-silhouette: #e7eadb;
+  --dd-water: #d4eff3;
+  --dd-water-dot: rgb(0 131 143 / 45%);
   --dd-map-derived: #00838f;
   --dd-map-recorded: #a445a2;
   --dd-map-exclave: #b45309;
@@ -56,6 +65,39 @@
   background: var(--background);
   color: var(--foreground);
   accent-color: var(--dd-olive-deep);
+}
+
+/* Keep the data colors and black-on-white selection marks on the land.
+   Controls, the water around the map and the grid follow the board. */
+.dark .districts-ui:not(.dd-home-card) {
+  color-scheme: dark;
+  --dd-board: #111612;
+  --dd-board-soft: #19211c;
+  --dd-steel: #414e46;
+  --dd-stone: #293329;
+  --dd-ink: #edf1e8;
+  --dd-ink-soft: #bcc7b7;
+  --dd-olive: #adbc56;
+  --dd-olive-deep: #d2df7b;
+  --dd-warn: #ffd274;
+  --dd-select: #184755;
+  --dd-select-edge: #79c9df;
+  --dd-hover: #22383b;
+  --dd-led-off: #546258;
+  --dd-plate: #141d1e;
+  --dd-grid: 44 58 59;
+  --dd-land: #bdcbbd;
+  --dd-silhouette: #b5c3af;
+  --dd-water: #8bbac8;
+  --dd-water-dot: rgb(73 213 230 / 75%);
+  --dd-map-line: #d7e0d9;
+  --dd-map-active: #91e4ff;
+  --dd-map-derived: #5cd4df;
+  --dd-map-recorded: #f699ed;
+  --dd-map-exclave: #ffbf71;
+  --card: #1d2620;
+  --popover: #242f28;
+  --input: #65756a;
 }
 
 /* The districting home card follows the home page's theme. Its land stays
@@ -127,10 +169,10 @@
   }
   .dd-instrument::before, .dd-chapter::before { --dd-bracket: var(--dd-olive); inset: 0; }
   .dd-rail { display: contents; }
-  .dd-primary { order: 1; display: flex; flex-direction: column; gap: 0.875rem; padding: 1rem 1rem 1.125rem; background: #ffffff; }
+  .dd-primary { order: 1; display: flex; flex-direction: column; gap: 0.875rem; padding: 1rem 1rem 1.125rem; background: var(--card); }
   .dd-stage { order: 2; display: flex; flex-direction: column; min-width: 0; border-block: 1px solid var(--dd-steel); }
-  .dd-explore { order: 3; padding: 1rem; background: #ffffff; }
-  .dd-secondary { order: 4; display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem; background: #ffffff; }
+  .dd-explore { order: 3; padding: 1rem; background: var(--card); }
+  .dd-secondary { order: 4; display: flex; flex-direction: column; gap: 0.625rem; padding: 1rem; background: var(--card); }
   .dd-explore + .dd-secondary { padding-top: 0; }
   @media (min-width: 1024px) {
     .dd-instrument {
@@ -144,7 +186,7 @@
       min-height: 0;
       overflow-y: auto;
       border-right: 1px solid var(--dd-steel);
-      background: #ffffff;
+      background: var(--card);
       scrollbar-width: thin;
       scrollbar-gutter: stable;
     }
@@ -181,10 +223,11 @@
   /* The header's jump past the walkthrough to the finished maps. */
   .dd-jump { display: inline-flex; width: fit-content; align-items: center; gap: 0.5rem; margin-top: 0.25rem; padding: 0.55rem 1rem; border: 1px solid var(--dd-select-edge); border-radius: var(--radius); background: var(--dd-select); font-size: 0.9375rem; font-weight: 600; line-height: 1.2; color: var(--dd-ink); box-shadow: 0 4px 14px -10px rgb(70 74 59 / 0.6); transition: background-color 150ms ease, border-color 150ms ease; }
   .dd-jump:hover { border-color: var(--dd-ink-soft); background: #c4f1fd; }
+  .dark .dd-jump:hover { background: #225969; }
   .dd-jump:focus-visible { outline: 2px solid var(--dd-ink); outline-offset: 2px; }
 
   /* Indicator lights: off, on (lit) and busy (pulsing while a plan loads). */
-  .dd-led { display: inline-block; flex: none; width: 0.4375rem; height: 0.4375rem; border-radius: 1px; background: #c9cfd2; }
+  .dd-led { display: inline-block; flex: none; width: 0.4375rem; height: 0.4375rem; border-radius: 1px; background: var(--dd-led-off); }
   .dd-led[data-state="on"] { background: var(--dd-signal); box-shadow: 0 0 0 1px var(--dd-olive), 0 0 7px 1px rgb(254 230 67 / 0.9); }
   .dd-led[data-state="busy"] { background: var(--dd-signal); box-shadow: 0 0 0 1px var(--dd-olive); animation: dd-led-pulse 0.9s ease-in-out infinite; }
 
@@ -215,8 +258,8 @@
     color: var(--dd-ink-soft);
     transition: background-color 150ms, color 150ms, box-shadow 150ms;
   }
-  .dd-segment::before { content: ""; width: 0.3125rem; height: 0.3125rem; flex: none; border-radius: 1px; background: #c9cfd2; transition: background-color 150ms; }
-  .dd-segment:hover { color: var(--dd-ink); background: #ffffff; }
+  .dd-segment::before { content: ""; width: 0.3125rem; height: 0.3125rem; flex: none; border-radius: 1px; background: var(--dd-led-off); transition: background-color 150ms; }
+  .dd-segment:hover { color: var(--dd-ink); background: var(--card); }
   .dd-segment[aria-pressed="true"], .dd-segment-selected {
     background: var(--dd-select);
     color: var(--dd-ink);
@@ -232,15 +275,15 @@
     height: 2.25rem;
     width: 100%;
     min-width: 0;
-    border: 1px solid var(--dd-steel);
+    border: 1px solid var(--input);
     border-radius: 3px;
-    background-color: #ffffff;
+    background-color: var(--card);
     padding-inline: 0.625rem;
     font-size: 0.8125rem;
     font-weight: 400;
     color: var(--dd-ink);
   }
-  .dd-input::placeholder { color: #8b8f7d; }
+  .dd-input::placeholder { color: var(--dd-ink-soft); }
   .dd-input:hover:not(:disabled) { border-color: var(--dd-select-edge); }
   .dd-input:focus-visible { outline: 2px solid var(--dd-olive-deep); outline-offset: -1px; }
   .dd-input:disabled { opacity: 0.45; }
@@ -252,10 +295,15 @@
     background-repeat: no-repeat;
     background-size: 0.875rem;
   }
+  .dark select.dd-input {
+    background-image: none;
+    appearance: auto;
+    padding-right: 0.5rem;
+  }
   .dd-chip {
     border: 1px solid var(--dd-steel);
     border-radius: 2px;
-    background: #ffffff;
+    background: var(--card);
     padding: 0.25rem 0.5rem;
     font-size: 0.6875rem;
     font-weight: 500;
@@ -273,6 +321,7 @@
     font-size: 0.75rem;
     color: var(--dd-ink);
   }
+  .dark .dd-notice { background: #382f17; border-color: #7e7039; border-left-color: var(--dd-signal); }
 
   .dd-readout-strip {
     display: grid;
@@ -292,7 +341,7 @@
     .dd-readout-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
-  .dd-disclosure { border: 1px solid var(--dd-steel); border-radius: 3px; background: #ffffff; }
+  .dd-disclosure { border: 1px solid var(--dd-steel); border-radius: 3px; background: var(--card); }
   .dd-disclosure > summary {
     display: flex;
     align-items: center;
@@ -343,7 +392,7 @@
     min-height: 3.25rem;
     padding: 0.5rem 0.75rem;
     border-bottom: 1px solid var(--dd-steel);
-    background: #ffffff;
+    background: var(--card);
   }
   .dd-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem; min-width: 0; font-family: var(--dd-mono); font-size: 0.75rem; }
   .dd-crumb { border-radius: 2px; padding: 0.25rem 0.4375rem; font-weight: 500; color: var(--dd-ink-soft); }
@@ -360,9 +409,9 @@
     height: 2rem;
     min-width: 2rem;
     padding-inline: 0.625rem;
-    border: 1px solid var(--dd-steel);
+    border: 1px solid var(--input);
     border-radius: 3px;
-    background: #ffffff;
+    background: var(--card);
     font-family: var(--dd-mono);
     font-size: 0.6875rem;
     font-weight: 500;
@@ -392,14 +441,15 @@
     overflow: hidden;
     border-radius: 2px;
     background:
-      linear-gradient(to right, rgb(217 222 225 / 0.7) 1px, transparent 1px) 0 0 / 100px 100px,
-      linear-gradient(to bottom, rgb(217 222 225 / 0.7) 1px, transparent 1px) 0 0 / 100px 100px,
-      linear-gradient(to right, rgb(217 222 225 / 0.32) 1px, transparent 1px) 0 0 / 20px 20px,
-      linear-gradient(to bottom, rgb(217 222 225 / 0.32) 1px, transparent 1px) 0 0 / 20px 20px,
-      #ffffff;
+      linear-gradient(to right, rgb(var(--dd-grid) / 0.7) 1px, transparent 1px) 0 0 / 100px 100px,
+      linear-gradient(to bottom, rgb(var(--dd-grid) / 0.7) 1px, transparent 1px) 0 0 / 100px 100px,
+      linear-gradient(to right, rgb(var(--dd-grid) / 0.32) 1px, transparent 1px) 0 0 / 20px 20px,
+      linear-gradient(to bottom, rgb(var(--dd-grid) / 0.32) 1px, transparent 1px) 0 0 / 20px 20px,
+      var(--dd-plate);
     box-shadow: 0 1px 2px rgb(70 74 59 / 0.12), 0 10px 24px -18px rgb(70 74 59 / 0.5);
   }
   .dd-map-frame[data-frame="national"] { aspect-ratio: 1000 / 650; }
+  .dd-map-frame:has(:focus-visible) { outline: 2px solid var(--dd-olive-deep); outline-offset: 2px; }
   .dd-map-frame::before { --dd-bracket: var(--dd-ink); --dd-arm: 12px; inset: 5px; opacity: 0.55; }
   .dd-map-frame::after {
     content: "";
@@ -474,7 +524,7 @@
     pointer-events: none;
     border: 1px solid var(--dd-steel);
     border-radius: 2px;
-    background: rgb(255 255 255 / 0.92);
+    background: color-mix(in srgb, var(--popover) 92%, transparent);
     padding: 0.25rem 0.5rem;
     font-family: var(--dd-mono);
     font-size: 0.6875rem;
@@ -487,16 +537,16 @@
     gap: 0.4375rem;
     padding: 0.625rem 0.875rem;
     border-top: 1px solid var(--dd-steel);
-    background: #ffffff;
+    background: var(--card);
     font-size: 0.6875rem;
     line-height: 1.45;
     color: var(--dd-ink-soft);
   }
   .dd-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 1.125rem; }
   .dd-legend-item { display: inline-flex; align-items: center; gap: 0.4375rem; color: var(--dd-ink); }
-  .dd-swatch { flex: none; width: 1.5rem; height: 0; border-top: 1.5px solid #454545; }
+  .dd-swatch { flex: none; width: 1.5rem; height: 0; border-top: 1.5px solid var(--dd-map-line); }
   .dd-swatch[data-kind="state"] { border-top-width: 2.5px; }
-  .dd-swatch[data-kind="district"] { border-top-width: 1px; border-top-color: rgb(69 69 69 / 0.6); }
+  .dd-swatch[data-kind="district"] { border-top-width: 1px; opacity: 0.6; }
   .dd-swatch[data-kind="county"] { border-top-style: dotted; border-top-width: 2px; opacity: 0.75; }
   .dd-swatch[data-kind="enacted"] { border-top-style: dashed; border-top-width: 2.5px; }
   .dd-swatch[data-kind="derived"] { border-top-style: dotted; border-top-width: 2px; border-top-color: var(--dd-map-derived); }
@@ -513,7 +563,7 @@
     scroll-margin-top: 1rem;
     border: 1px solid var(--dd-steel);
     border-radius: 3px;
-    background: #ffffff;
+    background: var(--card);
     box-shadow: 0 1px 0 rgb(70 74 59 / 0.06), 0 18px 40px -28px rgb(70 74 59 / 0.45);
   }
   .dd-chapter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.875rem; padding: 0.875rem 1rem; border-bottom: 1px solid var(--dd-steel); }
@@ -543,6 +593,9 @@
   .dd-stage-badge { position: absolute; z-index: 7; top: 1.25rem; right: 1.25rem; pointer-events: none; }
   .dd-badge[data-phase="before"] { background: var(--dd-ink-soft); }
   .dd-badge[data-phase="after"] { background: var(--dd-olive-deep); }
+  .dark .dd-badge { background: #363e31; }
+  .dark .dd-badge[data-phase="before"] { background: #39443e; color: var(--dd-ink); }
+  .dark .dd-badge[data-phase="after"] { background: #495210; }
   .dd-fade-in { animation: dd-fade-in 380ms ease both; }
   /* The block graph growing out of its blocks, then the blocks receding behind it. */
   .dd-graph-hold .dd-grow { opacity: 0; }
@@ -555,7 +608,7 @@
     padding: 0.75rem;
     border: 1px solid var(--dd-steel);
     border-radius: 3px;
-    background: rgb(255 255 255 / 0.95);
+    background: color-mix(in srgb, var(--popover) 96%, transparent);
     box-shadow: 0 6px 18px -12px rgb(70 74 59 / 0.5);
   }
   @media (min-width: 1024px) {
@@ -752,29 +805,29 @@
 }
 
 .dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
+  --background: oklch(0.174 0.032 262);
+  --foreground: oklch(0.97 0.008 248);
+  --card: oklch(0.225 0.036 261);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.257 0.039 261);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.84 0.085 242);
+  --primary-foreground: var(--background);
+  --secondary: oklch(0.315 0.043 258);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.287 0.037 260);
+  --muted-foreground: oklch(0.784 0.029 254);
+  --accent: oklch(0.355 0.066 252);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.782 0.139 20);
+  --border: oklch(0.38 0.037 257);
+  --input: oklch(0.52 0.041 255);
+  --ring: var(--primary);
+  --chart-1: oklch(0.76 0.131 251);
+  --chart-2: oklch(0.79 0.148 163);
+  --chart-3: oklch(0.824 0.15 79);
+  --chart-4: oklch(0.765 0.141 304);
+  --chart-5: oklch(0.77 0.15 14);
   --sidebar: oklch(0.208 0.042 265.755);
   --sidebar-foreground: oklch(0.984 0.003 247.858);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -1081,11 +1134,13 @@
   --story-accent: var(--muted-foreground);
 }
 
-/* Dark mode's own sequential steps for the walkthrough: on a dark page more
- * magnitude reads brighter, so the blue ramp runs the other way. The steps
- * the page uses (100-500, 700) pass the ordinal checks against the dark
- * surface; 600, unused here, sits between 500 and 700. */
 .dark .story.liquid-story {
+  --story-axis: #8196b4;
+  --story-empty: #8d9099;
+}
+
+/* Both the study and essay use brighter blues for larger values in dark mode. */
+.dark .story:is(.liquid-story, .liquid-essay) {
   --story-seq-100: #184f95;
   --story-seq-200: #256abf;
   --story-seq-300: #3987e5;
@@ -1226,19 +1281,22 @@
 .dark .story[data-story-theme="apportionment"] {
   --story-page: #141312;
   --story-surface: #1b1a18;
+  --story-grid: #423f3a;
+  --story-axis: #857d70;
+  --story-muted: #b1aca2;
   --story-accent: #8fb4ea;
-  --story-seat: #6f6a60;
-  --story-seat-focus: #8fb4ea;
-  --story-seat-added: #455368;
-  --story-rule: rgb(143 180 234 / 0.16);
+  --story-seat: #857d70;
+  --story-seat-focus: #a7ceff;
+  --story-seat-added: #58759b;
+  --story-rule: rgb(143 180 234 / 0.27);
 
   /* Dark mode is its own ramp: near-average states recede, extremes glow. */
-  --gap-neutral: #2b2926;
+  --gap-neutral: #45423e;
   --gap-neutral-ink: #f3f2ee;
   --gap-fewer-3: #5fc0b6;
   --gap-fewer-2: #2a716b;
-  --gap-fewer-1: #203f3b;
-  --gap-more-1: #4a2e20;
+  --gap-fewer-1: #27534f;
+  --gap-more-1: #643f2c;
   --gap-more-2: #a1552f;
   --gap-more-3: #e08a5c;
   --gap-fewer-3-ink: #1c1b19;
@@ -1370,10 +1428,10 @@
   --mi-surface: #141619;
   --mi-ink: #eceef0;
   --mi-ink-2: #b9bec5;
-  --mi-muted: #8c929a;
-  --mi-rule: rgb(236 238 240 / 0.14);
-  --mi-grid: rgb(236 238 240 / 0.05);
-  --mi-wash: rgb(236 238 240 / 0.06);
+  --mi-muted: #a1aab6;
+  --mi-rule: rgb(236 238 240 / 0.21);
+  --mi-grid: rgb(236 238 240 / 0.08);
+  --mi-wash: rgb(236 238 240 / 0.08);
 
   --mi-cand-a: #3987e5;
   --mi-cand-b: #e34f5f;
@@ -1391,6 +1449,7 @@
   --mi-body-4: #181b1a;
   --mi-island: #08090b;
   --mi-code: #08090b;
+  --mi-code-comment: #99a7b5;
 }
 
 /* The dark theme's tokens, for dark islands inside the light theme. */
@@ -1399,8 +1458,8 @@
   --mi-surface: #141619;
   --mi-ink: #eceef0;
   --mi-ink-2: #b9bec5;
-  --mi-muted: #8c929a;
-  --mi-rule: rgb(236 238 240 / 0.14);
+  --mi-muted: #a1aab6;
+  --mi-rule: rgb(236 238 240 / 0.21);
   --mi-wash: rgb(236 238 240 / 0.06);
   --mi-cand-a: #3987e5;
   --mi-cand-b: #e34f5f;
@@ -1438,6 +1497,25 @@
    drawn by sliding its single dash into view, then erased by sliding it on
    out the far end; strokes stay invisible until their turn so no round cap
    shows early. A faint paper grain lies over the whole layer. */
+.sk-paper {
+  --sk-graphite: #3c4252;
+  --sk-blue: var(--color-site-blue);
+  --sk-aqua: #14adbd;
+  --sk-rose: var(--color-site-rose);
+  --sk-sun: #f0a53a;
+  --sk-violet: var(--color-site-violet);
+  --sk-green: #3fae6a;
+}
+.dark .sk-paper {
+  --sk-graphite: #b0c3dc;
+  --sk-blue: #72acff;
+  --sk-aqua: #57d9e1;
+  --sk-rose: #ff87af;
+  --sk-sun: var(--color-site-sun);
+  --sk-violet: #ad98ff;
+  --sk-green: #77db9d;
+}
+.dark .sk-paper::after { mix-blend-mode: screen; }
 .sk-paper::after {
   content: "";
   position: absolute;

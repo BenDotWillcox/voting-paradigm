@@ -50,7 +50,7 @@ function Districts({ state, side, fit, highlight }: { state: ExtremeState; side:
 }
 
 function Caption({ x, y, title, detail }: { x: number; y: number; title: string; detail: string }) {
-  return <text x={x} y={y} fill={MAP_COLORS.label}>
+  return <text x={x} y={y} fill="var(--dd-map-line)">
     <tspan fontSize={17} fontWeight={600}>{title}</tspan>
     <tspan x={x} dy={18} fontSize={12} fontFamily="var(--dd-mono)" fillOpacity={0.75}>{detail}</tspan>
   </text>;
@@ -146,12 +146,13 @@ function Callouts({ state, side, layout }: { state: ExtremeState; side: "compute
   return <g fontFamily="var(--dd-mono)">
     <path d={ring} fill="none" stroke={INK} strokeWidth={1.5} strokeDasharray="4 3" />
     {placed.map((note) => <path key={`leader-${note.key}`} d={`M${note.x.toFixed(1)} ${note.y.toFixed(1)}L${note.ax.toFixed(1)} ${note.ay.toFixed(1)}`}
-      stroke={INK} strokeOpacity={0.7} strokeWidth={0.9} />)}
+      stroke={INK} strokeOpacity={0.7} strokeWidth={0.9} className="dark:stroke-foreground" />)}
     {cities.map((city) => {
       const [x, y] = fit(city.point);
       return <circle key={city.name} cx={x} cy={y} r={city.name === focus.city ? 4.5 : 3.5} fill="#ffffff" stroke={INK} strokeWidth={1.6} />;
     })}
     {placed.map((note) => <text key={note.key} x={note.lx} y={note.ly} textAnchor={note.anchor} fontSize={12} fontWeight={note.strong ? 700 : 600}
+      className="dark:fill-foreground dark:stroke-[var(--dd-plate)]" paintOrder="stroke" strokeWidth={3}
       fill={note.key === "least" ? MAP_COLORS.selection : INK}>{note.text}</text>)}
   </g>;
 }
@@ -164,7 +165,7 @@ export function StatePair({ state }: { state: ExtremeState }) {
   return <>
     <Caption x={24} y={28} title="Computed" detail="House 435 · this method" />
     <Caption x={WIDTH / 2 + 24} y={28} title="Serving map" detail={`119th Congress · ${SERVING_MAP[state.stateFips]}`} />
-    <path d={`M${WIDTH / 2} 16V${HEIGHT - 16}`} stroke={MAP_COLORS.line} strokeOpacity={0.25} />
+    <path d={`M${WIDTH / 2} 16V${HEIGHT - 16}`} stroke="var(--dd-map-line)" strokeOpacity={0.25} />
     <Districts state={state} side="computed" fit={left.fit} highlight={least(state.computed.pp)} />
     <Districts state={state} side="enacted" fit={right.fit} highlight={state.callouts.leastCompact.index} />
     <Callouts state={state} side="computed" layout={left} />

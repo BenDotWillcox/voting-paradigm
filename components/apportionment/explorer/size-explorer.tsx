@@ -135,7 +135,7 @@ function MiniControl({
           tabIndex={visible ? 0 : -1}
           disabled={size <= SWEEP_START}
           onClick={() => onChange(size - 1)}
-          className="grid size-9 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"
+          className="grid size-9 place-items-center rounded-full hover:bg-story-page/15 disabled:opacity-40"
         >
           <Minus className="size-4" aria-hidden="true" />
         </button>
@@ -148,7 +148,7 @@ function MiniControl({
           tabIndex={visible ? 0 : -1}
           disabled={size >= SWEEP_STOP}
           onClick={() => onChange(size + 1)}
-          className="grid size-9 place-items-center rounded-full hover:bg-white/10 disabled:opacity-40"
+          className="grid size-9 place-items-center rounded-full hover:bg-story-page/15 disabled:opacity-40"
         >
           <Plus className="size-4" aria-hidden="true" />
         </button>

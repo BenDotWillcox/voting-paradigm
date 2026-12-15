@@ -124,7 +124,8 @@ export function StateTileMap({ seats, nationalAverage, size, className }: StateT
               className={cn(
                 "relative aspect-square rounded-[4px] font-sans text-[10px] font-semibold leading-none sm:text-xs",
                 "transition-[scale,box-shadow] duration-200 ease-out",
-                "hover:z-10 hover:scale-110 hover:shadow-md",
+                "hover:z-10 hover:scale-110 hover:shadow-md dark:hover:outline-1 dark:hover:outline-story-ink",
+                !selected && "dark:inset-ring dark:inset-ring-story-ink/20",
                 "focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-story-accent",
                 selected &&
                   "z-20 scale-115 shadow-lg ring-2 ring-story-ink ring-offset-2 ring-offset-story-page hover:scale-115"
@@ -191,7 +192,7 @@ function GapLegend({ nationalAverage, size }: { nationalAverage: number; size?: 
             role="listitem"
             aria-label={cls.label}
             title={cls.label}
-            className="h-2.5 flex-1 first:rounded-l-full last:rounded-r-full"
+            className="h-2.5 flex-1 first:rounded-l-full last:rounded-r-full dark:inset-ring dark:inset-ring-story-ink/20"
             style={{ background: `var(--gap-${cls.token})` }}
           />
         ))}

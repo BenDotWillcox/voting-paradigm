@@ -12,14 +12,16 @@
   top: 0;
   height: 100%;
   width: min(var(--reader-left), 34rem);
-  background: linear-gradient(90deg, #b5e3ed32, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ice) 20%, transparent), transparent);
 }
 
 .drips canvas:last-child {
   right: 0;
   width: min(var(--reader-right), 34rem);
-  background: linear-gradient(-90deg, #b5e3ed32, transparent);
+  background: linear-gradient(-90deg, color-mix(in srgb, var(--ice) 20%, transparent), transparent);
 }
+
+:global(.dark) .drips { opacity: 0.68; }
 
 @media print {
   .drips { display: none; }

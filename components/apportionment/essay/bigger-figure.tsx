@@ -196,7 +196,8 @@ export function EnvelopeChart({
           <path d={line((c) => c.high)} fill="none" stroke="var(--gap-more-3)" strokeWidth={1.5} />
           <path d={line((c) => c.low)} fill="none" stroke="var(--gap-fewer-3)" strokeWidth={1.5} />
         </g>
-        <g style={{ opacity: drawn ? 1 : 0, transition: "opacity 400ms ease" }} fontSize={compact ? 11 : 12}>
+        <g style={{ opacity: drawn ? 1 : 0, transition: "opacity 400ms ease" }} fontSize={compact ? 11 : 12}
+          stroke={INK.surface} strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
           <text x={x(1100)} y={y(settledHigh) - 8} fill="var(--gap-more-3)" fontWeight={600}>
             Highest state average
           </text>

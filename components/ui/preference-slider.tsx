@@ -68,10 +68,20 @@ export function PreferenceSlider({
   // Determine intensity class based on value
   const getIntensityClass = () => {
     const absValue = Math.abs(actualValue);
-    if (absValue <= 2) return "bg-gray-100 text-gray-800";
-    if (absValue <= 5) return actualValue < 0 ? "bg-indigo-100 text-indigo-800" : "bg-purple-100 text-purple-800";
-    if (absValue <= 8) return actualValue < 0 ? "bg-indigo-200 text-indigo-800" : "bg-purple-200 text-purple-800";
-    return actualValue < 0 ? "bg-indigo-300 text-indigo-900" : "bg-purple-300 text-purple-900";
+    if (absValue <= 2) return "bg-muted text-foreground";
+    if (absValue <= 5) {
+      return actualValue < 0
+        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200"
+        : "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-200";
+    }
+    if (absValue <= 8) {
+      return actualValue < 0
+        ? "bg-indigo-200 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-100"
+        : "bg-purple-200 text-purple-800 dark:bg-purple-900 dark:text-purple-100";
+    }
+    return actualValue < 0
+      ? "bg-indigo-300 text-indigo-900 dark:bg-indigo-700 dark:text-white"
+      : "bg-purple-300 text-purple-900 dark:bg-purple-700 dark:text-white";
   };
 
   return (
@@ -86,7 +96,7 @@ export function PreferenceSlider({
 
         <div className="flex justify-between mt-6">
           <div className="text-sm font-medium flex flex-col items-center gap-2 w-20">
-            {firstIcon && <div className="text-indigo-600 text-2xl">{firstIcon}</div>}
+            {firstIcon && <div className="text-indigo-600 dark:text-indigo-300 text-2xl">{firstIcon}</div>}
             <div className="text-center">{firstOption}</div>
             <span className="block text-muted-foreground">-10</span>
           </div>
@@ -94,9 +104,9 @@ export function PreferenceSlider({
           <div className="flex-1 flex items-center justify-center">
             <div
               className={cn(
-                "transition-all duration-300 ease-in-out transform rounded-full px-4 py-2 font-medium text-center",
+                "motion-safe:transition-transform duration-300 ease-in-out rounded-full px-4 py-2 font-medium text-center",
                 getIntensityClass(),
-                animateValue ? "scale-125" : "scale-100",
+                animateValue && "motion-safe:scale-125",
               )}
             >
               {actualValue}
@@ -104,7 +114,7 @@ export function PreferenceSlider({
           </div>
 
           <div className="text-sm font-medium flex flex-col items-center gap-2 w-20">
-            {secondIcon && <div className="text-purple-600 text-2xl">{secondIcon}</div>}
+            {secondIcon && <div className="text-purple-600 dark:text-purple-300 text-2xl">{secondIcon}</div>}
             <div className="text-center">{secondOption}</div>
             <span className="block text-muted-foreground">+10</span>
           </div>

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { SiteMark } from "@/components/site-mark";
+import { ThemeMenu } from "@/components/theme-menu";
 import { SITE_NAME } from "@/lib/site";
 import { hemicycleLayout } from "@/lib/story/hemicycle";
 import { cn } from "@/lib/utils";
@@ -136,6 +137,7 @@ export default function Header() {
             <span>{SITE_NAME}</span>
           </Link>
           <DemoNav key={pathname} current={current} />
+          <ThemeMenu className={styles.theme} />
         </div>
       </div>
     </header>

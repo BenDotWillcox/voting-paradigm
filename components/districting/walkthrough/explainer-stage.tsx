@@ -3,6 +3,7 @@
 import * as React from "react";
 
 import { useReducedMotion } from "@/components/story/chart";
+import { observeThemeChanges, resolveCssColor } from "@/lib/canvas-color";
 import { BLOCK_MAP_HEIGHT as HEIGHT, BLOCK_MAP_WIDTH as WIDTH } from "@/lib/block-map-projection";
 import type { BlockMapProjection } from "@/lib/block-map-projection";
 import { interpolateView, type ExplainerPoints } from "@/lib/districting-explainer";
@@ -123,7 +124,7 @@ export function ExplainerStage({ projection, bounds, startBounds, padding = 0.12
       return;
     }
     for (let pass = 0; pass < 2; pass++) {
-      context.fillStyle = pass === 0 ? "rgba(0, 131, 143, 0.45)" : "rgba(70, 74, 59, 0.45)";
+      context.fillStyle = pass === 0 ? resolveCssColor(canvas, "--dd-water-dot") : "rgba(70, 74, 59, 0.45)";
       for (let i = 0; i < points.count; i++) {
         if ((points.waterOnly[i] === 1) !== (pass === 0)) continue;
         const x = world[i * 2] * view.k + view.x, y = world[i * 2 + 1] * view.k + view.y;
@@ -168,7 +169,8 @@ export function ExplainerStage({ projection, bounds, startBounds, padding = 0.12
     if (!canvas) return;
     const observer = new ResizeObserver(() => draw());
     observer.observe(canvas);
-    return () => observer.disconnect();
+    const stopThemeWatch = observeThemeChanges(draw);
+    return () => { observer.disconnect(); stopThemeWatch(); };
   }, [draw]);
 
   return (

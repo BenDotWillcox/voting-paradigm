@@ -5,7 +5,14 @@
   --ink:#0d0f12; --quiet:#4a5765; --line:#b7c8db; --sheet:#eaf1f8; --rule:#cfdcea;
   --teal:#0c766d; --gold:#a9690e; --taper:#496984; --rose:#b15d54;
   --yes:#16836b; --no:#b15d54; --equal:#87938f;
-  overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; color:var(--ink);
+  --paper:#fff; --sheet-border:#222; --mark:#111; --oval:#333; --caption:#444;
+  overflow:hidden; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink);
+}
+:global(.dark) .card {
+  --ink:#eef2f6; --quiet:#bfcedb; --line:#40556a; --sheet:#141c25; --rule:#223142;
+  --teal:#6ad9c0; --gold:#f2c578; --taper:#a9cfff; --rose:#f4a497;
+  --yes:#95c9ff; --no:#deaff8; --equal:#c3cfcc;
+  --paper:#1d2733; --sheet-border:#8298ac; --mark:var(--ink); --oval:var(--ink); --caption:var(--quiet);
 }
 
 /* Answer sheet. */
@@ -14,15 +21,15 @@
   background:repeating-linear-gradient(to bottom, transparent 0 27px, var(--rule) 27px 28px), var(--sheet);
 }
 .timingMarks { position:absolute; left:0; top:16px; bottom:12px; width:6px; opacity:.85; background:repeating-linear-gradient(to bottom, var(--ink) 0 6px, transparent 6px 28px); }
-.status { flex-shrink:0; border:1px solid var(--ink); border-radius:999px; background:#fff; padding:2px 9px; font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:11px; letter-spacing:.04em; }
-.ballotRow { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-top:14px; padding:8px 10px; border:1px solid #222; background:#fff; font-family:Arial,Helvetica,sans-serif; font-size:11px; }
-.ballotLabel { font-weight:700; padding-right:10px; border-right:1px solid #222; }
+.status { flex-shrink:0; border:1px solid var(--ink); border-radius:999px; background:var(--paper); padding:2px 9px; font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:11px; letter-spacing:.04em; }
+.ballotRow { display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; margin-top:14px; padding:8px 10px; border:1px solid var(--sheet-border); background:var(--paper); font-family:Arial,Helvetica,sans-serif; font-size:11px; }
+.ballotLabel { font-weight:700; padding-right:10px; border-right:1px solid var(--sheet-border); }
 .choice { display:inline-flex; align-items:center; gap:7px; }
-.oval { position:relative; display:block; width:24px; height:12px; border:1px solid #333; border-radius:50%; overflow:hidden; }
-.mark { position:absolute; inset:-1px; border-radius:50%; background:#111; clip-path:inset(0 100% 0 0); }
+.oval { position:relative; display:block; width:24px; height:12px; border:1px solid var(--oval); border-radius:50%; overflow:hidden; }
+.mark { position:absolute; inset:-1px; border-radius:50%; background:var(--mark); clip-path:inset(0 100% 0 0); }
 .marked { animation:pencil .45s ease-out forwards; }
 .marked.still { animation:none; clip-path:inset(0 0 0 0); }
-.voteNote { margin-left:auto; font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:#444; }
+.voteNote { margin-left:auto; font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:var(--caption); }
 @keyframes pencil { to { clip-path:inset(0 0 0 0); } }
 
 .edge { display:block; height:3px; background:linear-gradient(90deg, var(--ink) 0, var(--ink) 18%, var(--teal) 42%, var(--taper) 62%, var(--gold) 82%, var(--rose) 100%); }
@@ -32,6 +39,8 @@
   position:relative; isolation:isolate; margin:0; padding:14px 20px 14px;
   background:linear-gradient(to bottom, #f3f7f6, #f7f6ef);
 }
+:global(.dark) .field { background:linear-gradient(to bottom,#13201d,#141d1a); }
+:global(.dark) .field::before { opacity:.32; }
 .field::before {
   content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
   background:
@@ -50,7 +59,11 @@
 .markerLabel { fill:var(--quiet); font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:9px; }
 .area { fill:color-mix(in srgb,var(--c) 14%,transparent); transition:fill .3s; }
 .curve { fill:none; stroke:var(--c); stroke-width:2.6; stroke-linejoin:round; transition:stroke .3s; }
-.peak { fill:var(--c); stroke:#fff; stroke-width:2; transition:fill .3s; }
+.peak { fill:var(--c); stroke:var(--paper); stroke-width:2; transition:fill .3s; }
+:global(.dark) .ghosts { opacity:.3; }
+:global(.dark) .ghost { opacity:.35; }
+:global(.dark) .marker { opacity:.7; }
+:global(.dark) .markerLabel { fill:var(--ink); transform:translateY(-6px); }
 .tick { fill:var(--quiet); font-size:10px; font-variant-numeric:tabular-nums; }
 
 .readout { display:flex; justify-content:space-between; gap:8px; margin-top:2px; font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace; font-size:10.5px; color:var(--quiet); font-variant-numeric:tabular-nums; }
@@ -64,6 +77,7 @@
 .stripTrack { position:relative; left:50%; display:flex; gap:.25rem; width:max-content; transition:transform .6s cubic-bezier(.2,.7,.2,1); }
 .thumb { flex:none; width:3rem; height:1.6rem; padding:2px; border:1px solid color-mix(in srgb,var(--c) 25%,transparent); border-radius:4px; background:#fffc; transition:border-color .3s, box-shadow .3s; }
 .thumb path { fill:none; stroke:var(--c); stroke-width:14; stroke-linejoin:round; opacity:.75; }
+:global(.dark) .thumb { background:var(--sheet); }
 .thumb.current { border-color:var(--c); box-shadow:0 0 0 1.5px var(--c); }
 .tally { margin:8px 0 0; text-align:center; font-size:11px; color:var(--quiet); font-variant-numeric:tabular-nums; }
 .tally span { font-weight:600; }

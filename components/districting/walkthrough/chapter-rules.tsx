@@ -5,12 +5,12 @@ import type { ExplainerStats } from "@/lib/districting-explainer";
 import { NextChapterButton } from "./chapter-console";
 
 const number = (value: number) => value.toLocaleString();
-const INK = "#464a3b";
+const INK = "var(--dd-ink)";
 const color = (district: number) => blockDistrictColor(district, "26");
 
 function Mark({ x, y, ok }: { x: number; y: number; ok: boolean }) {
   return <g transform={`translate(${x} ${y})`}>
-    <circle r={6.5} fill="#ffffff" stroke={INK} strokeWidth={1.4} />
+    <circle r={6.5} fill="var(--card)" stroke={INK} strokeWidth={1.4} />
     <path d={ok ? "M-3 0.2l2 2.2 4-4.4" : "M-2.6-2.6l5.2 5.2M2.6-2.6l-5.2 5.2"} fill="none" stroke={INK} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
   </g>;
 }
@@ -24,12 +24,12 @@ function RuleArt({ rule }: { rule: number }) {
       <path d="M2 14h68" stroke={INK} strokeWidth={1.2} strokeDasharray="3 2" />
     </>}
     {rule === 2 && <>
-      <path d="M10 8h40l10 14-6 22H14L6 26z" fill="#f1f3ea" stroke={INK} strokeWidth={1.2} />
+      <path d="M10 8h40l10 14-6 22H14L6 26z" fill="var(--dd-stone)" stroke={INK} strokeWidth={1.2} />
       <path d="M38 4L26 48" stroke={INK} strokeWidth={1.2} strokeDasharray="3 2.5" />
       <Mark x={58} y={42} ok={false} />
     </>}
     {rule === 3 && Array.from({ length: 12 }, (_, i) => <rect key={i} x={8 + (i % 4) * 14} y={6 + Math.floor(i / 4) * 14} width={14} height={14}
-      fill={color([0, 0, 3, 3, 0, 5, 5, 3, 5, 5, 5, 3][i])} stroke="#ffffff" strokeWidth={1} />)}
+      fill={color([0, 0, 3, 3, 0, 5, 5, 3, 5, 5, 5, 3][i])} stroke="var(--card)" strokeWidth={1} />)}
     {rule === 4 && <>
       <path d="M4 14q8-8 18-2t8 14-6 12-14 2T4 14z" fill={color(4)} />
       <Mark x={18} y={46} ok />

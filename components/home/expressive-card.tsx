@@ -150,7 +150,9 @@ export function ExpressiveCard({ demo }: { demo: ShowcaseDemo }) {
         <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img"
           aria-label={`${voter.label}'s rate curve: ideal ${pct(voter.ideal)}, accepts ${pct(voter.approval_min)} to ${pct(Math.min(voter.approval_max, 100))}. Their yes/no ballot: ${VOTE_TEXT[voter.binary_vote].toLowerCase()}.`}>
           <line x1={LEFT} x2={RIGHT} y1={BOTTOM} y2={BOTTOM} className={styles.axis} />
-          {ghosts.map((ghost) => <path key={ghost.id} d={ghost.d} className={cn(styles.ghost, styles[ghost.vote])} />)}
+          <g className={styles.ghosts}>
+            {ghosts.map((ghost) => <path key={ghost.id} d={ghost.d} className={cn(styles.ghost, styles[ghost.vote])} />)}
+          </g>
           {[{ rate: sample.proposal, label: "Yes 4.40" }, { rate: sample.status_quo, label: "No 4.55" }].map(({ rate, label }, index) => (
             <g key={label}>
               <line x1={px(rate)} x2={px(rate)} y1={TOP - 4} y2={BOTTOM} className={styles.marker} />
