@@ -162,12 +162,12 @@ const demos: Demo[] = [
   },
   {
     number: 8,
-    title: "Human Rights Tech Tree",
+    title: "The Human Capability Tree",
     description:
-      "A thought experiment that maps human rights onto a tech tree. The essay considers where countries stand today and the tradeoffs between an “artificial” fix for a node and a lasting solution to the underlying problem.",
+      "Who can afford to keep the lights on? Who can cast a vote? I’m exploring how those capabilities spread and what makes them last.",
     showcase: [],
-    href: null,
-    status: "planned",
+    href: "/capabilities",
+    status: "in-progress",
     readiness: 4,
     impressiveness: 8,
     Icon: GitBranch,
