@@ -7,7 +7,7 @@ import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
 import { routeQuestion } from "@/lib/liquid/essay/route";
 import type { RouterData } from "@/lib/liquid/essay/router-data";
 
-/** Figure 11: the zoo example is one of the targeted pairs, separate from the sampled voters. */
+/** Figure 10: the zoo example is one of the targeted pairs, separate from the sampled voters. */
 export function RoutingFigure({ router, number }: { router: RouterData; number: number }) {
   const category = new Map(router.categories.map((entry, i) => [entry.key, { ...entry, i }]));
   const parentOf = (key: string) => category.get(key)!.parent;
@@ -100,7 +100,7 @@ export function RoutingFigure({ router, number }: { router: RouterData; number: 
   );
 }
 
-/** Figure 12: compare the threshold from the essay against the rest of the recorded sweep. */
+/** Figure 11: compare the threshold from the essay against the rest of the recorded sweep. */
 export function ThresholdFigure({ router, number }: { router: RouterData; number: number }) {
   const rows: ThresholdRow[] = router.grid.map((row) => ({
     threshold: row.threshold,

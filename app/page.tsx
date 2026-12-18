@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { ApportionmentCard } from "@/components/home/apportionment-card";
 import { DistrictingCard } from "@/components/home/districting-card";
 import { ExpressiveCard } from "@/components/home/expressive-card";
+import { LiquidCard } from "@/components/home/liquid-card";
 import { MethodsCard } from "@/components/home/methods-card";
 import { DemoGrid } from "@/components/home/demo-grid";
 import { SketchBackdrop } from "@/components/home/sketch/sketch-backdrop";
@@ -23,24 +24,26 @@ import {
   type ShowcaseDemo,
 } from "@/components/home/demo-types";
 import { loadDistrictingCard, type DistrictingCardData } from "@/lib/districting-home-card";
+import { loadLiquidCard, type LiquidCardData } from "@/lib/liquid-home-card";
 import { loadHomeCardAtlas, type HomeCardAtlas } from "@/lib/methods/instrument-data";
 import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
  * Demos with their own animated card in the demo's visual identity; the
- * rest use the shared neutral card until theirs is built. The methods card
- * draws the atlas's hub maps and the districting card Michigan's recorded
- * solve, both read from the build artifacts on the server.
+ * rest use the shared neutral card until theirs is built. Read the maps,
+ * recorded solve and turnout comparison from the demos' data on the server.
  */
 function showcaseCards(
   methodsAtlas: HomeCardAtlas,
-  districting: DistrictingCardData
+  districting: DistrictingCardData,
+  liquid: LiquidCardData
 ): Partial<Record<number, (demo: ShowcaseDemo) => React.ReactNode>> {
   return {
     1: (demo) => <MethodsCard demo={demo} atlas={methodsAtlas} />,
     3: (demo) => <DistrictingCard demo={demo} data={districting} />,
     4: (demo) => <ApportionmentCard demo={demo} />,
+    5: (demo) => <LiquidCard demo={demo} data={liquid} />,
     6: (demo) => <ExpressiveCard demo={demo} />,
   };
 }
@@ -131,16 +134,16 @@ const demos: Demo[] = [
   {
     number: 5,
     title: "Liquid democracy",
-    tagline: "Hand categories of decisions, in your own words, to people you trust.",
+    tagline: "A study of how often delegates vote the way you would.",
     description:
-      "Write your own categories and delegate each to someone in a simulated city. A decision model routes every ballot question for every voter, loops are refused or resolved, and the delegated result sits beside direct voting.",
+      "Across 200 simulated cities, this essay investigates how to make liquid democracy work better. Explore how voting records can help you choose delegates, how AI routes questions to topics you define, and when your elected representative steps in. Try these mechanisms yourself in the companion app.",
     showcase: [
       "Decision-model routing",
       "Graph algorithms",
       "Simulation",
     ],
     href: "/liquid",
-    status: "in-progress",
+    status: "live",
     readiness: 3,
     impressiveness: 5,
     Icon: Network,
@@ -187,8 +190,10 @@ const statusVariant: Record<
  * to every demo already.
  */
 export default async function LandingPage() {
-  const [methodsAtlas, districting] = await Promise.all([loadHomeCardAtlas(), loadDistrictingCard()]);
-  const cards = showcaseCards(methodsAtlas, districting);
+  const [methodsAtlas, districting, liquid] = await Promise.all([
+    loadHomeCardAtlas(), loadDistrictingCard(), loadLiquidCard(),
+  ]);
+  const cards = showcaseCards(methodsAtlas, districting, liquid);
   return (
     <main className="relative isolate min-h-dvh overflow-x-clip bg-white text-site-navy">
       <SketchBackdrop />

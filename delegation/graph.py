@@ -1,28 +1,12 @@
 """
-Delegation loops: the checks when a delegation is created, and the rule
-when a question is resolved.
+Delegations may form cycles, including two people choosing each other for
+the same category. A cycle in the network only matters when the question
+activates its links and nobody on it votes. A direct ballot always stops
+the walk first.
 
-Routing is per voter and categories are voter-written, so whether two
-delegations are both active depends on the question. Loops are therefore
-handled in two layers:
-
-  1. When a delegation is created, it is rejected if it would close a loop
-     through delegations of the identical category (add_delegation). A loop
-     that depends on the question can only be warned about, by trying the
-     delegation against reference questions (loop_warnings).
-
-  2. When a question is resolved, everyone on a loop keeps the decision
-     (resolve_question). All loop members are treated identically and no
-     tiebreak is needed. Voters upstream of the loop still reach the loop
-     member their chain leads to, and that member resolves for them.
-
-For one question each person has at most one next hop, so every vote ends
-at exactly one resolver.
-
-Alternatives not taken: dropping votes that reach a loop (LiquidFeedback;
-Brill et al. treat such voters as isolated) silently discards upstream
-delegators, and voiding a single delegation in the loop (MinSum-style rules)
-needs a tiebreak that hands one member the whole loop's weight.
+The graph records where each walk stops. For an unanswered loop that is
+the entry point, with the cycle recorded separately. BallotRecord applies
+fallback for the original voter, including anyone upstream of the loop.
 """
 
 from __future__ import annotations
@@ -42,23 +26,12 @@ from .types import (
     Network,
     PersonId,
     QuestionId,
+    validate_probability,
 )
 
 # ---------------------------------------------------------------------------
 # Layer 1: checks when a delegation is created
 # ---------------------------------------------------------------------------
-
-
-class DelegationLoopError(InvalidNetworkError):
-    """Raised when a new delegation would close an identical-category loop."""
-
-    def __init__(self, chain: tuple[PersonId, ...], category: CategoryId) -> None:
-        self.chain = chain
-        self.category = category
-        super().__init__(
-            f"Delegating category {category!r} would close a loop: "
-            + " -> ".join(chain)
-        )
 
 
 def closing_chain(
@@ -105,8 +78,6 @@ def add_delegation(
     The category is registered if nobody has used it before.
 
     Raises:
-        DelegationLoopError: If the delegation would close a loop through
-            delegations of the identical category
         InvalidNetworkError: If a person is unknown, the delegator names
             themself, or they already delegate this category
     """
@@ -119,10 +90,6 @@ def add_delegation(
         raise InvalidNetworkError(
             f"{delegator!r} already delegates category {category.id!r}"
         )
-
-    chain = closing_chain(network, delegator, category.id, delegate)
-    if chain is not None:
-        raise DelegationLoopError(chain, category.id)
 
     categories = dict(network.categories)
     categories.setdefault(category.id, category)
@@ -172,7 +139,7 @@ class KeepReason(Enum):
     NO_DELEGATIONS = "no_delegations"
     ROUTER_UNAVAILABLE = "router_unavailable"
     NONE_AVAILABLE = "none_available"
-    # The chain came back, so everyone on the loop keeps the decision
+    # The walk returned to someone it already visited without finding a ballot.
     LOOP = "loop"
 
 
@@ -197,9 +164,19 @@ class VoteTrace:
     loop: tuple[PersonId, ...] | None = None
 
     @property
+    def path(self) -> tuple[PersonId, ...]:
+        """Full walk for the voter, including the step that closes a loop."""
+        if not self.loop:
+            return self.chain
+        # Loops are stored in canonical order. Resume just after this
+        # voter's entry point, and finish when that person repeats.
+        start = self.loop.index(self.resolver) + 1
+        return self.chain + self.loop[start:] + self.loop[:start]
+
+    @property
     def hops(self) -> int:
-        """How many times the vote was passed on."""
-        return len(self.chain) - 1
+        """Number of steps in the walk, without expanding a shared cycle."""
+        return len(self.chain) - 1 + len(self.loop or ())
 
     @property
     def delegated(self) -> bool:
@@ -249,14 +226,14 @@ def resolve_question(
     *,
     threshold: float = DEFAULT_THRESHOLD,
     direct_voters: Set[PersonId] = frozenset(),
+    proxies: Mapping[PersonId, PersonId] | None = None,
 ) -> QuestionResolution:
     """
     Find the resolver of every voter's vote on one question.
 
-    Each vote is passed along by the routing rule of whoever holds it until
-    someone keeps it. If the chain comes back on itself, everyone on the
-    loop keeps the decision and voters upstream resolve to the loop member
-    their chain reaches.
+    Follow the active links until the first direct ballot or a dead end.
+    If a person repeats, record an unanswered loop. The resolver for that
+    walk is the loop entry, which does not supply a ballot.
 
     The result does not depend on the order the voters are given in.
 
@@ -268,12 +245,20 @@ def resolve_question(
         threshold: The routing threshold
         direct_voters: Persons who cast their own vote on this question.
             They keep the decision whatever they have delegated.
+        proxies: In the personal proxy arrangement, each holder follows
+            their one proxy for every question. None selects topic routing.
 
     Raises:
         InvalidNetworkError: If a voter is not in the network
         InvalidJudgmentError: If the threshold or a judgment is not a
             probability
     """
+    if proxies is not None:
+        validate_probability(threshold, "Threshold")
+        for person, proxy in proxies.items():
+            if person not in network.persons or proxy not in network.persons or proxy == person:
+                raise InvalidNetworkError(f"Invalid personal proxy {person!r} -> {proxy!r}")
+
     voter_ids = sorted(set(voters))
     for voter in voter_ids:
         if voter not in network.persons:
@@ -284,14 +269,18 @@ def resolve_question(
     def next_hop(person: PersonId) -> PersonId | None:
         decision = decisions.get(person)
         if decision is None:
-            decision = route(
-                network,
-                person,
-                question,
-                judgments,
-                threshold=threshold,
-                direct_vote=person in direct_voters,
-            )
+            if proxies is None or person in direct_voters:
+                decision = route(
+                    network, person, question, judgments, threshold=threshold,
+                    direct_vote=person in direct_voters,
+                )
+            else:
+                proxy = proxies.get(person)
+                decision = RoutingDecision(
+                    person, question,
+                    RouteOutcome.DELEGATED if proxy is not None else RouteOutcome.NO_DELEGATIONS,
+                    threshold, delegate=proxy,
+                )
             decisions[person] = decision
         return decision.delegate
 
@@ -307,8 +296,7 @@ def resolve_question(
                 end = resolver[current]
                 break
             if current in position:
-                # The chain came back to `current`: everyone from there to
-                # the end of the path is on the loop and keeps the decision.
+                # Each walk stops at its own entry point to the unanswered cycle.
                 loop = _canonical_loop(path[position[current] :])
                 for member in loop:
                     resolver[member] = member

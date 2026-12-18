@@ -1,134 +1,163 @@
-<!--
-Claude's draft, copied from drafts/12-methods-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
-
 # Methods and sources
 
-Everything in this essay can be checked and rerun. The model, its runs, the
-router test and the data behind every figure are in the
-[repository](https://github.com/BenDotWillcox/voting-paradigm). This section
-says where each piece is.
+If you'd like to check a result, the [model card](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md)
+describes how I built the cities and records the changes I made
+along the way. The [repository](https://github.com/BenDotWillcox/voting-paradigm)
+contains the code, the results of the published runs and the
+recorded responses from the router test.
 
-## The model
+## How I measured representation
 
-The model is fixed and versioned, and its [model
-card](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md)
-describes every assumption, measure and run. I wrote the card and settled
-it before writing any of the essay's numbers; later changes are listed with
-dates at its end. It isn't a hypothesis test: there's no verdict and no
-pass-or-fail line, only what happens in this model and how that changes
-when an assumption does.
+For each city I counted every question each resident skipped.
+If two residents skipped the same question, that gave me two
+votes to check. I counted a match when the ballot cast on a
+resident's behalf agreed with their preference. If nobody cast
+a ballot for them, I counted a miss.
 
-In brief:
+**Stand-in fidelity** is the number of matches divided by the
+number of skipped votes. Someone who skips 100 questions contributes
+ten times as many observations as someone who skips ten. In the
+run where everyone votes, there's nothing to divide by, so I leave
+stand-in fidelity undefined.
 
-- **The city.** 500 residents in five districts, with one representative
-  each, elected by plurality on honest platforms and voting sincerely.
-  Representatives vote on 96% of questions: members of the 118th House
-  cast a yea or nay on 96.2% of the roll calls held while they served
-  (Voteview).
-- **Views.** A multidimensional probit item-response model fitted to the 36
-  support-or-oppose policy items in the 2024 Cooperative Election Study,
-  using all 60,000 respondents (57,969 of them answered all 36). Each city samples real
-  congressional districts, draws each district's center from the fit, and
-  draws residents around it. Questions fall under eight topics and are
-  drawn from each topic's measured items.
-- **Records.** Before the scored questions, the city runs 50 past questions
-  per topic as representative democracy with direct voting. The ballots
-  residents cast on those questions are the records they choose from. Each
-  city then scores 20 new questions per topic, 160 in all.
-- **Turnout.** Each resident votes at their own rate, the same under every
-  arrangement. The average is set by the dial; how unevenly people vote is
-  fitted to Geneva's register of ten federal votes (Sciarini and colleagues,
-  2016). Your own vote always overrides your stand-in's.
-- **Choosing.** A resident hands a topic to the candidate whose corrected
-  record agrees with them most, if that beats their representative's. The
-  correction shrinks each estimate toward what's typical, by an amount
-  estimated from the city's own records ([empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements)), so the luckiest
-  of hundreds of candidates isn't taken at face value. The personal proxy
-  makes one such choice for every topic, on the pooled record.
-- **Perfect information.** The same rule, applied to everyone's true views
-  and voting rates on a large separate set of questions. A benchmark, not a
-  ceiling.
+Three comparisons in the figures use different sets of questions.
 
-The main run uses 200 cities, at turnout from 10% to 90% and with everyone
-voting. Every sweep point changes one assumption and runs on the first 48 of
-those cities. Where I give a single number, it's the mean over cities.
-Where I give a range, it's the middle 95% of cities: the 2.5th to the 97.5th
-percentile. Differences between arrangements are taken city by city.
+- **Figure 2** compares preferences on 1,000 new questions per topic,
+  assuming both people vote.
+- **Figure 3** checks predictions on 20 new questions per delegated
+  topic. It includes questions the resident answered and uses the
+  resident's district representative when the chosen delegate skips.
+- **Figures 5 through 9** measure stand-in fidelity on the questions
+  residents skipped. Here I follow the full chain of delegates.
 
-## The runs
+When I report the share of residents who gained or lost, I give
+each resident who skipped at least one question equal weight.
 
-| Run | What it holds | Made from commit |
+## How I built the cities
+
+I fitted a multidimensional probit item response model to 36 policy
+questions in the 2024 Cooperative Election Study. All 60,000
+respondents contributed to the fit. Of those, 57,969 answered all
+36 questions. I used the fit to draw five congressional districts
+per city and 100 residents per district. I generated questions
+from the survey items in each of the eight topics.
+
+I based the variation in individual voting rates on participation
+across ten federal ballot days in Geneva. Each resident gets a
+separate chance to vote on each question. For district representatives
+I used a 96% voting rate. Members of the 118th U.S. House cast a
+yea or nay on 96.2% of the roll calls held while they served,
+according to my calculation from Voteview's records.
+
+The first 50 questions per topic form the voting record. I held
+back 20 more per topic to score the choices. The [empirical Bayes
+estimates](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements)
+in section 2 use separate beta-binomial models for agreement with
+potential delegates and with district representatives. For a
+personal proxy I pooled the eight topics before fitting those models.
+
+For **perfect information**, I used the residents' underlying views
+and voting rates to estimate agreement on a separate set of questions.
+Even then, the rule for choosing a delegate credits the representative
+when a candidate skips a vote. On the scored questions, the vote
+can pass to the candidate's own delegate. A rule that anticipated
+those chains might do better, so the benchmark leaves room for
+improvement.
+
+## How I compared the results
+
+The main comparison uses 200 cities at ten turnout levels from
+10% to 90%, including 45%, plus a run where everyone votes.
+The example city is the first of the 200. For each of the 20
+variations in Figure 14, I changed one assumption and used the
+first 48 cities. I tested the personal proxy in seven of those
+variations.
+
+I calculated differences within each city before averaging them.
+A range labeled **middle 95%** runs from the 2.5th to the 97.5th
+percentile of the city results. It describes how much cities vary.
+I calculated differences before rounding, so the last decimal
+can differ from what you get by subtracting two displayed numbers.
+
+The opening includes a separate exploratory check at 50% turnout.
+I used the same first 48 cities and the rule that takes votes on
+other topics into account. For a topic with no past votes, I used
+the resident's personal proxy if they had one, then followed the
+chains again. That gave 73.07% stand-in fidelity, compared with
+73.06% for a personal proxy alone. This check falls outside the
+20 variations in Figure 14.
+
+## Published runs
+
+| Run | Comparisons | Commit |
 |---|---|---|
-| [`delegation_model_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_model_v1) | The main run and all 20 sweep points | `d823f3b` |
-| [`delegation_model_proxy_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_model_proxy_v1) | The personal proxy beside the main run's arrangements, and on the belief-structure points | `f528422` |
-| [`delegation_model_proxy_record_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_model_proxy_record_v1) | The personal proxy on the record-length and judging points | `23c098d` |
+| [`delegation_model_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_model_v1) | The main comparison and all 20 variations | `d823f3b` |
+| [`delegation_model_proxy_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_model_proxy_v1) | Personal proxies in the main comparison and the three populations with different relationships between topics | `f528422` |
+| [`delegation_model_proxy_record_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_model_proxy_record_v1) | Personal proxies with different record lengths and when other topics inform the choice of delegate | `23c098d` |
 
-Each was run from a clean checkout. The main run takes about 6 minutes on
-14 workers, the sweeps 56, the two proxy runs 10 and 21. Every run is
-deterministic: the same commit and seeds give the same results, byte for
-byte. Each run's README gives the commands to rerun it and to verify it.
-The proxy runs repeat the main run's shared results city by city and check
-that they match exactly.
+Each run's README gives the commands to reproduce it from the
+listed commit and verify the output. The full records for individual
+cities are large, so I kept them locally and included their hashes
+in the repository. The two proxy runs also check that the results
+they share with the original run agree city by city.
 
-The per-city records are too large for the repository and stay local; their
-hashes are committed, so a rerun can be checked against them.
-
-## The essay's numbers
-
-No number on the page is typed by hand. The figures and the text read three
-generated files: the model's summaries (`model.json`), one example city in
-full (`model-city.json`, city 1 of the main run, recomputed with the
-model's own code), and a small set of derived numbers (`essay-numbers.json`).
-They're built by `scripts/build_liquid_story.py`,
-`scripts/build_liquid_model_city.py` and
-`scripts/build_liquid_essay_numbers.py`, and a manifest records a hash of
-every input and output. Every figure has a data table one click away.
-
-One comparison needs a caveat. Section 8 sets Figure 13 beside Hall and
-Miyazaki's study of crypto delegation, but the two measure different
-things. Theirs is the largest delegate's share of the tokens voted on a
-proposal, averaged over proposals, with one token one vote. Figure 13's is
-the largest single decider's share of the residents' votes on a question,
-one vote per resident.
+The [files behind the figures](https://github.com/BenDotWillcox/voting-paradigm/tree/main/public/data/liquid-story)
+include the city comparisons (`model.json`), the example city
+(`model-city.json`), the router results (`router.json`) and supporting
+calculations (`essay-numbers.json` and `shortfall.json`). The
+[manifest](https://github.com/BenDotWillcox/voting-paradigm/blob/main/public/data/liquid-story/manifest.json)
+records the hashes of the simulation files. The router file includes
+hashes of its inputs.
 
 ## The router test
 
-The router in section 7 is a hosted model, Jev, pinned to version 1.14.0
-and tested on November 10, 2026. The test uses 30 categories written the way
-a voter might write them (14 of them nested inside a broader one) and 68
-ballot questions, three of which belong to no category, and builds 544
-voters' category lists from them. I wrote all of them, and real voters'
-categories will be messier. The 0.7 threshold was set before the data was
-seen. It made 690 requests, about a cent and a half at
-list price. The recorded answers, every reported number and the command
-that rebuilds them without calling the model are in
-[`delegation_router_v1`](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_router_v1).
-Unlike the city, the router test measures a real model's real errors.
+I tested Jev version 1.14.0 on November 10, 2026. I wrote and
+labeled the 30 categories and 68 ballot questions myself. I set
+the cutoff at 0.70 before seeing the scores.
+
+For each question I sampled eight lists of one to five categories.
+Where possible, I required four of the eight lists to include a
+category that fit. Three questions fit none of the categories.
+That design gave me examples of both kinds of error. It also
+means the share of cases sent to a delegate in this test tells
+us little about how often real voters would delegate.
+
+Figure 10 uses the category relationships I labeled. Figure 11
+varies the cutoff and takes the highest qualifying score, leaving
+out the rule that favors a narrower category. At 0.70 both rules
+gave the same counts of wrong sends and missed matches across
+the 544 cases.
+
+I asked Jev to score each of 360 pairs four times. One score crossed
+the cutoff, ranging from 0.68 to 0.72. To keep each comparison on the
+same set of scores, I recorded the responses. The full collection
+took 690 requests and cost about a cent and a half at list price.
+The [router test files](https://github.com/BenDotWillcox/voting-paradigm/tree/main/eval/benchmarks/delegation_router_v1)
+include the commands to rebuild the results without calling Jev.
 
 ## The first study
 
-Before this model, I ran a study of liquid democracy with its test declared
-before it ran. Its protocol, results and verdict are published unchanged on
-[their own page](/liquid/study).
+Before building this version of the model, I ran a study with a
+test specified in advance. Its [protocol, results and verdict](/liquid/study)
+remain available in their original form. In this essay I compared
+how the results change under different assumptions. I set no
+pass or fail threshold for those comparisons.
 
 ## Data
 
 - Brian Schaffner, Marissa Shih, Stephen Ansolabehere and Jeremy Pope,
   *Cooperative Election Study Common Content, 2024*, Harvard Dataverse,
   version 9, [doi:10.7910/DVN/X11EP6](https://doi.org/10.7910/DVN/X11EP6).
-  The raw file stays outside the repository; only the fitted model's
-  aggregates are committed, with the file's checksum.
+  The raw file stays outside the repository. The repository
+  includes the fitted aggregates and a checksum for the original file.
 - Pascal Sciarini, Fabio Cappelletti, Andreas C. Goldberg and Simon Lanz,
   "The Underexplored Species: Selective Participation in Direct Democratic
   Votes", *Swiss Political Science Review* 22(1) (2016), 75–94, Table 1,
   [doi:10.1111/spsr.12178](https://doi.org/10.1111/spsr.12178).
 - Jeffrey B. Lewis, Keith Poole, Howard Rosenthal, Adam Boche, Aaron
   Rudkin and Luke Sonnet, *Voteview: Congressional Roll-Call Votes
-  Database* (2026), [voteview.com](https://voteview.com/): the 118th
-  House's member and roll-call files.
+  Database* (2026), [voteview.com](https://voteview.com/). I used the member and roll-call
+  files for the 118th House.
 
 ## Works cited
 
@@ -137,7 +166,7 @@ before it ran. Its protocol, results and verdict are published unchanged on
   Politics* 85(2) (2023), 684–700,
   [doi:10.1086/723020](https://doi.org/10.1086/723020).
 - Philip E. Converse, "The Nature of Belief Systems in Mass Publics", in
-  David E. Apter (ed.), *Ideology and Discontent* (1964); reprinted in
+  David E. Apter (ed.), *Ideology and Discontent* (1964). Reprinted in
   *Critical Review* 18(1–3) (2006), 1–74,
   [doi:10.1080/08913810608443650](https://doi.org/10.1080/08913810608443650).
 - Andreas C. Goldberg and Pascal Sciarini, "Voter turnout in direct
@@ -147,6 +176,8 @@ before it ran. Its protocol, results and verdict are published unchanged on
 - James Green-Armytage, "Direct voting and proxy voting", *Constitutional
   Political Economy* 26(2) (2015), 190–220,
   [doi:10.1007/s10602-014-9176-9](https://doi.org/10.1007/s10602-014-9176-9).
+  I used the account of Miller's proposal on pp. 4–5 of the paper for
+  the quotation in the opening.
 - Andrew B. Hall and Sho Miyazaki, "What Happens When Anyone Can Be Your
   Representative? Studying the Use of Liquid Democracy for High-Stakes
   Decisions in Online Platforms", working paper, October 30, 2024,
@@ -171,7 +202,7 @@ Things to decide:
    now read in the 2006 reprint (Tables 7-8; section 1 cites both the
    original and the reprint). Kling et al. is checked against its Table 1
    (the opening's 3,565 issues over three years). Goldberg and Sciarini
-   2023 is read on the publisher's page and cited in section 4. Miller is
+   2023 is read on the publisher's page and cited in section 3. Miller is
    still read only via Green-Armytage, pp. 4-5.
 2. Works cited lists only works the essay cites in its text. Left out:
    Kahng et al. 2018, Cohen 2003 and Lenz 2012, unverified. The
@@ -189,7 +220,7 @@ Things to decide:
    question 15): "The 0.7 used here was set before the data was seen." It
    doesn't call the whole test pre-declared.
 6. "About a cent and a half": the README's "about $0.015 at list price"
-   for 690 requests and 365,220 input tokens. Section 7's draft uses the
+   for 690 requests and 365,220 input tokens. Section 6's draft uses the
    same phrase.
 7. The heading in this draft is "Methods and sources", matching
    12-methods.md.

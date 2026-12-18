@@ -10,12 +10,10 @@ from delegation import (
     Category,
     CategoryId,
     Delegation,
-    DelegationLoopError,
     Network,
     Person,
     PersonId,
     Question,
-    add_delegation,
     create_category,
     create_network,
 )
@@ -41,8 +39,7 @@ def network_of(
     """
     Build a network from (delegator, category text, delegate) triples.
 
-    Residents live in CITY; outsiders live nowhere. The creation checks are
-    skipped, so loops of every kind can be built.
+    Residents live in CITY and outsiders live nowhere.
     """
     persons = [Person(person, frozenset({CITY})) for person in residents]
     persons += [Person(person) for person in outsiders]
@@ -81,13 +78,9 @@ class Scenario:
 _COARSE_SCORES = (0.0, 0.2, 0.5, 0.7, 0.9, 1.0)
 
 
-def random_scenario(seed: int, *, guarded: bool = False) -> Scenario:
+def random_scenario(seed: int) -> Scenario:
     """
     Build a seeded random scenario.
-
-    With `guarded=False` delegations are placed without the creation checks,
-    so loops can occur. With `guarded=True` every delegation goes through
-    add_delegation and the rejected ones are skipped.
 
     About two in five scenarios are dense: everyone delegates something,
     every category matches the question and nobody votes directly. Every
@@ -106,13 +99,13 @@ def random_scenario(seed: int, *, guarded: bool = False) -> Scenario:
         for person in ids
     ]
 
-    proposed: list[tuple[PersonId, Category, PersonId]] = []
+    delegations: list[Delegation] = []
     for person in ids:
         fewest = 1 if dense else 0
         held = rng.sample(categories, rng.randint(fewest, min(3, len(categories))))
         for category in held:
             delegate = rng.choice([other for other in ids if other != person])
-            proposed.append((person, category, delegate))
+            delegations.append(Delegation(person, category.id, delegate))
 
     # Nesting only ever points from a lower-numbered topic to a higher one,
     # so it cannot loop. It has its own random stream, so adding it left
@@ -125,23 +118,7 @@ def random_scenario(seed: int, *, guarded: bool = False) -> Scenario:
         if nesting_rng.random() < 0.25
     ]
 
-    if guarded:
-        network = create_network(persons, categories, nesting=nesting)
-        for delegator, category, delegate in proposed:
-            try:
-                network = add_delegation(network, delegator, category, delegate)
-            except DelegationLoopError:
-                continue
-    else:
-        network = create_network(
-            persons,
-            categories,
-            [
-                Delegation(delegator, category.id, delegate)
-                for delegator, category, delegate in proposed
-            ],
-            nesting=nesting,
-        )
+    network = create_network(persons, categories, delegations, nesting=nesting)
 
     judgments: dict[tuple[str, CategoryId], float] = {}
     for category in categories:

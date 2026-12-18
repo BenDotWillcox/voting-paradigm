@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type AppWindow = {
   /** The app's frame. Panels and overlays are drawn inside it, never over the whole page. */
@@ -23,31 +24,52 @@ export function useAppWindow(): AppWindow {
   return useContext(AppWindowContext);
 }
 
-/**
- * A panel that slides in from the right edge of the app's window. It belongs
- * to the app: it covers the app's frame and nothing outside it, and stays in
- * view while the frame is taller than the screen.
- */
+/** Side editors and wide comparisons both scroll within the app frame. */
 export function AppSheet({
   open,
   onClose,
   children,
+  wide = false,
 }: {
   open: boolean;
+  wide?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
   const { host } = useAppWindow();
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!host || !open) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, [host, open]);
+
   if (!host) return null;
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal container={host}>
         <div className="absolute inset-0 z-40 overflow-clip rounded-[inherit]">
-          <Dialog.Overlay className="absolute inset-0 bg-black/55 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-          <div className="pointer-events-none sticky top-0 flex h-screen max-h-full justify-end">
-            <Dialog.Content className="liquid-shell pointer-events-auto relative h-full w-full max-w-md overflow-y-auto border-l p-6 shadow-2xl shadow-black/60 outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-right data-[state=open]:duration-300">
+          <Dialog.Overlay className="absolute inset-0 bg-story-ink/25 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+          <div className={cn(
+            "pointer-events-none absolute inset-0 flex",
+            wide ? "items-center justify-center sm:p-4" : "justify-end",
+          )}>
+            <Dialog.Content
+              data-training-panel
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                opener.current?.focus({ preventScroll: true });
+              }}
+              className={cn(
+                "liquid-shell pointer-events-auto relative w-full overflow-y-auto overscroll-contain p-4 shadow-xl shadow-story-ink/15 outline-none [overflow-wrap:anywhere] sm:p-6",
+                wide
+                  ? "h-full max-h-[var(--sheet-max-height,100%)] max-w-3xl sm:h-auto sm:rounded-xl sm:border"
+                  : "h-full max-w-md border-l motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:slide-in-from-right motion-safe:data-[state=open]:duration-300",
+                // Keep search and sorting from moving the headers or changing the available width.
+                "has-[[data-compare-delegates]]:max-w-4xl sm:has-[[data-compare-delegates]]:h-[min(56rem,100%)] sm:has-[[data-compare-delegates]]:[scrollbar-gutter:stable]",
+              )}
+            >
               {children}
-              <Dialog.Close className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+              <Dialog.Close data-training-close className="absolute right-2 top-2 z-20 rounded-md p-3 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
                 <X className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">Close</span>
               </Dialog.Close>
@@ -64,7 +86,7 @@ export function WindowOverlay({ children }: { children: React.ReactNode }) {
   const { host } = useAppWindow();
   if (!host) return null;
   return createPortal(
-    <div className="liquid-shell absolute inset-0 z-30 overflow-y-auto rounded-[inherit]">
+    <div className="liquid-shell absolute inset-0 z-30 overflow-y-auto overscroll-contain rounded-[inherit]">
       {children}
     </div>,
     host

@@ -8,6 +8,7 @@ delegated outcome is better than the direct one.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 
 from voting.types import ElectionResult
 
@@ -30,7 +31,9 @@ def largest_share(resolution: QuestionResolution) -> float:
     return max(resolution.weights().values()) / total
 
 
-def weight_gini(resolution: QuestionResolution) -> float:
+def weight_gini(
+    resolution: QuestionResolution, weights: Mapping[str, int] | None = None
+) -> float:
     """
     The Gini coefficient of effective voting weight.
 
@@ -39,7 +42,8 @@ def weight_gini(resolution: QuestionResolution) -> float:
     they hold. Direct voting gives 0; one person holding every vote
     approaches 1 as the population grows.
     """
-    weights = resolution.weights()
+    if weights is None:
+        weights = resolution.weights()
     population = set(resolution.traces) | set(weights)
     values = sorted(weights.get(person, 0) for person in population)
     count = len(values)

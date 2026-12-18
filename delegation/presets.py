@@ -1,20 +1,11 @@
 """
 Preset starting states for the app (H3).
 
-Each preset shows one break from part 1 of the story, without fixing it,
-since the app has no remedies:
-
-  - STOPS_VOTING: the viewer's delegate who decides the most of the viewer's
-    open questions casts nothing on the open papers, so every vote they
-    hold there goes uncast and is not counted (`busiest_delegate`).
-  - NEVER_VOTED: the viewer has no ballots in the direct-voting years, so
-    the record ranks nobody for them and they start keeping every category.
-  - LOOP_BACK: one authored change to the viewer's starting delegations
-    (LOOP_CHANGE) hands a category to someone whose chain on an open
-    question comes back to the viewer through other categories. The
-    creation check only refuses a loop within one category, so this one is
-    allowed, and the loop rule returns the decision to the viewer
-    (`first_loop` finds the question).
+  - STOPS_VOTING: the busiest delegate skips the open papers.
+  - NEVER_VOTED: the viewer has no past ballots to rank delegates by.
+  - LOOP_BACK: the viewer and a resident choose each other for public
+    libraries. On the site question neither has voted, so each needs
+    their own representative until one of them votes.
 
 The rest of the city is the same in every preset.
 """
@@ -34,11 +25,8 @@ NEVER_VOTED: Final = "never-voted"
 LOOP_BACK: Final = "loop-back"
 PRESETS = (STOPS_VOTING, NEVER_VOTED, LOOP_BACK)
 
-# The viewer hands this category, which they already hand to someone else,
-# to this resident instead. On the bike-lane question the resident passes it
-# on under "streets, roads and transit" to someone who hands
-# "transportation and roads" to the viewer.
-LOOP_CHANGE = ("bike lanes and cycling safety", "d2-049")
+# This resident already sends public library questions to the viewer.
+LOOP_CHANGE = ("public libraries", "d2-001")
 
 __all__ = [
     "LOOP_BACK",

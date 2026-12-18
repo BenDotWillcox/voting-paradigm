@@ -2,129 +2,262 @@
 title: Liquid Democracy: Simulating a City and Analyzing Practical Design Decisions
 subtitle: In this essay I compare versions of liquid democracy with representative democracy in a city modeled from survey data. I then explore what the model implies, and how design decisions may shape whether a liquid system succeeds.
 byline: Ben Willcox
-date: Draft
 ---
 
 <!--
-Claude's draft, copied from drafts/opening-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
+The earlier opening is in drafts/opening-claude.md. The original source
+notes and model figures are preserved at the bottom of this file.
 -->
 
-In 1969 an economist named James C. Miller III looked at the computers of
-the day and passed on a prediction: within twenty or thirty years, some
-said, "every home will have a console tied into a computer." Families would
-do their homework and pay their bills on it. Miller saw something else it
-could do. It could let people vote.
+Before we get to liquid democracy, I think it's worth going through the
+thought process that might get us there.
 
-His [proposal](https://doi.org/10.1007/BF01718736) was simple. You could
-vote on any bill yourself. On the ones you didn't want to follow, you could
-name a proxy, anyone you liked, to vote for you, and change your proxy
-whenever you wanted.
+So your nation has decided it would like to be a democracy. (Great choice.)
 
-The console arrived. Most of us carry one in our pocket. Miller's way of
-voting never did.
+That means the people of your nation get to make the decisions. So how
+do you actually go about making those decisions?
 
-<!-- The hook ends here. -->
+Well, you could start with an idea that goes back at least as far as
+classical Athens. Take each decision you need to make and put it to
+a vote. Everyone eligible to vote gets to weigh in on the decision
+themselves. Tally up the votes and go with whatever wins. This is
+**direct democracy**.
 
-Think about how your vote gets cast today. You elect a representative, and
-they vote for you on everything: taxes, housing, schools, policing, the
-environment. That vote comes bundled twice. It's bundled with your
-neighbors' votes: your representative is whoever your district picked, and
-they answer to all of you at once. And it's bundled across issues: one
-person decides taxes and housing and schools for you, whether or not you
-agree with them on all three.
+Say four of my friends and I are deciding where to go for dinner. Two
+of us vote for pizza and three vote for Thai food. I voted for pizza.
 
-The two familiar alternatives each solve one problem by creating another.
-In a direct democracy you vote on everything yourself, which works if you
-have time to read every question. Most people don't, and the questions they
-skip go uncounted. In a representative democracy someone always votes for
-you, but it's someone your district chose, deciding everything.
+How well was I represented in that vote?
 
-Miller's idea now usually goes by the name liquid democracy. Your own vote
-always comes first: vote on anything you like. For the questions you skip,
-you choose your own stand-in. You can choose one for everything, as Miller
-proposed, or a different one for each kind of question: someone who votes
-like you on housing casts your housing votes, someone else takes schools.
-You can change them whenever you want. Choosing your own undoes the first
-bundle. Choosing one per topic undoes the second. That's what I mean by
-unbundling the vote.
+Perfectly. I wanted to put in one vote for pizza and one of those two
+votes for pizza was mine. I'm still going to be eating Thai food.
 
-People already do the first part. Members of Germany's Pirate Party voted
-on more than 3,500 issues over three years on a liquid democracy platform
-called LiquidFeedback ([Kling et al. 2015](https://arxiv.org/abs/1503.07723)).
-Crypto organizations, some holding more than a billion dollars, govern
-themselves with a version of it. When [Andrew Hall and Sho
-Miyazaki](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
-studied 18 of them, covering more than 250,000 voters and 1,700 proposals,
-they found that people do delegate: about 17% of voting tokens had been
-handed to someone else. Delegations piled up on a few popular delegates, and
-many voters and delegates didn't take part at all. In those systems you hand
-your whole vote to one delegate. That's Miller's version.
+I'll call this **fidelity**. How often does the vote counted on my
+behalf match the vote I wanted to cast? If we make a hundred decisions
+and I vote my preference on every one, I have 100% fidelity. I could
+lose every single one of those votes.
 
-What data like theirs can't show is the thing I most wanted to know: whether
-a delegate votes the way the people who chose them would have. A record
-shows the delegate's vote, never the vote the delegator would have cast.
-Hall and Miyazaki say as much: they have no way to judge whom a voter ought
-to have chosen.
+So what's the problem?
 
-So I built a city where I can see both. It's a model: 500 residents in five
-districts, with views on eight topics fitted to the 2024 [Cooperative
-Election Study](https://cces.gov.harvard.edu/), and I ran 200 versions of
-it. Because every resident has a view on every question, I can check each
-ballot cast on their behalf against the one they'd have cast themselves. I
-call that **stand-in fidelity**: on the questions you don't vote on, how
-often the ballot counted for you is the one you'd have cast.
+Well, how long did it take me to make those hundred decisions? What if
+there were a thousand? Even if I could cast each vote in a couple of
+seconds on my phone, how much of my day would I spend figuring out how
+I wanted to vote?
 
-Residents choose stand-ins the only way real voters could: by comparing
-candidates' past ballots with their own. If nobody has a better record with
-them than their representative, their vote stays with their representative.
-Then I took the two bundles apart one at a time.
+I'll call that time and effort **overhead**. Of course I can always
+skip a vote. But now, even if I have a preference, it doesn't show up
+in the tally. Keeping up with every decision my government makes could
+easily become a full-time job.
 
-The first bundle is where the gain is. When residents vote on about half the
-questions themselves, their representative's ballot matched them on about
-60% of the questions they skipped. One stand-in of their own, chosen from
-the record, matched them on about 73%. That lead of 12.9 points holds across
-the middle 95% of the 200 cities, and it grows the more residents vote: 6.0
-points when they vote on one question in ten, 16.2 when they vote on nine in
-ten. In this model, Miller's plain version does most of the work.
+So what if we made it somebody's full-time job and voted on who gets it?
 
-The second bundle is harder to undo. A different stand-in for each topic,
-chosen from the same records, matched residents on about 69%. That's still
-well ahead of the representative, but about 4 points behind one stand-in for
-everything. Two things work against it. A topic's record is an eighth of the
-whole, so judging someone on it alone is noisier. And in the survey the
-model is fitted to, views mostly line up on one left-right axis, so the
-person who votes like you on housing usually votes like you on schools too.
-If residents knew exactly who agreed with them on each topic, splitting
-would come out ahead, but by less than a point.
+That gets us to **representative democracy**. Typically we'd group
+people by where they live and have each group elect someone to make
+those decisions on their behalf. Every so often we'd vote again in case
+we changed our minds. For most of us, we've reduced the overhead
+considerably.
 
-That doesn't make splitting by topic a mistake. One stand-in for everything
-is liquid democracy with one delegate, and splitting gains more when views
-cut across topics and when people know more about who agrees with them. It
-also needs machinery: something has to decide whether a measure about a new
-bus lane is a housing question or a transport question. For that I tested a
-decision router, an AI model that reads a ballot question and sends it to
-one of the categories you've delegated, or leaves it with your
-representative when it isn't sure. How you'd learn enough about a potential delegate to make
-splitting worth it is the open question this essay ends on.
+How much fidelity did we give up in the process?
 
-It's also a model, not a city. It can't tell you whether real people would
-bother to choose stand-ins, whom they would trust, or how campaigns would
-adapt. And in it nobody knows more than anyone else: a good stand-in is
-someone who votes like you, not an expert. Expertise is the most common real
-reason to trust one person on housing and another on guns, and the model
-can't give splitting credit for it. I'll be specific about limits like these
-as they come up, and near the end you can change the model's assumptions one
-at a time and watch what moves.
+I see two ways we can lose fidelity. The first I'll call **dilution**.
+I have to share my representative with everyone else in my district.
 
-Miller's console is here. Would his way of voting work if we used it, and
-what would the rest of his idea take?
+Imagine the five of us are meeting up with several other groups for
+dinner. Each group sends one person to cast its votes. Our representative
+polls us, finds out the majority wants Thai food and casts all five of
+our votes for Thai food. They've done a perfect job of representing the
+majority of our group. Where did my vote for pizza go?
+
+The second I'll call **bundling**. Even if I get to pick my favorite
+candidate, I have to pick one person to represent me on *every* issue.
+How much disagreement on taxes am I willing to live with to get the
+person I want on housing?
+
+So let's try to solve the first problem. What if we each got to pick
+our own representative?
+
+You and I may very well pick the same person. That's fine. When they vote,
+they'll carry their own vote, yours and mine. But if I find someone I'd
+rather have represent me, I can take my vote elsewhere without having to
+convince you to come with me.
+
+That person is my **personal proxy**.
+
+In 1969, James C. Miller III [proposed a system](https://doi.org/10.1007/BF01718736)
+where you could name a proxy, change your proxy whenever you wanted and
+still vote on any bill yourself. At the time he was passing along a
+prediction that one day "every home will have a console tied into a
+computer." Most of us now carry that console in our pockets.
+
+We still have the problem of bundling.
+
+Say I'm flying back to my hometown to visit those four friends. I know
+exactly who I'd give my dinner vote to. He knows all the new restaurants,
+we have pretty similar taste in food and I'm happy to spend my layover
+doing something other than reading menus. Unfortunately, I also know
+that if I give him my vote on what we're doing after dinner, I'm going
+to end up singing karaoke.
+
+Can I give that vote to somebody else and still let him pick dinner?
+
+This is how you get to **liquid democracy**. I can choose one person to
+vote for me on housing and another to vote for me on taxes. I can leave
+everything else with my personal proxy. And on any question I want to
+vote on myself, my own vote takes precedence.
+
+What I like about the dinner example is that I can see myself making
+each of these choices. If we're all standing outside two restaurants,
+it would take us as long to vote on who gets to pick as it would to
+vote on where to eat. Put me on a plane and I'm happy to delegate.
+Tell me karaoke is on the table and suddenly it's worth my time to get
+involved again.
+
+There are really two decisions we're making here. Who gets to choose
+your representative? And can different people represent you on
+different topics?
+
+{{figure: two-costs}}
+
+Every time I go looking for a better delegate on a particular topic,
+I'm adding back some of the overhead I was trying to get rid of.
+Presumably I'm doing that because I think the additional fidelity will
+be worth the effort.
+
+So do I actually get the additional fidelity?
+
+At first glance this seems like something we could look up. We have
+voting records from groups that have used delegation, including
+[Germany's Pirate Party](https://arxiv.org/abs/1503.07723) and a number
+of [crypto organizations](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf).
+
+Suppose I voted on five of the last ten questions and my proxy voted on
+all ten. I can look up how often we agreed on the five I voted on.
+
+I'm interested in the other five.
+
+Would my proxy have done a better job of representing me than my district
+representative? Would I have done better still by choosing someone for
+each topic? The five votes I need to answer those questions are exactly
+the ones I never cast.
+
+So I built a simulated city where I could test both ideas.
+
+I ran 200 versions of the city, each with 500 residents in five
+districts. I modeled their views on eight topics using the 2024
+[Cooperative Election Study](https://cces.gov.harvard.edu/). Each
+resident has a preference on every question, including the ones they
+skip. On those questions alone, I measure how often the ballot counted
+for them matches their preference. I'll call that **stand-in fidelity**.
+
+I compared three ways of representing people on the questions they
+skipped. I also varied turnout from 10% to 90% to see how much of a
+difference it made. At each turnout level, I kept the votes residents
+cast themselves the same across all three systems.
+
+I'll get into the methodology and results in more detail below, but
+here's the short version. At 50% turnout, district representatives
+matched their voters on **60%** of the questions those voters skipped.
+Choosing a personal proxy based on past voting records raised that to
+**73%**. Choosing a delegate for each topic using those same records
+brought it back down to **69%**.
+
+That last result struck me as odd. If you let me pick a delegate for
+each of eight topics, I can always pick my personal proxy eight times.
+How did I manage to lose four percentage points of fidelity by giving
+myself more options?
+
+My hypothesis was that the way I was picking a delegate for each
+topic was costing me a lot of useful information.
+
+Take resident 101 in the example city. They'd voted on 112 questions.
+I used all 112 to pick their personal proxy. When I went to pick their
+delegate for guns and policing, I threw out 97 of those votes.
+
+Three people tied for first. Each had agreed with resident 101 on 14
+of the 15 remaining votes. One of the three was their personal proxy.
+
+So who do you pick? With only 15 votes to go on, how much of that
+agreement came down to luck?
+
+My model breaks the tie at random. To see how good a match each of
+the three actually was, I compared their views with resident 101's
+on a separate set of 1,000 new questions about guns and policing.
+One agreed on 819, one on 826 and one on 857.
+
+The tiebreaker picked the one who agreed on 819. Their personal proxy
+was the one who agreed on 857.
+
+That's one unlucky draw. But people's views on different topics are
+correlated in this model. If you and I agree on a whole range of other
+issues, that tells me something about how likely we are to agree on
+guns and policing too. So what happens if I use those other 97 votes?
+
+I reran 48 of the cities, this time letting agreement on the other
+seven topics count for something when choosing a delegate for each
+topic. For resident 101, that was enough to pick their personal proxy
+for guns and policing.
+
+Across those same 48 cities at 50% turnout, stand-in fidelity rose
+from **69.1% to 72.5%**, just 0.6 percentage points behind the
+personal proxy.
+
+So why am I still behind?
+
+Say I've voted on 100 questions, but none of them were about
+housing. I can use all 100 votes to pick my personal proxy, and
+that person gets my housing votes too. But when I pick delegates by
+topic, my model leaves housing with my district representative
+because I have no voting record on it.
+
+In a follow-up check on those 48 cities, I changed just that one rule.
+If I'd never voted on a topic and I had a personal proxy, my proxy
+got that vote. At 50% turnout the two approaches were now virtually
+tied at **73.1%**.
+
+Well, I've gone to the trouble of picking several people to represent
+me and so far I've managed to break even. What would it take to come
+out ahead?
+
+For a moment, suppose I knew how often I'd agree with each person on
+each topic and how often they'd show up to vote. I can give everyone
+in the simulation that information. And to be fair, I have to let them
+use it to pick their personal proxy too.
+
+I call this choosing with **perfect information**. Across all 200
+cities at 50% turnout, stand-in fidelity reached **78.1%** with a
+personal proxy and **78.9%** with topic delegates. Choosing by topic
+finally came out ahead by **0.8 percentage points**.
+
+How much of that information could we realistically give voters
+without making the choice of delegates a full-time job? And could
+we do better if we let voters define their own topics? After all,
+who decided guns and policing need to belong together? You
+might have two very different people in mind.
 
 <!--
 NOTES FOR BEN
 
-What changed from the previous draft:
+The follow-up check at 50% turnout used the same 48 cities and the
+choice rule that borrows across topics. Only for topics with zero prior
+votes, use the resident's pooled proxy if available. Resolve chains again.
+Mean fidelity was 73.0735% versus 73.0644% for the proxy alone. This
+exploratory check is separate from the published sweeps. The perfect-
+information comparison returns to the 200-city main run, cited below.
+
+Three-way tie in the example city, 50% turnout (seed 1000000001).
+- Run MAIN_POINT.run(EXAMPLE_POSITION, 0.5) as in scripts/build_liquid_model_city.py.
+  Resident 101, topic 2 (guns_policing), 15 of 112 past votes. Candidates
+  260, 267 and 412 each personally voted on all 15 and matched on 14.
+  They tied at the highest corrected score. The seeded tiebreak picked 267.
+- On the 1,000 separate questions, perfect_agreement.shares[2][101] gives
+  826, 819 and 857 matches respectively. These compare preferences directly.
+  Stand-in fidelity is measured separately on the scored questions residents skip.
+  Candidate 412 is both the personal proxy and the choice under
+  choose_by_record(city, FALLBACK_REPRESENTATIVE, JUDGED_BY_ALL_TOPICS).
+- public/data/liquid-story/model.json, judging.also_by_other_topics, index 5.
+  In the same 48 cities, topic fidelity was 0.724622, up 0.034010 from
+  0.690612. The personal proxy scored 0.730644.
+
+Notes on the earlier Miller-first draft:
 - The headline credits choosing your own stand-in (the personal proxy), not
   the per-topic choice. The old headline (per topic, +8.8 points) is now the
   second step, framed as "harder to undo", never as liquid losing.

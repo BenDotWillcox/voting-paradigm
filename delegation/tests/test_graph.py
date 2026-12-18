@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 
 from delegation import (
-    DelegationLoopError,
     InvalidNetworkError,
     KeepReason,
     RouteOutcome,
@@ -31,33 +30,44 @@ def residents(*ids: str) -> list[Person]:
 
 
 class TestCreationChecks:
-    def test_swapping_the_same_category_is_rejected(self) -> None:
-        # Voter 1 delegates a category to voter 2, who then tries to
-        # delegate the same category back.
-        network = create_network(residents("v1", "v2"))
-        network = add_delegation(network, "v1", TAXES, "v2")
+    def test_reciprocal_delegations_are_allowed_in_the_same_category(self) -> None:
+        network = create_network(residents("a", "b"))
+        network = add_delegation(network, "a", TAXES, "b")
+        assert closing_chain(network, "b", TAXES.id, "a") == ("b", "a", "b")
 
-        with pytest.raises(DelegationLoopError) as rejected:
-            add_delegation(network, "v2", TAXES, "v1")
+        network = add_delegation(network, "b", TAXES, "a")
+        assert network.delegate_for("a", TAXES.id) == "b"
+        assert network.delegate_for("b", TAXES.id) == "a"
 
-        assert rejected.value.chain == ("v2", "v1", "v2")
-        assert rejected.value.category == TAXES.id
-
-    def test_longer_loop_in_one_category_is_rejected_with_its_chain(self) -> None:
+    def test_longer_loop_stops_at_each_origins_first_direct_voter(self) -> None:
         network = create_network(residents("a", "b", "c", "d"))
         network = add_delegation(network, "a", TAXES, "b")
         network = add_delegation(network, "b", TAXES, "c")
         network = add_delegation(network, "c", TAXES, "d")
-
         assert closing_chain(network, "d", TAXES.id, "a") == ("d", "a", "b", "c", "d")
-        with pytest.raises(DelegationLoopError):
-            add_delegation(network, "d", TAXES, "a")
+        network = add_delegation(network, "d", TAXES, "a")
+
+        voters = network.persons
+        waiting = resolve_question(network, QUESTION, voters, scores(taxes=1.0))
+        assert waiting.loops == (("a", "b", "c", "d"),)
+        voted = resolve_question(
+            network, QUESTION, voters, scores(taxes=1.0), direct_voters={"a", "c"}
+        )
+        assert voted.loops == ()
+        assert voted.traces["b"].chain == ("b", "c")
+        assert voted.traces["d"].chain == ("d", "a")
+        assert voted.weights() == {"a": 2, "c": 2}
 
     def test_identity_ignores_case_and_whitespace(self) -> None:
-        network = create_network(residents("a", "b"))
-        network = add_delegation(network, "a", create_category("All things taxes"), "b")
-        with pytest.raises(DelegationLoopError):
-            add_delegation(network, "b", create_category("all  things TAXES"), "a")
+        network = create_network(residents("a", "b", "c"))
+        first = create_category("All things taxes")
+        second = create_category("all  things TAXES")
+        network = add_delegation(network, "a", first, "b")
+        network = add_delegation(network, "b", second, "a")
+        assert set(network.categories) == {first.id}
+        assert network.delegate_for("b", first.id) == "a"
+        with pytest.raises(InvalidNetworkError):
+            add_delegation(network, "a", second, "c")
 
     def test_differently_worded_categories_are_allowed(self) -> None:
         # Whether these two loop depends on the question, so the delegation
@@ -79,9 +89,8 @@ class TestCreationChecks:
 
     def test_self_delegation_is_rejected(self) -> None:
         network = create_network(residents("a"))
-        with pytest.raises(InvalidNetworkError) as rejected:
+        with pytest.raises(InvalidNetworkError, match="cannot delegate to themself"):
             add_delegation(network, "a", TAXES, "a")
-        assert not isinstance(rejected.value, DelegationLoopError)
 
     def test_unknown_person_is_rejected(self) -> None:
         network = create_network(residents("a"))
@@ -97,22 +106,23 @@ class TestCreationChecks:
             add_delegation(network, "a", TAXES, "c")
 
     def test_existing_loop_elsewhere_does_not_block_or_hang(self) -> None:
-        # b and c already loop on taxes (built without the checks). A new
-        # delegation into that loop does not itself close a loop.
-        network = network_of(
-            ["a", "b", "c"], [("b", "taxes", "c"), ("c", "taxes", "b")]
-        )
+        network = create_network(residents("a", "b", "c"))
+        network = add_delegation(network, "b", TAXES, "c")
+        network = add_delegation(network, "c", TAXES, "b")
         assert closing_chain(network, "a", TAXES.id, "b") is None
         network = add_delegation(network, "a", TAXES, "b")
         assert network.delegate_for("a", TAXES.id) == "b"
 
-    def test_removing_a_delegation_lifts_the_rejection(self) -> None:
+    def test_removing_one_direction_breaks_the_loop(self) -> None:
         network = create_network(residents("a", "b"))
         network = add_delegation(network, "a", TAXES, "b")
-        network = remove_delegation(network, "a", TAXES.id)
-        assert network.delegations == ()
         network = add_delegation(network, "b", TAXES, "a")
+        network = remove_delegation(network, "a", TAXES.id)
+        assert network.delegate_for("a", TAXES.id) is None
         assert network.delegate_for("b", TAXES.id) == "a"
+        route = resolve_question(network, QUESTION, ["a", "b"], scores(taxes=1.0))
+        assert route.loops == ()
+        assert route.weights() == {"a": 2}
 
     def test_removing_a_missing_delegation_is_rejected(self) -> None:
         network = create_network(residents("a", "b"))
@@ -138,6 +148,16 @@ class TestLoopWarnings:
         ("bus lanes", TRANSIT.id): 0.95,
     }
     QUESTIONS = ["transit zoning", "rent control", "bus lanes"]
+
+    def test_reciprocal_delegations_warn_only_on_matching_questions(self) -> None:
+        network = create_network(residents("a", "b"))
+        network = add_delegation(network, "a", HOUSING, "b")
+        network = add_delegation(network, "b", HOUSING, "a")
+        for voter in ("a", "b"):
+            warned = loop_warnings(
+                network, voter, HOUSING.id, self.QUESTIONS, self.JUDGMENTS
+            )
+            assert warned == ("transit zoning", "rent control")
 
     def test_warns_only_on_questions_that_come_back(self) -> None:
         warned = loop_warnings(
@@ -177,6 +197,36 @@ class TestLoopWarnings:
     def test_delegation_must_exist(self) -> None:
         with pytest.raises(InvalidNetworkError):
             loop_warnings(self.NETWORK, "a", TRANSIT.id, self.QUESTIONS, self.JUDGMENTS)
+
+
+class TestPersonalProxies:
+    def test_a_proxy_follows_their_proxy_even_when_a_topic_would_match(self) -> None:
+        network = network_of(["a", "b", "c", "d"], [("b", "taxes", "d")])
+        result = resolve_question(
+            network, QUESTION, ["a", "b"], scores(taxes=1.0),
+            proxies={"a": "b", "b": "c"}, direct_voters={"c", "d"},
+        )
+        assert result.traces["a"].chain == ("a", "b", "c")
+        assert result.weights() == {"c": 2}
+        assert result.decisions["b"].category is None
+        assert result.decisions["b"].scores == ()
+
+    def test_proxy_loop_breaks_at_first_ballot(self) -> None:
+        network = network_of(["a", "b", "c"])
+        proxies = {"a": "b", "b": "c", "c": "b"}
+        waiting = resolve_question(network, QUESTION, ["a", "b", "c"], {}, proxies=proxies)
+        assert waiting.traces["a"].kept_because is KeepReason.LOOP
+        assert waiting.weights() == {"b": 2, "c": 1}
+        voted = resolve_question(
+            network, QUESTION, ["a", "b", "c"], {}, proxies=proxies, direct_voters={"c"},
+        )
+        assert voted.loops == ()
+        assert voted.weights() == {"c": 3}
+
+    @pytest.mark.parametrize("proxy", ["a", "unknown"])
+    def test_invalid_proxy(self, proxy: str) -> None:
+        with pytest.raises(InvalidNetworkError):
+            resolve_question(network_of(["a"]), QUESTION, ["a"], {}, proxies={"a": proxy})
 
 
 class TestResolution:
@@ -244,7 +294,7 @@ class TestResolution:
         assert resolution.voters == ("a",)
         assert resolution.weights() == {"expert": 1}
 
-    def test_question_dependent_loop_everyone_keeps_the_decision(self) -> None:
+    def test_question_dependent_loop_records_each_voters_entry_point(self) -> None:
         # The example from the design doc: neither delegation closes a loop
         # when it is created, but this question matches both categories.
         network = network_of(
@@ -291,6 +341,23 @@ class TestResolution:
         assert resolution.loops == (("a", "b", "c"),)
         assert resolution.weights() == {"a": 1, "b": 1, "c": 1}
 
+    def test_a_long_loop_reaches_even_the_last_possible_ballot(self) -> None:
+        people = [f"p{i:04d}" for i in range(2000)]
+        network = network_of(
+            people, [(a, "taxes", b) for a, b in zip(people, people[1:])]
+        )
+        first, last = people[0], people[-1]
+        network = add_delegation(network, last, TAXES, first)
+
+        waiting = resolve_question(network, QUESTION, [first], scores(taxes=1.0))
+        assert waiting.loops == (tuple(people),)
+        voted = resolve_question(
+            network, QUESTION, [first], scores(taxes=1.0), direct_voters={last}
+        )
+        assert voted.loops == ()
+        assert voted.traces[first].chain == tuple(people)
+        assert voted.traces[first].kept_because is KeepReason.DIRECT_VOTE
+
     def test_voters_upstream_of_a_loop_reach_the_member_they_lead_to(self) -> None:
         network = network_of(
             ["a", "b", "c", "d", "e"],
@@ -310,6 +377,10 @@ class TestResolution:
         assert resolution.traces["e"].chain == ("e", "d", "b")
         assert resolution.traces["e"].kept_because is KeepReason.LOOP
         assert resolution.traces["e"].loop == ("a", "b", "c")
+        assert resolution.traces["e"].path == ("e", "d", "b", "c", "a", "b")
+        assert resolution.traces["e"].hops == 5
+        assert resolution.traces["c"].path == ("c", "a", "b", "c")
+        assert resolution.traces["c"].hops == 3
         assert resolution.weights() == {"a": 1, "b": 3, "c": 1}
 
     def test_direct_vote_on_a_loop_breaks_it(self) -> None:

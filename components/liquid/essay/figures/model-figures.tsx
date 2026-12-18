@@ -42,7 +42,7 @@ function gainsLevels(model: ModelData, key: string): GainsLevel[] {
   });
 }
 
-/** Figure 9: who gains and who loses against representative democracy with direct voting. */
+/** Figure 8: who gains and who loses against representative democracy with direct voting. */
 export function GainsLossesFigure({ model, number }: { model: ModelData; number: number }) {
   const arrangements: GainsArrangement[] = GAINS_ARRANGEMENTS.map((key) => ({
     label: ARRANGEMENTS[key].label,
@@ -119,7 +119,7 @@ export function GainsLossesFigure({ model, number }: { model: ModelData; number:
 
 const RATE_BINS = 10;
 
-/** Figure 5: how often the example city's residents vote. */
+/** Figure 4: how often the example city's residents vote. */
 export function WhoVotesFigure({ city, number }: { city: CityData; number: number }) {
   const levels: RateLevel[] = city.levels.filter((level) => level !== "everyone").map((level) => {
     const rates = cityLevel(city, level).rate;

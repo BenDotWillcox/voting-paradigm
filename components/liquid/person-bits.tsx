@@ -1,11 +1,14 @@
+"use client";
+
 import { AppLink as Link } from "./app-link";
 import { ArrowRight, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAccount } from "./account-provider";
+import { personRole, personTones } from "./person-roles";
 import {
-  avatarTone,
   initials,
-  personHandle,
   personHome,
+  personLabel,
   personName,
   profileHref,
   type Directory,
@@ -17,7 +20,7 @@ const SIZES = {
   lg: "h-16 w-16 text-xl",
 };
 
-/** A round avatar with the person's initials, in their own steady colour. */
+/** Use the viewer’s choices even when showing someone else’s network. */
 export function PersonAvatar({
   directory,
   id,
@@ -29,14 +32,14 @@ export function PersonAvatar({
   size?: keyof typeof SIZES;
   className?: string;
 }) {
+  const account = useAccount();
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-medium",
         SIZES[size],
-        // The account's owner is gold everywhere, so they are easy to find.
-        id === directory.viewer ? "bg-amber-300 text-amber-950" : avatarTone(id),
+        personTones[personRole(id, account)],
         className
       )}
     >
@@ -45,7 +48,7 @@ export function PersonAvatar({
   );
 }
 
-/** Avatar, name, handle and district on one row. */
+/** Avatar, name and district on one row. */
 export function PersonLine({ directory, id }: { directory: Directory; id: string }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
@@ -53,7 +56,7 @@ export function PersonLine({ directory, id }: { directory: Directory; id: string
       <span className="min-w-0">
         <span className="block truncate font-medium">{personName(directory, id)}</span>
         <span className="block truncate text-xs text-muted-foreground">
-          {personHandle(directory, id)} · {personHome(directory, id)}
+          {personHome(directory, id)}
         </span>
       </span>
     </span>
@@ -65,7 +68,7 @@ export function ProfileButton({ directory, id }: { directory: Directory; id: str
   return (
     <Link
       href={profileHref(directory, id)}
-      aria-label={`View ${personName(directory, id)}'s profile`}
+      aria-label={`View profile for ${personLabel(directory, id)}`}
       title="View profile"
       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-colors hover:border-primary hover:bg-accent hover:text-foreground"
     >
@@ -87,7 +90,7 @@ export function Chain({ directory, chain }: { directory: Directory; chain: strin
             href={profileHref(directory, id)}
             className="rounded border bg-background px-1.5 py-0.5 hover:bg-accent"
           >
-            {personName(directory, id)}
+            {personLabel(directory, id)}
           </Link>
         </span>
       ))}

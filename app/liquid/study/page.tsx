@@ -825,8 +825,8 @@ export default async function LiquidStudyPage() {
             </LiquidText>
             <LiquidText className="mt-16 border-t border-story-rule pt-8">
               <p>
-                <Link href="/liquid">Back to the story</Link>, or <Link href="/liquid#app">try the account app</Link>{" "}
-                at its end: a smaller city where you hand categories of decisions to people you choose.
+                <Link href="/liquid">Back to the essay</Link>, or <Link href="/liquid/votes">try the account app</Link>{" "}
+                in a smaller city where you hand categories of decisions to people you choose.
               </p>
             </LiquidText>
           </TurnoutProvider>

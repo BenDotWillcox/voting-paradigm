@@ -22,6 +22,29 @@ export function LiquidMotion({ children }: { children: React.ReactNode }) {
   );
 }
 
+type SectionLinkProps = Omit<React.ComponentPropsWithoutRef<"a">, "href"> & { sectionId: string };
+
+export function SectionLink({ sectionId, onClick, ...props }: SectionLinkProps) {
+  const { paused, reduced } = React.useContext(Motion);
+
+  function navigate(event: React.MouseEvent<HTMLAnchorElement>) {
+    onClick?.(event);
+    if (paused || reduced || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    const section = document.getElementById(sectionId);
+    if (!section) return;
+    event.preventDefault();
+    // Keep the anchor URL and Back behavior without jumping ahead of the scroll.
+    const { hash } = event.currentTarget;
+    if (location.hash !== hash) history.pushState(null, "", hash);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  return <a {...props} href={`#${sectionId}`} onClick={navigate} />;
+}
+
 export function MotionButton() {
   const { paused, reduced, toggle } = React.useContext(Motion);
   const label = paused ? "Play animation" : "Pause animation";
@@ -76,17 +99,20 @@ function Filaments() {
   );
 }
 
-export function TitleArtwork() {
+/** The account masthead uses a still detail of the essay cover. */
+export function TitleArtwork({ still = false }: { still?: boolean }) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const { paused, reduced } = React.useContext(Motion);
-  const clock = React.useRef(0);
+  const clock = React.useRef(still ? 3 : 0);
   const playing = React.useRef(false);
   const refresh = React.useRef<(() => void) | null>(null);
 
   React.useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    let glass = createGlass(element);
+    // The account hides its artwork on narrow screens. Wait for a visible
+    // canvas before allocating a WebGL context or compiling the shaders.
+    let glass: ReturnType<typeof createGlass> | undefined;
 
     let frame = 0;
     let last = 0;
@@ -114,6 +140,9 @@ export function TitleArtwork() {
 
     const update = () => {
       cancelAnimationFrame(frame);
+      if (visible && !document.hidden && glass === undefined) {
+        glass = createGlass(element);
+      }
       if (!visible || document.hidden || !glass) {
         last = 0;
         return;
@@ -164,9 +193,9 @@ export function TitleArtwork() {
 
   React.useEffect(() => {
     if (reduced) clock.current = 3;
-    playing.current = !reduced && !paused;
+    playing.current = !still && !reduced && !paused;
     refresh.current?.();
-  }, [paused, reduced]);
+  }, [paused, reduced, still]);
 
   return (
     <div className={styles.art} aria-hidden>

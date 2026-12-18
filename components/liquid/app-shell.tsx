@@ -1,13 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type MouseEventHandler, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppLink as Link, HUB_HREF } from "./app-link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
   ChevronDown,
+  Droplet,
   History,
-  Inbox,
+  ChartNoAxesColumn,
+  GraduationCap,
+  Route,
+  Vote,
   Info,
   Landmark,
   Maximize,
@@ -17,7 +21,6 @@ import {
   RotateCcw,
   Search,
   UserRound,
-  Waypoints,
 } from "lucide-react";
 import { getPersonProfileAction } from "@/actions/delegation-actions";
 import { cn } from "@/lib/utils";
@@ -27,16 +30,16 @@ import { AppWindowContext, useAppWindow } from "./app-window";
 import {
   ago,
   closing,
-  personHandle,
   personHome,
   personName,
   profileHref,
   searchPeople,
 } from "./people";
 import { PersonAvatar, PersonLine } from "./person-bits";
-import { PresetBanner, PresetItems, PresetMenu } from "./presets";
+import { TrainingProvider } from "./training";
+import { ExerciseGuide } from "./presets";
 import { choiceShort, findQuestion, outcomeLabel } from "./ballots";
-import { delegateIsLate, needsViewer } from "./votes";
+import { delegateIsLate, matchesFilter, LATE_WITHIN_DAYS } from "./votes";
 
 /** Close a dropdown when the pointer goes down outside it or Escape is pressed. */
 function useDismiss(open: boolean, onClose: () => void) {
@@ -58,12 +61,8 @@ function useDismiss(open: boolean, onClose: () => void) {
   return ref;
 }
 
-// How far the app's top edge can be above the viewport, in pixels, with a
-// screen's heading still showing under the top bar.
-const HEADING_ROOM = 80;
-
 const DROPDOWN =
-  "absolute right-0 top-full z-30 mt-2 rounded-xl border bg-popover p-2 shadow-2xl shadow-black/60";
+  "absolute right-0 top-full z-30 mt-2 max-h-[calc(100cqh-4.5rem)] overflow-y-auto overscroll-contain rounded-lg border bg-popover p-2 shadow-lg shadow-story-ink/10";
 
 /**
  * The frame of the account app: a top bar with people search, notifications
@@ -72,16 +71,20 @@ const DROPDOWN =
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { revision, practice, experiment } = useAccount();
 
   // Picking a destination on a phone closes the menu.
   useEffect(() => setMenuOpen(false), [pathname]);
 
-  // Moving between screens never sends the reader to the top of the page
-  // (the app's links do not scroll). The one adjustment: if the reader has
-  // scrolled far enough into a screen that the next one's heading would be
-  // off the top, bring the app's top edge back into view. Back and forward
-  // are left alone, so the browser can return to where the reader was.
-  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [menuOpen]);
+
   const scroller = useRef<HTMLDivElement>(null);
   // The frame is also where sheets and overlays are drawn, so they cover the
   // app and nothing else. State, not a ref: they render once it exists.
@@ -96,217 +99,200 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.body.style.overflow = previous;
     };
   }, [full]);
-  const arrived = useRef(false);
-  const viaHistory = useRef(false);
+  // The browser restores the page, but not scroll positions inside the app.
+  // Save them as we scroll, before a new screen replaces the old content.
+  const positions = useRef(new Map<string, number>());
+  const historyPath = useRef<string | null>(null);
   useEffect(() => {
-    const mark = () => {
-      viaHistory.current = true;
-    };
+    const mark = () => { historyPath.current = window.location.pathname; };
     window.addEventListener("popstate", mark);
     return () => window.removeEventListener("popstate", mark);
   }, []);
-  useEffect(() => {
-    if (!arrived.current) {
-      arrived.current = true; // the first render is the page load, not a move
-      return;
-    }
-    if (viaHistory.current) {
-      viaHistory.current = false;
-      return;
-    }
-    if (full) {
-      // In full screen the app scrolls inside itself; a new screen starts at its top.
-      scroller.current?.scrollTo({ top: 0 });
-      return;
-    }
-    const frame = shell.current;
-    if (frame && frame.getBoundingClientRect().top < -HEADING_ROOM) {
-      frame.scrollIntoView({ block: "start" });
-    }
-    // `full` is read, not watched: entering or leaving full screen is not a move.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
+  useLayoutEffect(() => {
+    const panel = scroller.current;
+    if (!panel) return;
+    const remember = () => positions.current.set(pathname, panel.scrollTop);
+    // A cached screen can render before our popstate listener runs. Wait
+    // until the event has finished, then restore before the next paint.
+    const frame = requestAnimationFrame(() => {
+      // TrainingHome handles this destination after its cards have rendered.
+      if (pathname !== "/liquid/training" || location.hash !== "#more-exercises") {
+        panel.scrollTop = historyPath.current === pathname ? positions.current.get(pathname) ?? 0 : 0;
+      }
+      historyPath.current = null;
+      panel.addEventListener("scroll", remember);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      panel.removeEventListener("scroll", remember);
+    };
+  }, [pathname, host]);
+
+  const openScreen: MouseEventHandler<HTMLAnchorElement> = (event) => {
+    setMenuOpen(false);
+    if (event.currentTarget.pathname === pathname) scroller.current?.scrollTo({ top: 0 });
+  };
 
   const appWindow = useMemo(() => ({ host, full, setFull }), [host, full]);
 
   return (
     <AppWindowContext.Provider value={appWindow}>
-      <div
-        ref={(element) => {
-          shell.current = element;
-          setHost(element);
-        }}
-        className={cn(
-          "liquid-app dark liquid-shell",
-          full
-            ? "fixed inset-0 z-50 flex flex-col"
-            : "relative scroll-mt-3 rounded-2xl border shadow-2xl shadow-indigo-950/40",
-        )}
-      >
-        <header
-          className={cn(
-            "liquid-grid relative z-20 flex h-14 shrink-0 items-center gap-3 border-b px-3 sm:px-4",
-            !full && "rounded-t-2xl",
-          )}
-        >
-          <button
-            type="button"
-            className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
-            aria-label="Menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <Link href={HUB_HREF} scroll className="flex shrink-0 items-center gap-2.5">
-            <span className="liquid-glow flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
-              <Waypoints className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="hidden leading-tight sm:block">
-              <span className="block text-sm font-semibold tracking-tight">
-                Liquid
-              </span>
-              <span className="liquid-label block !text-[0.6rem]">
-                Civic account
-              </span>
-            </span>
-          </Link>
-          <PeopleSearch className="ml-auto hidden flex-1 sm:block sm:max-w-sm" />
-          <span className="flex-1 sm:hidden" />
-          <Notifications />
-          <AccountMenu />
-        </header>
-
+      <TrainingProvider closeMenu={() => setMenuOpen(false)}>
         <div
-          ref={scroller}
+          ref={setHost}
+          data-training-active={!!(practice || experiment) || undefined}
+          data-experiment={experiment ?? undefined}
           className={cn(
-            "md:grid md:grid-cols-[13.5rem_minmax(0,1fr)]",
-            full && "min-h-0 flex-1 overflow-y-auto",
+            // Portal positions are relative to this frame. Container queries alone
+            // don't establish a containing block for fixed-position popovers.
+            "liquid-shell flex flex-col overflow-clip [container-type:size] [contain:layout]",
+            full
+              ? "fixed inset-0 z-50"
+              : "relative h-full rounded-xl border border-story-rule shadow-[0_12px_36px_-16px_rgb(13_16_68/14%)]",
           )}
         >
-          <SideMenu open={menuOpen} />
-          {/* At least a screen tall. A short screen would otherwise shorten the
-            page, and the browser would pull the view up to fit: the same jump
-            the non-scrolling links are there to avoid. A full screen, with
-            the top bar above it, leaves room for every position that
-            HEADING_ROOM allows. */}
-          <div
+          <Suspense fallback={null}><ExerciseGuide /></Suspense>
+          <header
             className={cn(
-              "min-w-0 p-4 sm:p-6 md:border-l lg:p-7",
-              full ? "min-h-full" : "min-h-screen",
+              "relative z-20 flex h-14 shrink-0 items-center gap-1.5 border-b bg-story-surface px-2 sm:gap-3 sm:px-5",
+              !full && "rounded-t-xl",
             )}
           >
-            <PresetBanner />
-            {children}
+            <button
+              type="button"
+              className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+              data-training="menu"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <Link href="/liquid/votes" aria-label="Liquid home, My Ballot" onClick={openScreen} className="flex shrink-0 items-center gap-2.5">
+              <span className="flex size-9 items-center justify-center rounded-full bg-story-ink text-[var(--ice)]">
+                <Droplet className="size-5" aria-hidden="true" fill="currentColor" />
+              </span>
+              <span className="leading-none">
+                <span className="block font-story-serif text-[1.375rem] font-medium tracking-tight">Liquid</span>
+                <span className="liquid-label hidden text-[0.6rem] sm:block">Civic account</span>
+              </span>
+            </Link>
+            <PeopleSearch className="ml-auto hidden flex-1 sm:block sm:max-w-sm" />
+            <span className="flex-1 sm:hidden" />
+            <Notifications key={revision} />
+            <AccountMenu />
+          </header>
+
+          <div className="relative min-h-0 flex-1 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+            <SideMenu open={menuOpen} onNavigate={openScreen} close={() => setMenuOpen(false)} />
+            <div
+              ref={scroller}
+              role="region"
+              aria-label="Account content"
+              tabIndex={0}
+              className={cn(
+                "h-full min-w-0 overflow-y-auto overscroll-contain has-[[data-replay]]:[scrollbar-gutter:stable] has-[[data-city-results]]:[scrollbar-gutter:stable] p-4 focus-visible:-outline-offset-2 sm:p-5 md:border-l lg:px-7",
+                menuOpen && "max-md:invisible",
+              )}
+            >
+              <div key={revision}>{children}</div>
+            </div>
           </div>
         </div>
-      </div>
+      </TrainingProvider>
     </AppWindowContext.Provider>
   );
 }
 
-function SideMenu({ open }: { open: boolean }) {
+function SideMenu({ open, onNavigate, close }: {
+  open: boolean;
+  onNavigate: MouseEventHandler<HTMLAnchorElement>;
+  close: () => void;
+}) {
   const pathname = usePathname();
-  const { directory, openVotes, votes, reset } = useAccount();
+  const { directory } = useAccount();
   const { full, setFull } = useAppWindow();
-  const waiting =
-    openVotes?.filter(
-      (entry) =>
-        needsViewer(entry, directory.viewer) && !votes[entry.question.id],
-    ).length ?? 0;
 
   const items = [
-    {
-      href: HUB_HREF,
-      label: "Hub",
-      Icon: Network,
-      active: pathname === "/liquid",
-      // The hub is on another page (the walkthrough): scroll to its section
-      scroll: true,
-    },
-    {
-      href: "/liquid/votes",
-      label: "Incoming Votes",
-      Icon: Inbox,
-      active: pathname.startsWith("/liquid/votes"),
-      badge: waiting,
-    },
-    {
-      href: "/liquid/city",
-      label: "City Results",
-      Icon: Landmark,
-      active: pathname.startsWith("/liquid/city"),
-    },
-    {
-      href: "/liquid/activity",
-      label: "Activity",
-      Icon: History,
-      active: pathname.startsWith("/liquid/activity"),
-    },
-    {
-      href: profileHref(directory, directory.viewer),
-      label: "Profile",
-      Icon: UserRound,
-      active: pathname.startsWith("/liquid/people"),
-    },
+    { href: "/liquid/votes", label: "My Ballot", Icon: Vote },
+    { href: HUB_HREF, label: "Delegation Hub", Icon: Network },
+    { href: "/liquid/representation", label: "My Representation", Icon: ChartNoAxesColumn },
+    { href: "/liquid/city", label: "City Results", Icon: Landmark },
+  ];
+  const secondary = [
+    { href: "/liquid/activity", label: "Activity", Icon: History },
+    { href: profileHref(directory, directory.viewer), label: "Profile", Icon: UserRound },
+    { href: "/liquid/about", label: "About this demo", Icon: Info },
   ];
 
-  const link = (active: boolean) =>
-    cn(
-      "relative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-      active
-        ? "bg-primary/15 font-medium text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-primary"
-        : "text-muted-foreground hover:bg-accent hover:text-foreground",
-    );
+  const link =
+    "liquid-menu-item flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors";
 
   return (
     <nav
       aria-label="App"
       className={cn(
-        // It stays in view while the screen beside it scrolls.
-        "flex-col gap-6 border-b p-3 md:sticky md:top-0 md:flex md:self-start md:border-b-0",
+        "liquid-side-menu absolute inset-0 flex-col gap-4 overflow-y-auto overscroll-contain p-3 md:static md:flex",
         open ? "flex" : "hidden",
       )}
     >
-      <div className="space-y-1">
+      <div>
         {/* On a phone the top bar has no room for the search, so it lives here. */}
         <PeopleSearch className="mb-3 sm:hidden" />
-        <p className="liquid-label px-3 pb-1.5 pt-1">Menu</p>
-        {items.map(({ href, label, Icon, active, badge, scroll }) => (
+        <p className="liquid-label liquid-label-rule px-3 pb-3 pt-2">Account</p>
+        {items.map(({ href, label, Icon }) => (
           <Link
             key={href}
+            data-training={href}
             href={href}
-            scroll={scroll ?? false}
-            aria-current={active ? "page" : undefined}
-            className={link(active)}
+            onClick={onNavigate}
+            aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}
+            className={link}
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="flex-1">{label}</span>
-            {badge ? (
-              <span
-                className="rounded-full bg-primary px-1.5 py-0.5 font-mono text-[0.65rem] font-semibold leading-none text-primary-foreground"
-                aria-label={`${badge} waiting for your vote`}
-              >
-                {badge}
-              </span>
-            ) : null}
           </Link>
         ))}
       </div>
       <div className="space-y-1">
         <Link
-          href="/liquid/about"
-          aria-current={pathname === "/liquid/about" ? "page" : undefined}
-          className={link(pathname === "/liquid/about")}
+          href="/liquid/training"
+          onClick={onNavigate}
+          aria-current={pathname === "/liquid/training" ? "page" : undefined}
+          className="flex items-center gap-2.5 rounded-md border border-story-axis/60 bg-[var(--ice)]/25 px-3 py-2.5 text-sm font-medium hover:bg-accent aria-[current=page]:border-story-ink"
         >
-          <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-          About this demo
+          <GraduationCap className="size-4 shrink-0" aria-hidden />
+          Training
         </Link>
+        <Link
+          data-training="/liquid/trace"
+          href="/liquid/trace"
+          onClick={onNavigate}
+          aria-current={pathname === "/liquid/trace" ? "page" : undefined}
+          className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm text-story-accent hover:bg-accent aria-[current=page]:bg-accent"
+        >
+          <Route className="size-4 shrink-0" aria-hidden />
+          Explore vote tracing
+        </Link>
+      </div>
+      <div>
+        {secondary.map(({ href, label, Icon }) => (
+          <Link
+            href={href}
+            key={href}
+            onClick={onNavigate}
+            aria-current={pathname === href ? "page" : undefined}
+            className={link}
+          >
+            <Icon className="size-4 shrink-0" aria-hidden />
+            {label}
+          </Link>
+        ))}
         <button
           type="button"
-          className={link(false)}
+          className={link}
           aria-pressed={full}
-          onClick={() => setFull(!full)}
+          onClick={() => { close(); setFull(!full); }}
         >
           {full ? (
             <Minimize className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -315,22 +301,12 @@ function SideMenu({ open }: { open: boolean }) {
           )}
           {full ? "Exit full screen" : "View in full screen"}
         </button>
-        <PresetMenu className={link(false)} />
-        <button
-          type="button"
-          className={link(false)}
-          onClick={reset}
-          title="Put the delegations and votes back to how the demo starts"
-        >
-          <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
-          Reset demo
-        </button>
       </div>
     </nav>
   );
 }
 
-/** Find anyone in the city by name or @username and open their profile. */
+/** Find anyone in the city by name and open their profile. */
 function PeopleSearch({ className }: { className?: string }) {
   const router = useRouter();
   const { directory } = useAccount();
@@ -359,9 +335,9 @@ function PeopleSearch({ className }: { className?: string }) {
         type="search"
         value={query}
         placeholder="Search people"
-        aria-label="Search people by name or username"
+        aria-label="Search people by name"
         autoComplete="off"
-        className="h-9 w-full rounded-lg border bg-background/60 pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary"
+        className="h-9 w-full rounded-full border bg-story-page pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary"
         onChange={(event) => {
           setQuery(event.target.value);
           setOpen(true);
@@ -372,10 +348,10 @@ function PeopleSearch({ className }: { className?: string }) {
         }}
       />
       {open && query.trim() && (
-        <div className={cn(DROPDOWN, "left-0 right-auto w-full min-w-[17rem]")}>
+        <div className={cn(DROPDOWN, "left-0 right-auto w-full sm:min-w-[17rem]")}>
           {shown.length === 0 ? (
             <p className="p-2 text-sm text-muted-foreground">
-              Nobody by that name or username.
+              Nobody by that name.
             </p>
           ) : (
             <ul>
@@ -403,9 +379,9 @@ function PeopleSearch({ className }: { className?: string }) {
   );
 }
 
-/** Votes that close soon and wait on the viewer, and what delegates recently decided for them. */
+/** Questions closing soon and recent votes by delegates or district representatives. */
 function Notifications() {
-  const { scenario, directory, openVotes, votes } = useAccount();
+  const { scenario, directory, openVotes, preset } = useAccount();
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   const [recent, setRecent] = useState<HistoryEntry[] | null>(null);
@@ -414,11 +390,10 @@ function Notifications() {
     () =>
       (openVotes ?? []).filter(
         (entry) =>
-          needsViewer(entry, directory.viewer) &&
-          !votes[entry.question.id] &&
-          entry.paper.closes_in_days <= 7,
+          matchesFilter(entry, "attention", directory.viewer) &&
+          entry.paper.closes_in_days <= LATE_WITHIN_DAYS,
       ),
-    [openVotes, votes, directory.viewer],
+    [openVotes, directory.viewer],
   );
   // Votes a delegate holds and has not cast, with a week or less to go.
   const unanswered = useMemo(
@@ -430,21 +405,21 @@ function Notifications() {
   useEffect(() => {
     if (!open || recent !== null) return;
     let stale = false;
-    void getPersonProfileAction({ person: directory.viewer, preset: null }).then((result) => {
+    void getPersonProfileAction({ person: directory.viewer, preset: preset?.id ?? null }).then((result) => {
       if (stale) return;
       setRecent(
         (result.data?.history ?? [])
-          .filter((entry) => entry.how === "delegated")
+          .filter((entry) => entry.how === "delegated" || entry.how === "representative")
           .slice(0, 4),
       );
     });
     return () => {
       stale = true;
     };
-  }, [open, recent, directory.viewer]);
+  }, [open, recent, directory.viewer, preset]);
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={ref} className="shrink-0 sm:relative">
       <button
         type="button"
         className="relative rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -460,7 +435,7 @@ function Notifications() {
         )}
       </button>
       {open && (
-        <div className={cn(DROPDOWN, "w-[min(22rem,calc(100vw-3rem))]")}>
+        <div className={cn(DROPDOWN, "w-full max-w-[22rem] max-sm:mt-0 sm:w-[22rem]")}>
           <p className="liquid-label px-2 pb-1 pt-1.5">Needs you soon</p>
           {closingSoon.length === 0 ? (
             <p className="px-2 pb-2 text-sm text-muted-foreground">
@@ -480,6 +455,11 @@ function Notifications() {
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {closing(entry.paper.closes_in_days)}
+                      {entry.result.receipt?.representative && (
+                        entry.result.receipt.choice
+                          ? ` · Your representative would vote ${choiceShort(entry.question, entry.result.receipt.choice)} if voting closed now.`
+                          : " · Your representative hasn’t voted either."
+                      )}
                       {entry.result.inbox.votes_for_others > 0 &&
                         ` · ${entry.result.inbox.votes_for_others} other ${entry.result.inbox.votes_for_others === 1 ? "person waits" : "people wait"} on you`}
                     </span>
@@ -502,13 +482,15 @@ function Notifications() {
                       onClick={() => setOpen(false)}
                     >
                       <span className="block">
-                        <span className="font-medium">
-                          {personName(directory, entry.result.receipt?.chain[1] ?? "")}
-                        </span>{" "}
-                        has yet to decide
+                        <span className="font-medium">{entry.question.title}</span>
                       </span>
                       <span className="block text-xs text-muted-foreground">
-                        {entry.question.title} · {closing(entry.paper.closes_in_days).toLowerCase()}
+                        {closing(entry.paper.closes_in_days)}
+                        {entry.result.receipt?.representative && (
+                          entry.result.receipt.choice
+                            ? ` · Your representative would vote ${choiceShort(entry.question, entry.result.receipt.choice)} if voting closed now.`
+                            : " · Your representative hasn’t voted either."
+                        )}
                       </span>
                     </Link>
                   </li>
@@ -523,7 +505,7 @@ function Notifications() {
             <p className="px-2 pb-2 text-sm text-muted-foreground">Loading…</p>
           ) : recent.length === 0 ? (
             <p className="px-2 pb-2 text-sm text-muted-foreground">
-              No delegate has voted for you yet.
+              Nobody has voted for you yet.
             </p>
           ) : (
             <ul>
@@ -536,6 +518,7 @@ function Notifications() {
                   >
                     <span className="block">
                       <span className="font-medium">
+                        {entry.how === "representative" && "Your representative "}
                         {personName(directory, entry.resolver)}
                       </span>{" "}
                       voted{" "}
@@ -565,7 +548,7 @@ function Notifications() {
             className="mt-1 block rounded-lg border-t p-2 pt-3 text-center text-sm text-primary hover:underline"
             onClick={() => setOpen(false)}
           >
-            Open Incoming Votes
+            Open My Ballot
           </Link>
         </div>
       )}
@@ -575,28 +558,27 @@ function Notifications() {
 
 /** The signed-in account, top right. */
 function AccountMenu() {
-  const { directory, reset } = useAccount();
+  const { directory, reset, experiment, practice } = useAccount();
+  const [confirmReset, setConfirmReset] = useState(false);
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
   const viewer = directory.viewer;
+  useEffect(() => {
+    if (!open) setConfirmReset(false);
+  }, [open]);
 
   return (
-    <div ref={ref} className="relative shrink-0">
+    <div ref={ref} className="shrink-0 sm:relative">
       <button
         type="button"
-        className="flex items-center gap-2.5 rounded-lg border bg-background/50 py-1 pl-1 pr-2 hover:bg-accent"
+        className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 hover:bg-accent"
         aria-label="Your account"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
         <PersonAvatar directory={directory} id={viewer} size="sm" />
-        <span className="hidden text-left leading-tight sm:block">
-          <span className="block text-sm font-medium">
-            {personName(directory, viewer)}
-          </span>
-          <span className="block font-mono text-[0.65rem] text-muted-foreground">
-            {personHandle(directory, viewer)}
-          </span>
+        <span className="hidden text-sm font-medium sm:block">
+          {personName(directory, viewer)}
         </span>
         <ChevronDown
           className="h-3.5 w-3.5 text-muted-foreground"
@@ -604,15 +586,12 @@ function AccountMenu() {
         />
       </button>
       {open && (
-        <div className={cn(DROPDOWN, "w-60")}>
+        <div className={cn(DROPDOWN, "w-60 max-sm:mt-0")}>
           <div className="flex items-center gap-3 p-2">
             <PersonAvatar directory={directory} id={viewer} />
             <div className="min-w-0 leading-tight">
               <p className="text-sm font-medium">
                 {personName(directory, viewer)}
-              </p>
-              <p className="font-mono text-xs text-muted-foreground">
-                {personHandle(directory, viewer)}
               </p>
               <p className="text-xs text-muted-foreground">
                 {personHome(directory, viewer)}
@@ -631,24 +610,30 @@ function AccountMenu() {
               />
               View profile
             </Link>
-            <button
-              type="button"
-              className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left text-sm hover:bg-accent"
-              onClick={() => {
-                reset();
-                setOpen(false);
-              }}
+            <Link
+              href="/liquid/training"
+              onClick={() => setOpen(false)}
+              className="flex items-center gap-2.5 rounded-lg p-2 text-sm hover:bg-accent"
             >
-              <RotateCcw
-                className="h-4 w-4 text-muted-foreground"
-                aria-hidden="true"
-              />
-              Reset demo
-            </button>
-            <div className="mt-1 border-t pt-1">
-              <p className="liquid-label px-2 py-1">Scenarios</p>
-              <PresetItems onPick={() => setOpen(false)} />
-            </div>
+              <GraduationCap className="size-4 text-muted-foreground" aria-hidden />
+              Training
+            </Link>
+            {!practice && !experiment && (confirmReset ? (
+              <div className="mt-1 space-y-2 border-t p-2 text-sm">
+                <p>Restore the initial setup? This clears your votes, delegation changes and activity.</p>
+                <div className="flex justify-between gap-2">
+                  <button type="button" className="p-1 underline" onClick={() => setConfirmReset(false)}>Cancel</button>
+                  <button type="button" className="rounded bg-destructive px-2 py-1 text-white" onClick={() => {
+                    reset();
+                    setOpen(false);
+                  }}>Reset demo</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left text-sm hover:bg-accent" onClick={() => setConfirmReset(true)}>
+                <RotateCcw className="size-4 text-muted-foreground" aria-hidden /> Reset demo
+              </button>
+            ))}
           </div>
         </div>
       )}

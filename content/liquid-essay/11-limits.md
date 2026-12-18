@@ -1,92 +1,97 @@
-<!--
-Claude's draft, copied from drafts/11-limits-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# What would change with real voters?
 
-# What a model can't tell us
+There were two reasons I wanted my friend to pick the restaurant.
+We have similar taste in food, and he knows all the places that
+have opened since I was last in town.
 
-Every result in this essay comes with "in this model" attached, and that
-phrase carries a lot of weight. A model can tell you what follows from its
-assumptions. It can't tell you whether people would behave the way it
-assumes. Here are the assumptions I'm least sure of, and what it would take
-to test them.
+I've spent most of this essay figuring out how to measure the
+first one. What about the second?
 
-## Whether people would use it
+What if he picks a place I'd never have voted for and it turns
+out to be my favorite meal of the trip?
 
-In the model, each resident votes as often as they would anyway. Giving
-people stand-ins might make them vote less, because someone else has it
-covered, or more, because they've started paying attention to who stands
-in for them. It might depend on how easy the system is to use. The one real-world hint I know
-of is encouraging: when crypto projects built hubs to match voters with
-delegates, Hall and Miyazaki
-[found](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
-that delegation rose, and so did overall voting. But those are token
-holders, not citizens.
+By the measure I've used throughout this essay, he got my vote
+wrong.
 
-Nor does the model count the effort of choosing stand-ins, watching them and
-changing them (section 8). And it doesn't let turnout depend on opinion,
-though you would expect people who feel strongly about a question to be
-more likely to show up for it.
+## What do you want from a delegate?
 
-## Whom people would trust
+Say I read a proposal to change the city's building code and
+decide to vote Yes. A friend who works on affordable housing
+points out a provision I missed. I read it again and change
+my mind.
 
-The residents in this model choose stand-ins by one thing: how well their
-voting records match. Real people choose by reputation, friendship, party,
-and how someone talks about an issue. There's some evidence that records
-matter: in the same study, more active voters received more delegations.
-But I don't know of anyone who has measured how often people pick the
-person who actually votes like them.
+Which of my two votes should I have used to judge how well my
+friend represented me?
 
-Nor does the model have strategy. Delegates might campaign for followers,
-or vote to build a record that attracts them. Views change, and the model's
-don't.
+I gave every simulated resident a fixed preference on every
+question. Their own vote always matches it. That lets me ask
+how well a delegate could reproduce the choice I'd have made
+on my own. It leaves out one of the reasons I'd be interested
+in choosing different people for different topics. I might
+trust them to catch different things I'd miss.
 
-## What stand-ins bring besides a vote
+I've also handed the representatives a finished ballot. Someone
+still has to write that building code, hear objections, negotiate
+changes and decide what comes up for a vote. This comparison says
+very little about who should do that work.
 
-In the model, nobody knows more than anyone else, so a good stand-in is just
-someone who votes like you. In real life, expertise is the most common
-reason to trust one person on housing and another on guns, and it's the
-best argument for splitting by topic. The model can't give splitting credit
-for it.
+## Would people change how they vote?
 
-Representatives also do more than vote. They deliberate, negotiate, write
-the questions and help constituents. Every question in the model arrives
-already written. Whatever liquid democracy would do to that work, the model
-can't see it.
+If I find a proxy I trust, I might take a little less time to
+follow city politics. If I find out six of my neighbors are
+counting on me to vote, I might take a little more.
 
-## Questions in your own words
+[Hall and Miyazaki](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
+found that when crypto projects introduced online tools to help
+voters find delegates, both delegation and overall voting rates
+rose. More active voters also attracted more delegations. I'd be
+interested to see whether either pattern carries over to residents
+voting on city business.
 
-The router has two limits the model can't reach. Views in the model come in
-eight topics, so a category you write yourself can't find a better-matched
-stand-in than its topic does. The model shows what routing costs, not what
-it gains. And its routing errors are accidental. Someone who wanted a
-question to reach a friendlier set of delegates could word it to get there,
-and would aim at the close questions where it matters most.
+The incentives change for delegates too. In the simulation, nobody
+has a reason to cast a vote today to attract more votes tomorrow.
+In a real city, a public voting record could become part of a
+campaign. Some people might prefer to keep their votes private,
+even if they'd be happy to represent a few friends.
 
-## What comes next
+## Two tests I'd like to run
 
-These need real people. Two studies would be natural extensions of this
-work.
+In the first, I'd ask people to use the app. I'd let them write
+their own categories, pick their own delegates and decide which
+questions to vote on themselves. Then I'd ask them to look at
+where their votes went. Did the right person get each one? Were
+there questions they expected to go to a delegate that never did?
 
-The first is an app study: a simple interface, real people writing their
-own categories and choosing their own stand-ins, then telling me whether
-each question routed to a category belonged there. That way voters, not I,
-judge the router's mistakes. It can also ask whether the system's
-complexity makes people vote less.
+I'd also time how long it took to choose a proxy, add a topic
+delegate and check a vote. I'd want to come back a few weeks
+later and see who was still checking, who had changed delegates
+and how often people were voting for themselves.
 
-The second is an adversarial test of the router. It would reword questions
-from the router test to steer them into a chosen wrong category without
-changing what they do, count how often the router follows, and then try
-defenses:
-routing on a neutral summary the city writes, showing every voter why a
-question went where it did, and checking that several neutral rewordings
-route the same way.
+For the second test, I'd give someone a ballot measure and ask
+them to get it in front of a different set of delegates without
+changing what it does. Could they get a grant for a park to go
+to the city's budget delegates by emphasizing the cost? Could
+they get it to go to the environment delegates by emphasizing
+the trees?
 
-In the meantime, you can [try it](/liquid/votes). The app is an account in
-a small simulated city: write your own categories, hand them to people you
-trust, see whose votes reach you, and read anyone's record. The people and
-votes are made up. The routing is real.
+I'd try several descriptions of the same proposal, including a
+neutral summary, and count how often the delegate changed. Then
+I'd want to see whether showing voters why the router picked a
+category helped them catch a mistake in time to vote themselves.
+
+## Where would I start?
+
+If all I had to go on were past votes, I'd start with one person
+I trusted to cover my ballot. That's where most of the improvement
+came from in the cities I tested.
+
+Then I'd look through the questions we disagreed on. If I kept
+finding the same issue, I'd have a pretty good idea what to write
+in that first category. And if I knew someone who understood the
+issue better than I did, I might start there even if we'd never
+voted on it together.
+
+{{app: invitation}}
 
 <!--
 NOTES FOR BEN
@@ -107,7 +112,7 @@ Things to decide:
 5. The two studies are posed as potential extensions of the work (open
    question 52); the model card plans both, and neither is built. The app
    link stays and will be live (open question 50).
-6. Expertise was already flagged in the opening and section 6. It appears
+6. Expertise was already flagged in the opening and section 5. It appears
    here as the one paragraph the outline's list asks for; cut the earlier
    mentions or this one if it reads as repetition.
 7. The outline lists nine limits; all nine are here, grouped under four
@@ -124,7 +129,7 @@ Facts and where they come from:
   author's site. Section 8's draft cites the same paper.
 - The app: app/liquid/(app)/layout.tsx (header and metadata: an account in
   a simulated city of 240 residents; people, delegations and votes made
-  up; routing real); /liquid/votes is the app's first screen.
+  up; routing real); /liquid/votes opens Training on a first visit.
 - v1: /liquid/study, "Who Votes for You? The full study", with its
   pre-registered verdict.
 -->

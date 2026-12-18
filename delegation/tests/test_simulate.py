@@ -4,23 +4,28 @@ from __future__ import annotations
 
 from collections import Counter
 
+import numpy as np
 import pytest
 
 from delegation import (
     Question,
     create_category,
     delegated_share,
+    eligible_voters,
     largest_share,
     resolve_question,
 )
-from delegation.graph import DelegationLoopError
+from delegation.comparison.choice import tie_key
+from delegation.model.estimates import fit_prior
 from delegation.record import NOT_CAST
+from delegation.representatives import office_casts
 from delegation.simulate import (
     BEHAVIOURS,
     BY_RECORD,
     CITY,
     DIRECT,
     VIEWER,
+    DelegationChange,
     OptionSupport,
     SimulationConfig,
     Support,
@@ -37,12 +42,11 @@ from delegation.simulate import (
 )
 from voting import Candidate
 
-from .helpers import toy_history
+from .helpers import cid, network_of, scores, toy_history
 
 POOL = [create_category(f"topic {index}") for index in range(8)]
 NESTING = [(POOL[6].id, POOL[0].id), (POOL[7].id, POOL[1].id)]
-# Twenty past questions on each broad topic; the narrow topic 6 has too few
-# of its own and falls back to topic 0, while topic 7 has enough
+# The narrow topics have shorter records. Neither borrows its parent's votes.
 HISTORY = toy_history(
     POOL, {**{c.id: 20 for c in POOL[:6]}, POOL[6].id: 3, POOL[7].id: 12}
 )
@@ -152,7 +156,10 @@ class TestReproducibility:
         assert again.positions == SIMULATION.positions
         assert SIMULATION.choice is not None and again.choice is not None
         assert again.choice.chosen == SIMULATION.choice.chosen
-        assert again.choice.acceptance == SIMULATION.choice.acceptance
+        assert again.elections == SIMULATION.elections
+        assert again.representatives == SIMULATION.representatives
+        for rep, votes in SIMULATION.office_votes.items():
+            np.testing.assert_array_equal(again.office_votes[rep], votes)
         assert SIMULATION.past is not None and again.past is not None
         assert (again.past.votes == SIMULATION.past.votes).all()
 
@@ -174,52 +181,99 @@ class TestChoiceByRecord:
         plain = simulate_network(POOL, nesting=NESTING)
         assert plain.past is None and plain.choice is None
         assert all(d.delegate == VIEWER for d in plain.network.delegations)
-        # Who delegates and what each considers are drawn the same either way
-        assert plain.behaviours == SIMULATION.behaviours
-        assert plain.considered == SIMULATION.considered
+        assert not plain.elections and not plain.representatives and not plain.office_votes
+        # The elections only remove officeholders from the original seeded draw.
+        reps = set(SIMULATION.office_votes)
+        assert {**plain.behaviours, **dict.fromkeys(reps, DIRECT)} == SIMULATION.behaviours
+        expected = tuple(pair for pair in plain.considered if pair[0] not in reps)
+        assert SIMULATION.considered == expected
 
-    def test_every_delegation_clears_the_level_on_its_record(self) -> None:
-        choice = SIMULATION.choice
-        assert choice is not None
-        chosen = [d for d in NETWORK.delegations if d.delegate != VIEWER]
-        assert chosen and set(chosen) == set(choice.chosen)
-        for d in chosen:
-            assert SIMULATION.behaviours[d.delegator] == BY_RECORD
-            assert choice.lower(d.delegator, d.category, d.delegate) >= choice.acceptance
-            assert choice.ranked(d.delegator, d.category)[0] == d.delegate
+    def test_officeholders_do_not_delegate_and_only_vote_on_issued_questions(self) -> None:
+        past = SIMULATION.past
+        assert past is not None
+        reps = {e.elected for e in SIMULATION.elections.values()}
+        assert len(reps) == SIMULATION.config.districts
+        assert reps == set(SIMULATION.office_votes) == set(SIMULATION.representatives.values())
+        assert set(SIMULATION.representatives) == set(past.people) | {VIEWER}
+        for person, rep in SIMULATION.representatives.items():
+            district = next(d for d in NETWORK.persons[person].residences if d != CITY)
+            assert rep == SIMULATION.elections[district].elected
+        for rep, office in SIMULATION.office_votes.items():
+            assert not NETWORK.delegations_of(rep)
+            votes, issued = own_past_ballots(
+                SIMULATION.config, HISTORY, rep, NETWORK.persons[rep].residences,
+                SIMULATION.positions[rep], SIMULATION.homes[rep],
+            )
+            for column, question in enumerate(HISTORY.questions):
+                serves = issued[column] and office_casts(SIMULATION, rep, question.question)
+                assert office[column] == (votes[column] if serves else NOT_CAST)
 
-    def test_a_short_record_falls_back_to_its_broad_topic(self) -> None:
-        choice = SIMULATION.choice
-        assert choice is not None
-        assert choice.records[POOL[6].id].source == POOL[0].id
-        assert choice.records[POOL[7].id].source == POOL[7].id
-
-    def test_overhead_is_within_the_cap_and_is_the_networks(self) -> None:
+    def test_every_considered_topic_is_accounted_for(self) -> None:
         choice, past = SIMULATION.choice, SIMULATION.past
         assert choice is not None and past is not None
-        assert choice.feasible and choice.overhead <= SIMULATION.config.overhead_cap
-        column = {q: i for i, q in enumerate(past.questions)}
-        total = kept = 0
+        chosen = tuple(d for d in NETWORK.delegations if d.delegate != VIEWER)
+        assert chosen and chosen == choice.chosen
+        delegates = {(d.delegator, d.category): d.delegate for d in chosen}
+        assert len(delegates) == len(chosen)
+        assert choice.considered == len(SIMULATION.considered)
+        missing = unchanged = 0
         for person, category in SIMULATION.considered:
-            row = past.people.index(person)
-            own = choice.records[category].own
-            weight = int(sum(past.issued[row, column[q]] for q in own))
-            total += weight
-            if NETWORK.delegate_for(person, category) in (None, VIEWER):
-                kept += weight
-        assert total == choice.decisions
-        assert kept / total == pytest.approx(choice.overhead)
+            assert SIMULATION.behaviours[person] == BY_RECORD
+            assert person not in SIMULATION.office_votes
+            ranked = choice.ranked(person, category)
+            assert person not in ranked and SIMULATION.representatives[person] not in ranked
+            assert VIEWER not in ranked
+            assert delegates.get((person, category)) == (ranked[0] if ranked else None)
+            if not any(past.ballot(person, q) != NOT_CAST for q in choice.records[category].own):
+                assert not ranked
+                missing += 1
+            elif not ranked:
+                unchanged += 1
+        assert missing == choice.no_record and missing > 0
+        assert unchanged == choice.no_improvement and unchanged > 0
+        assert choice.considered == missing + unchanged + len(chosen)
 
-    def test_a_refused_choice_would_have_closed_a_loop(self) -> None:
-        choice = SIMULATION.choice
-        assert choice is not None
-        for d in choice.refused:
-            current: str | None = d.delegate
-            seen: set[str] = set()
-            while current is not None and current not in seen:
-                seen.add(current)
-                current = NETWORK.delegate_for(current, d.category)
-            assert d.delegator in seen
+    def test_rankings_match_the_office_fallback_on_each_topics_own_record(self) -> None:
+        # Reconstruct delivery from individual ballots, independently of the
+        # simulation's counting code. Only a skipped candidate needs a fallback.
+        choice, past = SIMULATION.choice, SIMULATION.past
+        assert choice is not None and past is not None
+        people = past.people
+        rows = np.arange(len(people))
+        reps = np.array([people.index(SIMULATION.representatives[p]) for p in people])
+        ballots = np.stack(
+            [SIMULATION.office_votes.get(p, past.votes[i]) for i, p in enumerate(people)]
+        )
+        ties = tie_key(SIMULATION.config.seed, len(people))
+        for topic in POOL:
+            questions = tuple(q for q in past.questions if topic.id in HISTORY.topics[q])
+            assert choice.records[topic.id].own == questions
+            own = ballots[:, [past.questions.index(q) for q in questions]]
+            voted = own != NOT_CAST
+            trials = voted.sum(axis=1)
+            rep_matches = ((own == own[reps]) & voted).sum(axis=1)
+            delivered = np.where(voted[None, :, :], own[None, :, :], own[reps, None, :])
+            matches = ((delivered == own[:, None, :]) & voted[:, None, :]).sum(axis=2)
+
+            # Fit the study's two priors on eligible city pairs, including
+            # people who opted to keep their decisions in this demo.
+            selectors = (trials > 0) & (rows != reps)
+            pairs = selectors[:, None] & (rows != rows[:, None]) & (rows != reps[:, None])
+            sizes = np.broadcast_to(trials[:, None], matches.shape)
+            prior = fit_prior(matches[pairs], sizes[pairs])
+            baseline = fit_prior(rep_matches[selectors], trials[selectors])
+            bars = baseline.posterior_mean(rep_matches, trials)
+            scores = prior.posterior_mean(matches, sizes)
+            for person, category in SIMULATION.considered:
+                if category != topic.id:
+                    continue
+                row = people.index(person)
+                better = rows[pairs[row] & (scores[row] > bars[row])]
+                order = sorted(better, key=lambda c: (-scores[row, c], ties[row, c], c))
+                assert choice.ranked(person, category) == [people[c] for c in order]
+                assert choice.ranked(person, category, best_only=True) == [
+                    people[c] for c in order if scores[row, c] == scores[row, order[0]]
+                ]
 
     def test_past_ballots_are_cast_only_where_issued(self) -> None:
         past = SIMULATION.past
@@ -246,22 +300,39 @@ class TestDelegationShape:
     def everything_matches(self, category_id: str) -> dict[tuple[str, str], float]:
         return {("q", c.id): 1.0 if c.id == category_id else 0.0 for c in POOL}
 
-    def test_no_loop_within_one_category(self) -> None:
-        # Every delegation went through the creation check.
+    def test_direct_votes_break_same_category_loops(self) -> None:
+        found = False
         for category in POOL:
-            resolution = resolve_question(
-                NETWORK, "q", NETWORK.persons, self.everything_matches(category.id)
-            )
-            assert resolution.loops == ()
+            matches = self.everything_matches(category.id)
+            unresolved = resolve_question(NETWORK, "q", NETWORK.persons, matches)
+            for loop in unresolved.loops:
+                found = True
+                for member, successor in zip(loop, loop[1:] + loop[:1]):
+                    assert NETWORK.delegate_for(member, category.id) == successor
+                voted = resolve_question(
+                    NETWORK, "q", loop, matches, direct_voters={loop[0]}
+                )
+                assert not voted.loops
+                assert voted.weights() == {loop[0]: len(loop)}
+        assert found
 
-    def test_trusted_people_concentrate_votes(self) -> None:
+    def test_trusted_people_concentrate_votes_on_covered_topics(self) -> None:
+        # Only city residents originate votes on a citywide question.
+        voters = eligible_voters(NETWORK, CITY)
         shares = []
         for category in POOL:
             resolution = resolve_question(
-                NETWORK, "q", NETWORK.persons, self.everything_matches(category.id)
+                NETWORK, "q", voters, self.everything_matches(category.id)
             )
             shares.append(largest_share(resolution))
-            assert 0 < delegated_share(resolution) < 1
+            if category == POOL[6]:
+                # Nobody clears the bar on this three-question record, even
+                # though many of these residents delegate its broader topic.
+                assert any(c == category.id for _, c in SIMULATION.considered)
+                assert delegated_share(resolution) == 0
+                assert largest_share(resolution) == pytest.approx(1 / len(voters))
+            else:
+                assert 0 < delegated_share(resolution) < 1
         assert max(shares) > 0.05
 
 
@@ -436,6 +507,16 @@ class TestChanges:
             assert change.before not in (change.after, change.delegator, VIEWER)
         assert [c.day for c in changes] == sorted((c.day for c in changes), reverse=True)
 
+    def test_earlier_delegates_also_tie_for_best_on_the_record(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
+        for change in SIMULATION.changes:
+            ranked = choice.ranked(change.delegator, change.category, best_only=True)
+            if change.after != VIEWER:
+                assert ranked[0] == change.after
+            if change.before is not None:
+                assert change.before in ranked
+
     def test_the_network_on_an_earlier_day_undoes_later_changes(self) -> None:
         changes = SIMULATION.changes
         assert network_on(NETWORK, changes, 0) == NETWORK
@@ -460,23 +541,19 @@ class TestChanges:
             if before.delegate_for(change.delegator, d.category) is not None
         ]
 
-    def test_no_day_has_a_loop_within_one_category(self) -> None:
-        days = sorted({change.day for change in SIMULATION.changes})
-        for day in days[:: max(1, len(days) // 8)]:
-            earlier = network_on(NETWORK, SIMULATION.changes, day - 1)
-            for category in POOL:
-                judgments = {("q", c.id): float(c.id == category.id) for c in POOL}
-                assert resolve_question(earlier, "q", earlier.persons, judgments).loops == ()
-
-    def test_undoing_into_a_loop_is_refused(self) -> None:
-        from delegation.simulate import DelegationChange
-
-        first = next(d for d in NETWORK.delegations if d.delegate != VIEWER)
-        # Pretend the delegate used to hand the same category back.
-        closing = DelegationChange(-1, first.delegate, first.category, first.delegator, None)
-        if NETWORK.delegate_for(first.delegate, first.category) is None:
-            with pytest.raises(DelegationLoopError):
-                network_on(NETWORK, [closing], -5)
+    @pytest.mark.parametrize("previous", ["a", "b"])
+    def test_earlier_day_restores_a_same_category_loop(self, previous: str) -> None:
+        today = network_of(
+            ["a", "b", "c", "d"],
+            [("a", "roads", "b"), ("b", "roads", "c"), ("c", "roads", "d")],
+        )
+        move = DelegationChange(-1, "c", cid("roads"), previous, "d")
+        assert network_on(today, [move], -1) == today
+        before = network_on(today, [move], -2)
+        assert before.delegate_for("c", cid("roads")) == previous
+        result = resolve_question(before, "q", ["a"], scores(roads=1.0))
+        cycle = ("a", "b", "c") if previous == "a" else ("b", "c")
+        assert result.loops == (cycle,)
 
 
 class TestOwnPastBallots:

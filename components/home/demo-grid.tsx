@@ -175,7 +175,7 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
         </p>
       </div>
 
-      <div className="home-grid mt-5 grid gap-6 sm:grid-cols-2 xl:grid-cols-3" style={{ "--open-ms": `${OPEN_MS}ms` } as React.CSSProperties}>
+      <div className="home-grid mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3" style={{ "--open-ms": `${OPEN_MS}ms` } as React.CSSProperties}>
         {ordered.map((item) => (
           <GridCell key={item.id} item={item} register={register} />
         ))}

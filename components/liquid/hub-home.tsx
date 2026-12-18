@@ -1,219 +1,208 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AppLink as Link } from "./app-link";
-import { ArrowRight, Gauge, Plus } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowRight, Check, Layers, Network, Plus, Undo2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { cn } from "@/lib/utils";
 import { useAccount } from "./account-provider";
-import { AppSheet } from "./app-window";
+import { AppLink as Link, HUB_HREF } from "./app-link";
 import { AddDelegateSheet, ManageDelegationSheet } from "./delegation-sheets";
 import { HubGraph, type HubSelection, type IncomingEdge } from "./hub-graph";
-import { closing, personName, profileHref } from "./people";
-import { PersonLine, ProfileButton } from "./person-bits";
-import { StatCard, StatStrip } from "./stat-card";
-import { needsViewer } from "./votes";
+import { BallotCoverage } from "./ballot-coverage";
+import { IncomingList, IncomingSheet } from "./hub-incoming";
+import { DelegationList } from "./hub-lists";
+import { categoryKey } from "./people";
+import { PersonalProxySheet } from "./personal-proxy-sheet";
+import { RepresentationSummary } from "./scorecard";
 
-/**
- * The hub: the viewer at the centre of their delegations. Categories other
- * people hand them come in from the left; categories they hand on go out to
- * the right, and those can be changed here.
- */
+const VIEWS = [
+  { key: "delegates", label: "My delegates", href: HUB_HREF },
+  { key: "received", label: "People who chose you", href: HUB_HREF + "?view=received" },
+  { key: "network", label: "View network", href: HUB_HREF + "?view=network" },
+] as const;
+
+type Panel = (NonNullable<HubSelection> & { compare?: boolean }) | "choice" | "proxy" | "topics" | null;
+
+/** Wait for local choices before opening an editor linked from a ballot. */
 export function HubHome() {
-  const { scenario, directory, delegations, openVotes, votes } = useAccount();
-  const [selected, setSelected] = useState<HubSelection>(null);
-  const [adding, setAdding] = useState(false);
+  const { ready, delegations, proxy } = useAccount();
+  const params = useSearchParams();
+  if (!ready) return <p role="status" className="text-sm text-muted-foreground">Loading delegations…</p>;
+  const compare = params.get("compare") === "taxes";
+  const category = compare ? "all things taxes" : params.get("category");
+  const index = category && !proxy
+    ? delegations.findIndex((held) => categoryKey(held.category) === categoryKey(category))
+    : -1;
+  const view = VIEWS.find((entry) => entry.key === params.get("view")) ?? VIEWS[0];
+  return (
+    <Hub
+      key={[view.key, params.get("proxy"), category, compare].join(":")}
+      view={view}
+      initial={params.get("proxy") === "edit" ? "proxy" : index >= 0 ? { side: "out", index, compare } : null}
+    />
+  );
+}
+
+function Hub({ view, initial }: { view: typeof VIEWS[number]; initial: Panel }) {
+  const { scenario, directory, delegations, proxy, proxyLinks, undoDelegation, openVotes, resolving, error } = useAccount();
+  const router = useRouter();
+  const [panel, setPanel] = useState<Panel>(initial);
+  const selected = typeof panel === "object" ? panel : null;
+  const close = () => {
+    setPanel(null);
+    if (initial) router.replace(view.href, { scroll: false });
+  };
 
   const incoming = useMemo<IncomingEdge[]>(
-    () =>
-      scenario.delegations
+    () => proxyLinks
+      ? Object.entries(proxyLinks)
+          .filter(([, delegate]) => delegate === scenario.viewer)
+          .map(([person]) => ({ person, category: "Personal proxy" }))
+      : scenario.delegations
         .filter((entry) => entry.delegate === scenario.viewer)
         .map((entry) => ({
           person: entry.delegator,
-          category:
-            directory.categoryText.get(entry.category) ?? entry.category,
+          category: directory.categoryText.get(entry.category) ?? entry.category,
         })),
-    [scenario.delegations, scenario.viewer, directory.categoryText],
+    [proxyLinks, scenario.delegations, scenario.viewer, directory.categoryText],
   );
-
-  const waiting =
-    openVotes?.filter(
-      (entry) =>
-        needsViewer(entry, directory.viewer) && !votes[entry.question.id],
-    ) ?? [];
-  const sent =
-    openVotes?.filter(
-      (entry) =>
-        entry.result.receipt &&
-        entry.result.receipt.resolver !== directory.viewer,
-    ) ?? [];
-  const reached = openVotes?.reduce(
-    (sum, entry) => sum + entry.result.inbox.votes_for_others,
-    0,
-  );
-
-  const readouts = [
-    {
-      label: "Awaited Votes",
-      hint: "Number of votes waiting on you",
-      value: openVotes ? waiting.length : "–",
-      // The one addition worth making: how soon the first of them closes.
-      badge: waiting[0]
-        ? closing(waiting[0].paper.closes_in_days).replace("Closes in ", "")
-        : undefined,
-      href: "/liquid/votes",
-    },
-    {
-      label: "Votes Delegated",
-      hint: "Number of votes waiting on your delegates",
-      value: openVotes ? sent.length : "–",
-      href: "/liquid/votes?show=sent",
-    },
-    {
-      label: "Votes Received",
-      hint: "Number of other people's votes that have reached you",
-      value: reached ?? "–",
-      href: "/liquid/votes",
-    },
-    {
-      label: "Delegates",
-      hint: "Number of categories you hand to someone else",
-      value: delegations.length,
-      href: profileHref(directory, directory.viewer),
-    },
-    {
-      label: "Delegators",
-      hint: "Number of categories other people hand to you",
-      value: incoming.length,
-      href: profileHref(directory, directory.viewer),
-    },
-  ];
-
-  const inbound =
-    selected?.side === "in" ? incoming[selected.index] : undefined;
+  const inbound = selected?.side === "in" ? incoming[selected.index] : undefined;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="liquid-label">Hub</p>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            Where your votes go
-          </h2>
-          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Every vote issued to you is checked against the categories you have
-            handed over. A match goes to that delegate; anything else stays with
-            you. Other people&apos;s votes reach you when they trust you with a
-            category.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <Link href={`${profileHref(directory, directory.viewer)}?tab=scorecard`}>
-              <Gauge className="h-4 w-4" aria-hidden="true" />
-              Your scorecard
+    <div className="@container space-y-4">
+      <header className="border-b @min-[44rem]:flex @min-[44rem]:items-end @min-[44rem]:justify-between">
+        <h2 className="@min-[44rem]:pb-2">Delegation Hub</h2>
+        <nav className="grid grid-cols-[1fr_1.5fr_1fr] text-[0.8125rem] @min-[29rem]:flex @min-[29rem]:gap-x-5 @min-[29rem]:text-sm @min-[34rem]:gap-x-7" aria-label="Delegation views">
+          {VIEWS.map(({ key, label, href }) => (
+            <Link
+              key={key}
+              href={href}
+              aria-current={view.key === key ? "page" : undefined}
+              className={cn(
+                "-mb-px inline-flex items-center justify-center gap-2 border-b-2 py-2.5 text-center text-balance hover:text-foreground",
+                view.key === key ? "border-foreground font-medium" : "border-transparent text-muted-foreground",
+                key === "network" && "@min-[29rem]:ml-auto",
+              )}
+            >
+              {key === "network" && <Network aria-hidden className="hidden size-4 @min-[29rem]:block" />}
+              {label}
             </Link>
-          </Button>
-          <Button onClick={() => setAdding(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add a delegate
+          ))}
+        </nav>
+      </header>
+
+      {view.key === "delegates" && (
+        <>
+          {!error && <BallotCoverage entries={openVotes ?? []} pending={resolving || !openVotes} />}
+          <Arrangements onPick={setPanel} />
+          <section className="space-y-2" aria-label="Your delegations">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="liquid-label liquid-label-rule @max-[24rem]:after:hidden">
+                {proxy ? "Your proxy" : `Your topics · ${delegations.length}`}
+              </h3>
+              {!proxy && (
+                <Button size="sm" className="@max-[19rem]:w-full" onClick={() => setPanel("choice")}>
+                  <Plus className="size-4" aria-hidden /> New delegation
+                </Button>
+              )}
+            </div>
+            <DelegationList onManage={(index, compare) => setPanel({ side: "out", index, compare })} onProxy={() => setPanel("proxy")} />
+          </section>
+          <RepresentationSummary />
+        </>
+      )}
+      {view.key === "received" && (
+        <IncomingList incoming={incoming} onPick={(index) => setPanel({ side: "in", index })} />
+      )}
+      {view.key === "network" && (
+        <section className="space-y-3" aria-label="Delegation network">
+          <p className="text-sm text-muted-foreground">
+            Select a person to see what they hand to you or to change who represents you.
+          </p>
+          <HubGraph
+            directory={directory}
+            owner={directory.viewer}
+            incoming={incoming}
+            outgoing={proxy ? [{ category: "Personal proxy", delegate: proxy }] : delegations.map((held) => ({
+              category: held.category,
+              delegate: held.delegate,
+              flagged: !held.judged || held.warnings.length > 0,
+            }))}
+            selected={proxy && panel === "proxy" ? { side: "out", index: 0 } : selected}
+            onSelect={(next) => setPanel(proxy && next?.side === "out" ? "proxy" : next)}
+            onAdd={proxy ? undefined : () => setPanel("choice")}
+          />
+        </section>
+      )}
+
+      {undoDelegation && (
+        <div className="sticky bottom-2 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-story-surface px-3 py-2 text-sm shadow-md shadow-story-ink/10">
+          <span role="status">Delegation updated.</span>
+          <Button variant="outline" size="sm" onClick={undoDelegation}>
+            <Undo2 className="size-4" aria-hidden /> Undo last change
           </Button>
         </div>
-      </div>
+      )}
 
-      <StatStrip columns="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
-        {readouts.map((readout) => (
-          <StatCard key={readout.label} {...readout} />
-        ))}
-      </StatStrip>
-
-      <section aria-label="Delegation graph">
-        <HubGraph
-          directory={directory}
-          owner={directory.viewer}
-          incoming={incoming}
-          outgoing={delegations.map((held) => ({
-            category: held.category,
-            delegate: held.delegate,
-            flagged: !held.judged || held.warnings.length > 0,
-          }))}
-          selected={selected}
-          onSelect={setSelected}
-          onAdd={() => setAdding(true)}
-        />
-      </section>
-
-      <ManageDelegationSheet
-        index={selected?.side === "out" ? selected.index : null}
-        onClose={() => setSelected(null)}
-      />
-      <AddDelegateSheet open={adding} onClose={() => setAdding(false)} />
-
-      <AppSheet open={inbound !== undefined} onClose={() => setSelected(null)}>
-        {inbound && (
-          <div className="space-y-5">
-            <div className="space-y-1.5 pr-6">
-              <p className="liquid-label">Handed to you</p>
-              <SheetTitle className="text-lg">{inbound.category}</SheetTitle>
-              <SheetDescription>
-                {personName(directory, inbound.person)} trusts you with this.
-                When a vote issued to them fits it, the decision comes to you,
-                unless you hand it on.
-              </SheetDescription>
-            </div>
-            <div className="liquid-panel flex items-center justify-between gap-3 p-3">
-              <PersonLine directory={directory} id={inbound.person} />
-              <ProfileButton directory={directory} id={inbound.person} />
-            </div>
-            <InboundVotes person={inbound.person} />
-          </div>
-        )}
-      </AppSheet>
+      {(panel === "proxy" || panel === "topics") && (
+        <PersonalProxySheet initialChoice={panel === "topics" ? null : undefined} onClose={close} />
+      )}
+      {!proxy && selected?.side === "out" && (
+        <ManageDelegationSheet key={selected.index} index={selected.index} compare={selected.compare} onClose={close} />
+      )}
+      {panel === "choice" && (
+        <AddDelegateSheet startWith={panel} onClose={close} />
+      )}
+      {inbound && <IncomingSheet inbound={inbound} incoming={incoming} onClose={close} />}
     </div>
   );
 }
 
-/** The open votes on which this person's vote currently ends with the viewer. */
-function InboundVotes({ person }: { person: string }) {
-  const { openVotes } = useAccount();
-  const reaching = (openVotes ?? []).filter((entry) =>
-    entry.result.inbox.held.some((held) => held.voter === person),
-  );
+function Arrangements({ onPick }: { onPick: (choice: "proxy" | "topics") => void }) {
+  const { delegations, proxy } = useAccount();
+  const choices = [
+    {
+      key: "topics", icon: Layers, title: "Topic delegates", action: "Return to topics",
+      detail: proxy
+        ? `${delegations.length} saved ${delegations.length === 1 ? "topic" : "topics"} paused`
+        : "Choose a person for each topic",
+    },
+    {
+      key: "proxy", icon: UserRound, title: "Personal proxy", action: "Choose a personal proxy",
+      detail: "One person for every question you skip",
+    },
+  ] as const;
   return (
-    <div className="space-y-2">
-      <p className="liquid-label">
-        Their open votes with you · {reaching.length}
-      </p>
-      {reaching.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          None right now. Either no open vote fits the category, or you have
-          handed it on.
-        </p>
-      ) : (
-        <ul className="space-y-1">
-          {reaching.map((entry) => (
-            <li key={entry.question.id}>
-              <Link
-                href={`/liquid/votes/${entry.question.id}`}
-                className="flex items-center justify-between gap-3 rounded-lg p-2 text-sm hover:bg-accent"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">
-                    {entry.question.title}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {closing(entry.paper.closes_in_days)}
-                  </span>
+    <section className="grid grid-cols-2 gap-2 text-sm @min-[37rem]:gap-3" aria-label="How you delegate">
+      {choices.map(({ key, icon: Icon, title, action, detail }) => {
+        const active = key === (proxy ? "proxy" : "topics");
+        const label = (
+          <span className="flex items-center gap-1 font-semibold @max-[23rem]:text-[0.8125rem] @min-[28rem]:gap-2">
+            <Icon className="hidden size-4 @min-[28rem]:block" aria-hidden />
+            {title}
+            {active
+              ? <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-story-accent">
+                  <Check className="size-4 shrink-0" aria-hidden />
+                  <span className="sr-only @min-[28rem]:not-sr-only">Active</span>
                 </span>
-                <ArrowRight
-                  className="h-4 w-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+              : <ArrowRight className="ml-auto size-4 shrink-0" aria-hidden />}
+          </span>
+        );
+        const style = "liquid-panel liquid-arrangement px-3 py-2 text-left @min-[37rem]:px-4 @min-[37rem]:py-2.5";
+        const description = <span className="mt-0.5 block text-xs text-story-ink-2">{detail}</span>;
+        return active ? (
+          <div className={style} data-active key={key}>{label}{description}</div>
+        ) : (
+          <button
+            type="button" key={key} aria-label={action} aria-haspopup="dialog"
+            className={cn(style, "flex flex-col justify-start hover:border-story-accent hover:bg-accent [&>span]:w-full")}
+            onClick={() => onPick(key)}
+          >
+            {label}{description}
+          </button>
+        );
+      })}
+    </section>
   );
 }

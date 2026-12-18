@@ -37,7 +37,7 @@ function change(model: ModelData, contrast: string, index: number): StepChange {
 const range = (step: StepChange) =>
   `${formatValue(step.mean, "points")} (${formatValue(step.low, "points")} to ${formatValue(step.high, "points")})`;
 
-/** Figure 8: the two steps, choosing from records and with perfect information. */
+/** Figure 7: the two steps, choosing from records and with perfect information. */
 export function TwoStepsFigure({ model, number }: { model: ModelData; number: number }) {
   const levels: StepsLevel[] = standInLevels(model).map((index) => {
     return {
@@ -157,7 +157,7 @@ function judgingValue(point: SweepPoint, key: ArrangementKey, measure: string, i
   return own - need(point.gap.arrangements[key]?.[measure]?.mean[index], `${point.point} gap ${key} ${measure}`);
 }
 
-/** Figure 10: one stand-in or many, on the judging sweep point's cities. */
+/** Figure 9: one stand-in or many, on the judging sweep point's cities. */
 export function OneOrManyFigure({ model, number }: { model: ModelData; number: number }) {
   const point = model.sweeps.find((sweep) => sweep.family === "judging");
   if (!point) throw new Error("model.json: no judging sweep point");

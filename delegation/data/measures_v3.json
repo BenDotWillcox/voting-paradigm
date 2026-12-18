@@ -27,7 +27,7 @@
     "position": [0.2, 0.25, 0.3],
     "delegations": [
       {"category": "public schools and education", "delegate": "d1-078"},
-      {"category": "all things taxes", "delegate": "out-16"},
+      {"category": "all things taxes", "delegate": "d3-024"},
       {"category": "sales tax rates", "delegate": "d2-007"},
       {"category": "the environment and conservation", "delegate": "d3-011"},
       {"category": "the well-being of tree frogs in the Amazon", "delegate": "d2-054"},
@@ -45,7 +45,8 @@
       {"day": -180, "category": "bike lanes and cycling safety", "before": null, "after": "d1-006"},
       {"day": -130, "category": "the well-being of tree frogs in the Amazon", "before": null, "after": "d2-054"},
       {"day": -90, "category": "the environment and conservation", "before": "d2-057", "after": "d3-011"},
-      {"day": -45, "category": "ranked choice voting", "before": null, "after": "d2-057"}
+      {"day": -45, "category": "ranked choice voting", "before": null, "after": "d2-057"},
+      {"day": -20, "category": "all things taxes", "before": "out-16", "after": "d3-024"}
     ],
     "missed": ["q59", "q67"],
     "voted_directly": ["q25", "q30"]
@@ -330,22 +331,14 @@
           "support": {"appeal": 0.0, "lean": [0.0, 0.8, 0.1], "site": [0.3, 0.3], "local": -0.2}
         },
         {
-          "id": "q41", "title": "Site for the Harbor fire station", "kind": "Advisory vote",
-          "ballot_type": "ranked",
-          "summary": "Chooses where the fire department builds and staffs its new Harbor district fire station, by ranked choice among three sites.",
-          "wording": "Where should the new Harbor fire station be built? Rank the three sites.",
-          "fiscal": "Between $14 million and $19 million depending on the site; staffing is the same at each.",
+          "id": "q41", "title": "New fire station", "kind": "Advisory vote",
+          "summary": "Builds and staffs a new fire station in the north end.",
+          "wording": "Should the city build and staff a new fire station on the city-owned Front Street lot at the north end of Harbor?",
+          "fiscal": "Construction would cost $19 million. The city would also pay for a crew at the new station.",
           "placed_by": "Fire Chief",
-          "for": "",
-          "against": "",
-          "options": [
-            {"id": "front", "name": "Front Street lot", "note": "City-owned; closest to the piers. $19 million.",
-             "support": {"appeal": 0.1, "site": [0.15, 0.35], "local": 0.5}},
-            {"id": "cannery", "name": "Cannery Yard", "note": "A cleared industrial site in the south end. $16 million.",
-             "support": {"appeal": 0.0, "site": [0.4, 0.12], "local": 0.5}},
-            {"id": "marsh", "name": "Marsh Road depot", "note": "Converts a bus depot; cheapest, farthest from the water. $14 million.",
-             "support": {"appeal": 0.05, "lean": [-0.2, 0.0, 0.0], "site": [0.47, 0.42], "local": 0.5}}
-          ]
+          "for": "A station on Front Street would shorten response times near the piers.",
+          "against": "Converting the Marsh Road depot would cost $5 million less.",
+          "support": {"appeal": 0.1, "lean": [0.35, 0.0, 0.0], "site": [0.15, 0.35], "local": 0.5}
         },
         {
           "id": "q42", "title": "Ambulance response time standard", "kind": "Ordinance",
@@ -583,23 +576,13 @@
         },
         {
           "id": "q67", "title": "Official city song", "kind": "Advisory vote",
-          "ballot_type": "approval",
-          "summary": "Chooses an official city song from four finalists; voters may approve any number of them.",
-          "wording": "Which of these should be the official song of Port Alder? Approve as many as you like.",
+          "summary": "Adopts 'Harbor Lights' as the official city song.",
+          "wording": "Should Port Alder adopt the 1950s dance-band song 'Harbor Lights' as its official city song?",
           "fiscal": "None.",
           "placed_by": "Arts Commission",
-          "for": "",
-          "against": "",
-          "options": [
-            {"id": "harbor-lights", "name": "Harbor Lights", "note": "A 1950s dance-band standard.",
-             "support": {"appeal": 0.3}},
-            {"id": "alder-and-tide", "name": "Alder and Tide", "note": "A folk song, author unknown.",
-             "support": {"appeal": 0.1, "lean": [0.0, -0.3, 0.0]}},
-            {"id": "ferry-home", "name": "The Ferry Home", "note": "A recent hit by a local band.",
-             "support": {"appeal": 0.0, "lean": [0.0, 0.3, 0.0]}},
-            {"id": "morning", "name": "Port Alder Morning", "note": "Written for the contest by a school choir.",
-             "support": {"appeal": -0.1, "lean": [0.0, 0.0, 0.2]}}
-          ]
+          "for": "Generations of residents have sung Harbor Lights at the waterfront festival.",
+          "against": "The city should invite local musicians to write a new song.",
+          "support": {"appeal": 0.3}
         }
       ]
     },
@@ -815,23 +798,13 @@
       "measures": [
         {
           "id": "q66", "title": "New city flag", "kind": "Advisory vote",
-          "ballot_type": "ranked",
-          "summary": "Chooses the official city flag by ranked choice among four designs, one of them the current flag.",
-          "wording": "Which should be the flag of Port Alder? Rank the four designs.",
-          "fiscal": "About $60,000 to replace flags if a new design wins.",
+          "summary": "Adopts a new design for the official city flag.",
+          "wording": "Should Port Alder replace its current flag, which shows the city seal on blue, with a white alder leaf on a deep blue background?",
+          "fiscal": "Replacing the flags on city property would cost about $60,000.",
           "placed_by": "Arts Commission",
-          "for": "",
-          "against": "",
-          "options": [
-            {"id": "current", "name": "The current flag", "note": "The city seal on a blue field, flown since 1911.",
-             "support": {"appeal": 0.15, "lean": [0.0, -0.4, -0.3]}},
-            {"id": "leaf", "name": "Blue Alder Leaf", "note": "One white alder leaf on deep blue.",
-             "support": {"appeal": 0.2, "lean": [0.0, 0.1, 0.2]}},
-            {"id": "waves", "name": "Three Waves", "note": "Three white waves under a green band.",
-             "support": {"appeal": 0.05, "lean": [0.0, 0.2, 0.1]}},
-            {"id": "lighthouse", "name": "Lighthouse and Star", "note": "The harbor light in gold with a single star.",
-             "support": {"appeal": 0.0}}
-          ]
+          "for": "A single alder leaf is easy to recognize from a distance.",
+          "against": "The current flag has flown since 1911 and costs nothing to keep.",
+          "support": {"appeal": 0.05, "lean": [0.0, 0.5, 0.5]}
         },
         {
           "id": "q68", "title": "Permanent standard time advisory vote", "kind": "Advisory vote",
@@ -845,21 +818,13 @@
         },
         {
           "id": "q60", "title": "Site for the new central library", "kind": "Advisory vote",
-          "ballot_type": "approval",
-          "summary": "Chooses where the new central library will be built from three sites; voters may approve any number of them.",
-          "wording": "Where should the city's new central library be built? Approve every site you could accept.",
-          "fiscal": "The $60 million library bond is already approved; the sites differ by up to $8 million.",
+          "summary": "Designates the old rail depot site for the new central library instead of rebuilding it on Civic Square.",
+          "wording": "Should Port Alder build its new central library at the old rail depot next to the bus exchange? A No vote favors rebuilding on the current site at Civic Square.",
+          "fiscal": "Voters have already approved a $60 million library bond. Either site fits within that budget.",
           "placed_by": "Library Board",
-          "for": "",
-          "against": "",
-          "options": [
-            {"id": "civic", "name": "Civic Square, on the current site", "note": "Rebuild where the library stands; it closes for three years.",
-             "support": {"appeal": 0.2, "site": [0.3, 0.36], "local": 0.3}},
-            {"id": "depot", "name": "The old rail depot", "note": "Keeps the old library open during building; next to the bus exchange.",
-             "support": {"appeal": 0.1, "lean": [0.0, 0.3, 0.0], "site": [0.44, 0.2], "local": 0.3}},
-            {"id": "pier", "name": "Tidewater Pier head", "note": "A landmark on the water; farthest from transit and the most expensive.",
-             "support": {"appeal": -0.1, "lean": [0.2, 0.2, 0.0], "site": [0.1, 0.2], "local": 0.3}}
-          ]
+          "for": "The current library could stay open during construction at the depot.",
+          "against": "Civic Square is closer to the schools and senior center.",
+          "support": {"appeal": 0.1, "lean": [0.0, 0.3, 0.0], "site": [0.44, 0.2], "local": 0.3}
         }
       ]
     }

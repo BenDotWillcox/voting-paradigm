@@ -1,493 +1,398 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Loader2, X } from "lucide-react";
 import { getCityVoteAction } from "@/actions/delegation-actions";
+import { cn } from "@/lib/utils";
 import type { CityResults, CityVote } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { AppLink as Link } from "./app-link";
-import { choiceLabel, findQuestion, optionName } from "./ballots";
-import { ago, percent, personName, profileHref } from "./people";
+import { mapGroup, mapHoldings, type Holdings, type Mode, type Resident } from "./city-map-data";
+import { decisionMakers } from "./city-power-data";
+import { updateView } from "./list-view";
+import { percent, personHome, personLabel, personName, profileHref } from "./people";
 
-// Validated together for a dark surface (dataviz validate_palette, all checks).
-const OPTION_COLORS = ["#2f8fd0", "#d97706", "#8b5cf6", "#1fa97f"];
-const OTHER_COLOR = "#8a8f98";
-
-const HOMES = "";
-const SITE_LETTERS = "ABCDEFGH";
-
-/** A place in the unit square as SVG units; north is up. */
+const COLORS = {
+  yes: "#126553", no: "#b34047", new: "#a66c00", same: "#a0abc5", uncast: "#848c9d",
+  voted: "#116778", delegated: "#24599b", representative: "#80502c",
+};
+const MODES = { changes: "Changes", votes: "Yes / No", who: "Who voted" };
+const KEYS: Record<Mode, [keyof typeof COLORS, string][]> = {
+  changes: [["yes", "No → Yes"], ["no", "Yes → No"], ["new", "Newly counted"], ["same", "Unchanged"]],
+  votes: [["yes", "Yes"], ["no", "No"], ["uncast", "Uncast"]],
+  who: [["voted", "Personally"], ["delegated", "Delegate"], ["representative", "Representative"], ["uncast", "Uncast"]],
+};
 const at = ([x, y]: number[]) => ({ x: x * 100, y: (1 - y) * 100 });
+const answer = (choice: string[] | null) => !choice?.length ? "Uncast" : choice[0] === "yes" ? "Yes" : "No";
+const link = "font-medium text-liquid-outgoing underline decoration-story-axis underline-offset-4 hover:decoration-current";
 
-type Key = { id: string; label: string; color: string };
+// Closed ballots are immutable. Keep visited questions sized correctly when
+// AppShell restores the previous scroll position after a trip to a profile.
+const loaded = new Map<string, CityVote>();
 
-/**
- * Port Alder drawn from the coordinates the simulation already has: the
- * three districts, where each resident lives, and, for a closed question,
- * the ballot that counted for each of them and whose it was.
- */
-export function CityMap({ city }: { city: CityResults }) {
-  const { scenario, directory } = useAccount();
-  const [questionId, setQuestionId] = useState(HOMES);
-  const [vote, setVote] = useState<CityVote | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [lines, setLines] = useState(true);
-  const [picked, setPicked] = useState<string | null>(null);
+export function CityMap({ questionId }: { questionId: string }) {
+  return <QuestionMap key={questionId} questionId={questionId} />;
+}
 
+function QuestionMap({ questionId }: { questionId: string }) {
+  const [vote, setVote] = useState<CityVote | null | undefined>(() => loaded.get(questionId));
+  const params = useSearchParams();
   useEffect(() => {
+    if (vote !== undefined) return;
     let current = true;
-    setVote(null);
-    setFailed(false);
-    if (questionId === HOMES) return;
-    void getCityVoteAction(questionId).then((answer) => {
-      if (!current) return;
-      if (answer.isSuccess && answer.data) setVote(answer.data);
-      else setFailed(true);
-    });
-    return () => {
-      current = false;
-    };
-  }, [questionId]);
+    void getCityVoteAction(questionId).then((result) => {
+      const data = result.isSuccess && result.data ? result.data : null;
+      if (data) loaded.set(questionId, data);
+      if (current) setVote(data);
+    }).catch(() => { if (current) setVote(null); });
+    return () => { current = false; };
+  }, [questionId, vote]);
 
-  const districts = scenario.jurisdictions.filter((place) => place.area);
-  const residents = useMemo(
-    () => scenario.persons.filter((person) => person.location),
-    [scenario.persons],
+  if (vote === undefined) return (
+    <p role="status" className="flex items-center gap-2 py-4 text-sm text-muted-foreground">
+      <Loader2 className="size-4 animate-spin" aria-hidden /> Loading the vote map…
+    </p>
   );
-  const deciders = useMemo(
-    () => new Map(city.deciders.map((entry) => [entry.person, entry.votes_decided])),
-    [city.deciders],
+  if (vote === null) return (
+    <p role="alert" className="py-4 text-sm">
+      Couldn’t load this vote map. <button type="button" className={link} onClick={() => setVote(undefined)}>Try again</button>
+    </p>
   );
-  const most = Math.max(1, ...deciders.values());
 
-  const question = vote ? findQuestion(scenario, vote.question_id) : undefined;
-  const approval = vote?.ballot_type === "approval";
-  const winner = vote?.winners[0];
-
-  // What a counted ballot is coloured by: its single or first choice, or for
-  // an approval question whether it approved the option that won.
-  const keys: Key[] = !vote
-    ? []
-    : approval
-      ? [
-          { id: "approved", label: `Approved ${optionName(question, winner ?? "")}`, color: OPTION_COLORS[0] },
-          { id: "not", label: "Did not", color: OPTION_COLORS[1] },
-        ]
-      : vote.options.map((option, index) => ({
-          id: option.id,
-          label: vote.ballot_type === "ranked" ? `${option.name} first` : option.name,
-          color: OPTION_COLORS[index] ?? OTHER_COLOR,
-        }));
-  const keyOf = (choice: string[] | null): Key | null => {
-    if (!choice) return null;
-    const id = approval ? (winner && choice.includes(winner) ? "approved" : "not") : choice[0];
-    return keys.find((key) => key.id === id) ?? null;
-  };
-
-  const byPerson = useMemo(
-    () => new Map((vote?.residents ?? []).map((resident) => [resident.person, resident])),
-    [vote],
-  );
+  const requested = params.get("mode");
+  const mode = requested === "who" || requested === "votes" ? requested : "changes";
+  const lines = params.has("lines") ? params.get("lines") === "on" : mode === "who";
   const counts = new Map<string, number>();
-  let uncounted = 0;
-  for (const resident of vote?.residents ?? []) {
-    const key = keyOf(resident.choice);
-    if (key) counts.set(key.id, (counts.get(key.id) ?? 0) + 1);
-    else uncounted += 1;
+  for (const voter of vote.residents) {
+    const group = mapGroup(voter, mode);
+    counts.set(group, (counts.get(group) ?? 0) + 1);
   }
 
-  // For a yes/no measure with one site: how people near it voted, and the rest.
-  const single = vote && vote.sites.length === 1 && vote.ballot_type === "single_choice";
-  const split = { near: [0, 0], far: [0, 0] };
-  if (vote && single) {
-    const [sx, sy] = vote.sites[0].location;
+  return (
+    <section aria-label={"Vote map for " + vote.title} className="@container space-y-3 text-left text-sm font-normal">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Color map by" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+          {Object.entries(MODES).map(([key, label]) => (
+            <button type="button" key={key} aria-pressed={mode === key}
+              className="min-h-8 grow rounded-md px-2 text-xs font-medium hover:bg-background aria-pressed:bg-primary aria-pressed:text-primary-foreground @min-[24rem]:px-3"
+              onClick={() => updateView({ mode: key })}>{label}</button>
+          ))}
+        </div>
+        <label className="flex min-h-8 cursor-pointer items-center gap-1.5 text-xs">
+          <input type="checkbox" checked={lines}
+            onChange={(event) => updateView({ lines: event.target.checked ? "on" : "off" })} />
+          Show connections
+        </label>
+      </div>
+      <div className="space-y-1.5 text-xs text-story-ink-2">
+        <p>{mode === "changes" ? "Direct + rep → Liquid. Each dot compares one person’s vote before and after delegation."
+          : mode === "who" ? "Who cast the final ballot for each eligible resident."
+          : "The final Yes or No vote that counted for each eligible resident."}</p>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {KEYS[mode].map(([key, name]) => (
+            <li key={key} className="inline-flex items-center gap-1.5">
+              <i className="size-2.5 rounded-full" aria-hidden style={{ backgroundColor: COLORS[key] }} />
+              {name} <strong className="font-semibold tabular-nums text-foreground">{counts.get(key) ?? 0}</strong>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <MapPanel holdings={mapHoldings(vote.residents)} vote={vote} mode={mode} lines={lines} />
+    </section>
+  );
+}
+
+export function CityHomes({ city }: { city: CityResults }) {
+  return (
+    <div className="@container text-left text-sm font-normal">
+      <MapPanel holdings={decisionMakers(city.questions)} />
+    </div>
+  );
+}
+
+function MapPanel({ holdings, vote, mode = "votes", lines = false }: {
+  holdings: Holdings;
+  vote?: CityVote;
+  mode?: Mode;
+  lines?: boolean;
+}) {
+  const { scenario, directory } = useAccount();
+  const params = useSearchParams();
+  const param = vote ? "person" : "homePerson";
+  const select = (person: string | null) => updateView({ [param]: person });
+  const byPerson = new Map(vote?.residents.map((r) => [r.person, r]));
+  const residents = scenario.persons.filter((p) => p.location);
+  const title = (id: string) => personLabel(directory, id);
+  const total = (id: string) => {
+    const entry = holdings.get(id);
+    return entry ? entry.delegated + entry.representative : 0;
+  };
+  const alphabetical = (a: string, b: string) => title(a).localeCompare(title(b));
+  const leaders = [...holdings.keys()].sort((a, b) => total(b) - total(a) || alphabetical(a, b));
+  const others = residents.map(({ id }) => id).filter((id) => !holdings.has(id)).sort(alphabetical);
+  const requested = params.get(param);
+  const chosen = requested && (holdings.has(requested) || others.includes(requested)) ? requested : null;
+  const selected = chosen ? byPerson.get(chosen) : undefined;
+  const held = chosen ? holdings.get(chosen) : undefined;
+  const roleBallot = (how: "delegated" | "representative") =>
+    vote?.residents.find((r) => r.person !== chosen && r.resolver === chosen && r.how === how)?.choice;
+  const most = leaders.length ? total(leaders[0]) : 1;
+  const site = vote?.sites[0];
+  const districts = scenario.jurisdictions.flatMap((place) => {
+    if (!place.area) return [];
+    const [x0, y0, x1, y1] = place.area;
+    return [{ ...place, ...at([x0, y1]), width: (x1 - x0) * 100, height: (y1 - y0) * 100 }];
+  });
+
+  function describe(id: string, resident?: Resident) {
+    if (!vote) return total(id) ? title(id) + " · " + total(id) + " votes for others" : title(id);
+    if (!resident) return title(id) + " · Outside the electorate";
+    const result = answer(resident.choice);
+    const ballot = mode === "changes" ? answer(resident.representative_choice) + " → " + result : result;
+    const route = resident.how === "delegated" ? "delegate " + title(resident.resolver)
+      : resident.how === "representative" ? "district representative " + title(resident.resolver)
+      : resident.how === "voted" ? "voted personally" : "no ballot counted";
+    return title(id) + " · " + ballot + " · " + route;
+  }
+
+  return (
+    <div className="grid min-w-0 items-start gap-3 @min-[39rem]:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] @min-[39rem]:gap-5">
+      <div className="mx-auto w-full min-w-0 max-w-[27rem] space-y-2">
+        <svg viewBox="-3 -3 106 106" role="img" aria-label={vote
+          ? `Map of ${scenario.city} showing ${MODES[mode]} for ${vote.title}. Select a person from the list for details.`
+          : `Map of the ${residents.length} simulated homes in ${scenario.city}. Larger dots mark people who decided more votes for others.`}
+          className="aspect-square w-full">
+          {districts.map(({ id, x, y, width, height }) => (
+            <rect key={id} x={x} y={y} width={width} height={height}
+              className="fill-story-page stroke-story-axis" strokeWidth={0.3} />
+          ))}
+          {vote && lines && (
+            <g strokeWidth={chosen ? 0.32 : 0.22} opacity={chosen ? 0.82 : 0.5} pointerEvents="none">
+              {vote.residents.map(({ person, resolver, how }) => {
+                if ((how !== "delegated" && how !== "representative") || person === resolver) return null;
+                if (chosen && person !== chosen && resolver !== chosen) return null;
+                const from = directory.persons.get(person)?.location;
+                const to = directory.persons.get(resolver)?.location;
+                if (!from || !to) return null;
+                const a = at(from);
+                const b = at(to);
+                return <line key={person} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                  stroke={COLORS[how]} strokeDasharray={how === "delegated" ? "1.3 0.75" : undefined} />;
+              })}
+            </g>
+          )}
+          {site && (
+            <circle cx={at(site.location).x} cy={at(site.location).y} r={vote.reach * 100}
+              fill="none" className="stroke-story-ink-2" strokeWidth={0.3} strokeDasharray="1.2 1.2" />
+          )}
+          {residents.map(({ id, location }) => {
+            const { x, y } = at(location!);
+            const viewer = id === directory.viewer;
+            const picked = id === chosen;
+            const resident = byPerson.get(id);
+            const countedByChosen = resident?.choice && resident.resolver === chosen;
+            const outside = vote && !resident;
+            const dim = vote && chosen && !picked && !countedByChosen;
+            const group = resident ? mapGroup(resident, mode) : undefined;
+            const decision = holdings.get(id);
+            const color = vote ? (group ? COLORS[group] : COLORS.same)
+              : decision?.representative ? COLORS.representative
+              : decision?.delegated ? COLORS.delegated : COLORS.same;
+            const r = !vote ? 0.82 + 1.65 * Math.sqrt(total(id) / most)
+              : outside ? 0.63 : countedByChosen || group !== "same" ? 1.1 : 0.8;
+            return (
+              <g key={id} transform={`translate(${x} ${y})`} className="group/dot cursor-pointer"
+                onClick={() => select(picked ? null : id)}>
+                <title>{describe(id, resident)}</title>
+                <circle r={1.65} fill="transparent" />
+                <circle r={r} fill={color} opacity={dim ? 0.16 : outside ? 0.35 : 1}
+                  className="stroke-story-surface group-hover/dot:opacity-100" strokeWidth={0.15} />
+                <circle r={Math.max(r + 0.6, 1.9)} fill="none" pointerEvents="none"
+                  className={cn("stroke-story-ink group-hover/dot:opacity-100", !picked && "opacity-0")} strokeWidth={0.42} />
+                {viewer && <text x={x > 89 ? -2.4 : 2.4} textAnchor={x > 89 ? "end" : "start"} y={0.95}
+                  fontSize={2.85} className="pointer-events-none fill-story-ink stroke-story-surface font-semibold [paint-order:stroke]">
+                  You
+                </text>}
+              </g>
+            );
+          })}
+          {site && (
+            <g transform={`translate(${at(site.location).x} ${at(site.location).y})`} pointerEvents="none">
+              <rect x={-1.45} y={-1.45} width={2.9} height={2.9} transform="rotate(45)"
+                className="fill-story-surface stroke-story-ink" strokeWidth={0.4} />
+              <circle r={0.63} className="fill-story-ink" />
+            </g>
+          )}
+          {districts.map(({ id, name, x, y }) => (
+            <text key={id} x={x + 1.5} y={y + 4} fontSize={2.9}
+              className="pointer-events-none fill-story-ink-2 stroke-story-page font-mono uppercase [paint-order:stroke]">
+              {name}
+            </text>
+          ))}
+        </svg>
+        {vote ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {lines && (["delegated", "representative"] as const).map((type) => (
+              <span key={type} className="inline-flex items-center gap-1">
+                <i className={cn("w-5 border-t-2", type === "delegated" && "border-dashed")} style={{ borderColor: COLORS[type] }} />
+                {type === "delegated" ? "Delegate" : "District representative"}
+              </span>
+            ))}
+            {vote.residents.length < residents.length && <span className="inline-flex items-center gap-1">
+              <i aria-hidden className="size-2 rounded-full bg-story-axis/35" /> Outside the district
+            </span>}
+          </div>
+        ) : (
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>Each dot is a simulated home. Larger dots show who decided more votes for others.</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {(["representative", "delegated", "same"] as const).map((key) => (
+                <span key={key} className="inline-flex items-center gap-1">
+                  <i aria-hidden className="size-2 rounded-full" style={{ backgroundColor: COLORS[key] }} />
+                  {key === "representative" ? "District representative" : key === "delegated" ? "Delegate" : "Other resident"}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="min-w-0 space-y-3">
+        <div className="flex items-center gap-1.5">
+          <select aria-label={vote ? "Highlight a person on this vote" : "Find a person on the city map"}
+            value={chosen ?? ""} onChange={(e) => select(e.target.value || null)}
+            className="h-9 min-w-0 flex-1 cursor-pointer rounded-md border bg-background px-2 text-sm hover:border-story-axis">
+            <option value="">Select a person</option>
+            {leaders.length > 0 && (
+              <optgroup label="Votes decided for others">
+                {leaders.map((id) => <option key={id} value={id}>{title(id)} · {total(id)}</option>)}
+              </optgroup>
+            )}
+            <optgroup label="Other residents">
+              {others.map((id) => <option key={id} value={id}>{title(id)}</option>)}
+            </optgroup>
+          </select>
+          {chosen && <button type="button" onClick={() => select(null)} aria-label="Clear map selection"
+            className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border bg-background hover:bg-accent">
+            <X className="size-4" aria-hidden />
+          </button>}
+        </div>
+        {chosen ? (
+          <div aria-live="polite" className="space-y-1.5 rounded-md bg-muted px-3 py-2 text-xs text-story-ink-2">
+            <p>
+              <Link href={profileHref(directory, chosen)} className={cn(link, "text-sm")}>{personName(directory, chosen)}</Link>
+              {" · "}{personHome(directory, chosen)}
+            </p>
+            {vote && (!selected ? <p>Outside this measure’s electorate.</p> : (
+              <>
+                <div className="flex flex-wrap gap-x-4 gap-y-1">
+                  <span>Direct + rep <strong>{answer(selected.representative_choice)}</strong></span>
+                  <span>Liquid <strong>{answer(selected.choice)}</strong></span>
+                </div>
+                <p>
+                  {selected.how === "voted" ? "Voted personally." : (
+                    <>
+                      {selected.how === "delegated" ? "Delegate" : "District representative"}{" "}
+                      <Link className={link} href={profileHref(directory, selected.resolver)}>{title(selected.resolver)}</Link>
+                      {selected.choice ? " cast the vote." : " also skipped this question."}
+                    </>
+                  )}
+                </p>
+              </>
+            ))}
+            <p className="font-medium text-foreground">
+              {held ? <>Decided {total(chosen)} {total(chosen) === 1 ? "vote" : "votes"} for others</> : "No votes decided for others"}
+              {vote ? " on this question." : " across the closed questions."}
+            </p>
+            {held && (["delegated", "representative"] as const).map((role) => {
+              const ballot = roleBallot(role);
+              return held[role] > 0 && (
+                <div key={role} className="flex items-center gap-1.5">
+                  <i aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: COLORS[role] }} />
+                  {role === "delegated" ? "As a delegate" : "In office"}
+                  <strong className="ml-auto">{held[role]}{ballot && " " + answer(ballot)}</strong>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>{vote ? "Select a dot to see whose votes that person decided." : "Select a dot to see that resident’s role."}</p>
+            {leaders.length > 0 && (
+              <div className="divide-y">
+                {leaders.slice(0, 3).map((id) => (
+                  <button key={id} type="button" onClick={() => select(id)}
+                    className="flex w-full items-center justify-between gap-2 py-2 text-left text-liquid-outgoing hover:underline">
+                    <span>{title(id)}</span>
+                    <span className="shrink-0 tabular-nums text-story-ink-2">
+                      {total(id)} {total(id) === 1 ? "vote" : "votes"} for others
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {vote && <DistrictResults vote={vote} />}
+      </div>
+    </div>
+  );
+}
+
+function DistrictResults({ vote }: { vote: CityVote }) {
+  const { directory } = useAccount();
+  const site = vote.sites[0];
+  const near = { yes: 0, total: 0 };
+  const far = { yes: 0, total: 0 };
+  if (site) {
+    const [sx, sy] = site.location;
     for (const resident of vote.residents) {
       const home = directory.persons.get(resident.person)?.location;
       if (!home || !resident.choice) continue;
-      const bucket = Math.hypot(home[0] - sx, home[1] - sy) <= vote.reach ? split.near : split.far;
-      bucket[0] += resident.choice[0] === "yes" ? 1 : 0;
-      bucket[1] += 1;
+      const bucket = Math.hypot(home[0] - sx, home[1] - sy) <= vote.reach ? near : far;
+      bucket.total++;
+      if (resident.choice[0] === "yes") bucket.yes++;
     }
   }
 
-  const sited = city.questions.filter((row) => row.has_site);
-  const unsited = city.questions.filter((row) => !row.has_site);
-  const chosen = picked ? directory.persons.get(picked) : undefined;
-  const chosenVote = picked ? byPerson.get(picked) : undefined;
-
   return (
-    <section className="space-y-3">
-      <h3 className="liquid-label">Map</h3>
-      <div className="liquid-panel grid gap-5 p-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
-        <div className="space-y-2">
-          <svg
-            viewBox="-1 -1 102 102"
-            role="img"
-            aria-label={
-              vote
-                ? `Map of ${scenario.city}: the ballot that counted for each resident on ${vote.title}. The table beside it gives the counts by district.`
-                : `Map of ${scenario.city}: its three districts and where each resident lives.`
-            }
-            className="aspect-square w-full"
-          >
-            {districts.map((place) => {
-              const [x0, y0, x1, y1] = place.area ?? [0, 0, 0, 0];
-              const corner = at([x0, y1]);
-              return (
-                <g key={place.id}>
-                  <rect
-                    x={corner.x}
-                    y={corner.y}
-                    width={(x1 - x0) * 100}
-                    height={(y1 - y0) * 100}
-                    className="fill-white/[0.03] stroke-white/25"
-                    strokeWidth={0.4}
-                  />
-                  <text
-                    x={corner.x + 1.5}
-                    y={corner.y + 4}
-                    fontSize={3}
-                    className="fill-muted-foreground font-mono uppercase"
-                  >
-                    {place.name}
-                  </text>
-                </g>
-              );
-            })}
-
-            {vote && lines && (
-              <g className="stroke-white/20" strokeWidth={0.18}>
-                {vote.residents.map((resident) => {
-                  if (resident.how !== "delegated") return null;
-                  const from = directory.persons.get(resident.person)?.location;
-                  const to = directory.persons.get(resident.resolver)?.location;
-                  if (!from || !to) return null;
-                  const a = at(from);
-                  const b = at(to);
-                  return <line key={resident.person} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
-                })}
-              </g>
-            )}
-
-            {single && vote && (
-              <circle
-                cx={at(vote.sites[0].location).x}
-                cy={at(vote.sites[0].location).y}
-                r={vote.reach * 100}
-                fill="none"
-                className="stroke-white/40"
-                strokeWidth={0.3}
-                strokeDasharray="1.2 1.2"
-              />
-            )}
-
-            {residents.map((person) => {
-              const point = at(person.location ?? [0, 0]);
-              const isViewer = person.id === directory.viewer;
-              const select = () => setPicked(person.id === picked ? null : person.id);
-              const ring = person.id === picked || isViewer;
-              let dot: React.ReactNode;
-              let title = `${person.name}`;
-              if (!vote) {
-                const held = deciders.get(person.id);
-                dot = held ? (
-                  <circle r={1.1 + (held / most) * 1.6} className="fill-primary" />
-                ) : (
-                  <circle r={0.75} className="fill-muted-foreground" opacity={0.75} />
-                );
-                if (held) title += `: decided ${held} votes for others`;
-              } else {
-                const resident = byPerson.get(person.id);
-                const key = resident ? keyOf(resident.choice) : null;
-                if (!resident) {
-                  dot = <circle r={0.6} className="fill-muted-foreground" opacity={0.2} />;
-                  title += ": not issued this question";
-                } else if (!key) {
-                  dot = (
-                    <circle r={0.8} fill="none" className="stroke-muted-foreground" strokeWidth={0.3} />
-                  );
-                  title += ": no ballot counted";
-                } else {
-                  dot = <circle r={0.95} fill={key.color} />;
-                  title += `: ${key.label}${
-                    resident.how === "delegated"
-                      ? `, decided by ${personName(directory, resident.resolver)}`
-                      : ""
-                  }`;
-                }
-              }
-              return (
-                <g
-                  key={person.id}
-                  transform={`translate(${point.x} ${point.y})`}
-                  className="cursor-pointer"
-                  onClick={select}
-                >
-                  <title>{title}</title>
-                  {/* A larger target than the mark */}
-                  <circle r={1.8} fill="transparent" />
-                  {dot}
-                  {ring && (
-                    <circle r={2.1} fill="none" className="stroke-white" strokeWidth={0.35} />
-                  )}
-                  {isViewer && (
-                    <text x={2.8} y={1} fontSize={2.6} className="fill-foreground font-medium">
-                      You
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-
-            {vote?.sites.map((site, index) => {
-              const point = at(site.location);
-              return (
-                <g key={site.option} transform={`translate(${point.x} ${point.y})`}>
-                  <title>{site.name}</title>
-                  <rect
-                    x={-1.7}
-                    y={-1.7}
-                    width={3.4}
-                    height={3.4}
-                    transform="rotate(45)"
-                    className="fill-background stroke-white"
-                    strokeWidth={0.4}
-                  />
-                  <text
-                    y={0.95}
-                    fontSize={2.6}
-                    textAnchor="middle"
-                    className="fill-foreground font-mono font-semibold"
-                  >
-                    {SITE_LETTERS[index]}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          <p className="text-xs text-muted-foreground">
-            Homes are seeded points in each district’s part of a unit square. The city has no
-            streets; only distance to a site matters. Select a dot for the person.
-          </p>
-        </div>
-
-        <div className="min-w-0 space-y-4 text-sm">
-          <div className="space-y-1.5">
-            <label htmlFor="city-map-question" className="liquid-label block">
-              Show
-            </label>
-            <select
-              id="city-map-question"
-              value={questionId}
-              onChange={(event) => {
-                setQuestionId(event.target.value);
-                setPicked(null);
-              }}
-              className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
-            >
-              <option value={HOMES}>Where people live, and who decides most</option>
-              <optgroup label="Closed votes about a place">
-                {sited.map((row) => (
-                  <option key={row.question_id} value={row.question_id}>
-                    {row.title}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Other closed votes">
-                {unsited.map((row) => (
-                  <option key={row.question_id} value={row.question_id}>
-                    {row.title}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </div>
-
-          {questionId === HOMES && (
-            <ul className="space-y-1.5 text-muted-foreground">
-              <li className="flex items-center gap-2">
-                <svg viewBox="0 0 10 10" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
-                  <circle cx={5} cy={5} r={4.5} className="fill-primary" />
-                </svg>
-                One of the {city.deciders.length} people who decided the most votes for others;
-                larger means more.{" "}
-                {residents.filter((person) => deciders.has(person.id)).length} live in the city
-              </li>
-              <li className="flex items-center gap-2">
-                <svg viewBox="0 0 10 10" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
-                  <circle cx={5} cy={5} r={2.2} className="fill-muted-foreground" />
-                </svg>
-                A resident ({residents.length} in all)
-              </li>
-              <li className="flex items-center gap-2">
-                <svg viewBox="0 0 10 10" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
-                  <circle cx={5} cy={5} r={4} fill="none" className="stroke-white" strokeWidth={1} />
-                </svg>
-                You, or the person selected
-              </li>
-            </ul>
-          )}
-
-          {questionId !== HOMES && failed && (
-            <p className="text-muted-foreground">This vote could not be loaded just now.</p>
-          )}
-          {questionId !== HOMES && !vote && !failed && (
-            <p className="flex items-center gap-2 text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-              Loading the vote…
-            </p>
-          )}
-
-          {vote && (
-            <>
-              <p>
-                <Link
-                  href={`/liquid/votes/${vote.question_id}`}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {vote.title}
-                </Link>
-                <span className="block font-mono text-xs text-muted-foreground">
-                  {vote.label} · {directory.jurisdictions.get(vote.jurisdiction) ?? vote.jurisdiction}{" "}
-                  · closed {ago(vote.closed_days_ago)}
-                </span>
-              </p>
-
-              <ul className="space-y-1.5">
-                {keys.map((key) => (
-                  <li key={key.id} className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{ background: key.color }}
-                      aria-hidden="true"
-                    />
-                    <span>{key.label}</span>
-                    <span className="ml-auto font-mono tabular-nums text-muted-foreground">
-                      {counts.get(key.id) ?? 0}
-                    </span>
-                  </li>
-                ))}
-                <li className="flex items-center gap-2 text-muted-foreground">
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full border border-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <span>No ballot counted</span>
-                  <span className="ml-auto font-mono tabular-nums">{uncounted}</span>
-                </li>
-                {vote.sites.map((site, index) => (
-                  <li key={site.option} className="flex items-center gap-2 text-muted-foreground">
-                    <span className="w-3 shrink-0 text-center font-mono text-xs font-semibold text-foreground">
-                      {SITE_LETTERS[index]}
-                    </span>
-                    <span>{vote.sites.length > 1 ? site.name : "Where it would be"}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {single && split.near[1] > 0 && split.far[1] > 0 && (
-                <p className="text-muted-foreground">
-                  Inside the dashed circle{" "}
-                  <span className="text-foreground">
-                    {percent(split.near[0] / split.near[1])} voted yes
-                  </span>{" "}
-                  ({split.near[0]} of {split.near[1]} ballots). Further away it was{" "}
-                  <span className="text-foreground">{percent(split.far[0] / split.far[1])}</span> (
-                  {split.far[0]} of {split.far[1]}).
-                </p>
-              )}
-
-              <label className="flex items-center gap-2 text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={lines}
-                  onChange={(event) => setLines(event.target.checked)}
-                />
-                Draw a line from each delegated vote to whoever decided it
-              </label>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <caption className="sr-only">Ballots that counted, by district</caption>
-                  <thead className="text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="py-1 pr-3 font-normal">
-                        District
-                      </th>
-                      {vote.options.map((option) => (
-                        <th key={option.id} scope="col" className="py-1 pr-3 text-right font-normal">
-                          {option.name}
-                        </th>
-                      ))}
-                      <th scope="col" className="py-1 text-right font-normal">
-                        Not counted
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="font-mono tabular-nums">
-                    {vote.districts.map((district) => (
-                      <tr key={district.jurisdiction} className="border-t">
-                        <th scope="row" className="py-1 pr-3 font-sans font-normal">
-                          {directory.jurisdictions.get(district.jurisdiction) ??
-                            district.jurisdiction}
-                        </th>
-                        {vote.options.map((option) => (
-                          <td key={option.id} className="py-1 pr-3 text-right">
-                            {district.by_option[option.id] ?? 0}
-                          </td>
-                        ))}
-                        <td className="py-1 text-right">{district.voters - district.counted}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {vote.ballot_type !== "single_choice" && (
-                  <p className="pt-1 text-xs text-muted-foreground">
-                    {approval
-                      ? "Each ballot counts once for every option it approved."
-                      : "First choices only."}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-
-          {chosen && (
-            <div className="space-y-1 border-t pt-3">
-              <p>
-                <Link
-                  href={profileHref(directory, chosen.id)}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {chosen.name}
-                </Link>{" "}
-                <span className="text-muted-foreground">
-                  @{chosen.username} · {directory.jurisdictions.get(chosen.home ?? "") ?? ""}
-                </span>
-              </p>
-              {!vote && deciders.has(chosen.id) && (
-                <p className="text-muted-foreground">
-                  Decided {deciders.get(chosen.id)} votes for other people across the closed
-                  questions.
-                </p>
-              )}
-              {vote && (
-                <p className="text-muted-foreground">
-                  {!chosenVote
-                    ? "Was not issued this question."
-                    : !chosenVote.choice
-                      ? chosenVote.how === "delegated"
-                        ? `Their vote went to ${personName(directory, chosenVote.resolver)}, who did not vote.`
-                        : "Did not vote."
-                      : chosenVote.how === "delegated"
-                        ? `Their vote was decided by ${personName(directory, chosenVote.resolver)}: ${choiceLabel(question, chosenVote.choice)}.`
-                        : `Voted ${choiceLabel(question, chosenVote.choice)}.`}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full text-right text-xs tabular-nums">
+          <caption className="pb-1 text-left font-medium">Final votes by district</caption>
+          <thead className="text-muted-foreground">
+            <tr>
+              <th scope="col" className="py-1 text-left font-normal">District</th>
+              <th scope="col" className="pl-2 font-normal">Yes</th>
+              <th scope="col" className="pl-2 font-normal">No</th>
+              <th scope="col" className="pl-2 font-normal">Uncast</th>
+            </tr>
+          </thead>
+          <tbody>
+            {vote.districts.map((district) => (
+              <tr key={district.jurisdiction} className="border-t">
+                <th scope="row" className="py-1.5 text-left font-normal">
+                  {directory.jurisdictions.get(district.jurisdiction) ?? district.jurisdiction}
+                </th>
+                <td>{district.by_option.yes ?? 0}</td>
+                <td>{district.by_option.no ?? 0}</td>
+                <td>{district.voters - district.counted}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    </section>
+      {site && (
+        <p className="text-xs leading-relaxed text-story-ink-2">
+          The diamond marks the proposed site.{" "}
+          {near.total > 0 && far.total > 0 && <>
+            Inside the dashed circle, <strong>{percent(near.yes / near.total)}</strong> voted Yes
+            {" "}({near.yes} of {near.total} ballots). Further away, <strong>{percent(far.yes / far.total)}</strong> voted Yes
+            {" "}({far.yes} of {far.total}).
+          </>}
+        </p>
+      )}
+    </>
   );
 }

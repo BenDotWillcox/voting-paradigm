@@ -30,6 +30,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from time import monotonic
 from typing import Any, Generic, Protocol, TypeVar
 
 from .types import (
@@ -294,6 +295,8 @@ def gather_judgments(
     model: str,
     source: JudgmentSource | None = None,
     batch_size: int = 50,
+    stop_on_failure: bool = False,
+    deadline: float | None = None,
     clock: Callable[[], str] = _utc_now,
 ) -> GatherReport:
     """
@@ -302,7 +305,7 @@ def gather_judgments(
     Stored judgments are used first. Pairs without one are sent to the
     source, a question at a time, and each new answer is stored before it is
     used. A failed request leaves its pairs without a judgment; it does not
-    stop the others.
+    stop the others unless stop_on_failure is set.
 
     Args:
         questions: The questions to judge
@@ -312,6 +315,8 @@ def gather_judgments(
         source: Where missing judgments come from. With no source only
             stored judgments are returned.
         batch_size: The most categories sent in one request
+        stop_on_failure: Stop asking after an unavailable or incomplete answer
+        deadline: Monotonic time after which to read only stored judgments
         clock: Supplies the recording time
 
     Raises:
@@ -349,6 +354,9 @@ def gather_judgments(
         for start in range(0, len(wanted), batch_size):
             batch = wanted[start : start + batch_size]
             answers: Mapping[CategoryId, SourceAnswer] = {}
+            if source is not None and deadline is not None and monotonic() >= deadline:
+                failures.append("The review timed out.")
+                source = None
             if source is not None:
                 try:
                     answers = source.judge(question, batch)
@@ -358,6 +366,8 @@ def gather_judgments(
                 answer = answers.get(category.id)
                 if answer is None or answer.answered_by != model:
                     missing.append((question.id, category.id))
+                    if stop_on_failure:
+                        source = None
                     continue
                 kept = store.record(
                     JudgmentRecord(
