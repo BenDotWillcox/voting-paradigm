@@ -8,6 +8,17 @@
  */
 export const SITE_NAME = "Future Democratic Systems Lab";
 
+/** Stable navigation order, independent of how the homepage previews are sorted. */
+export const DEMO_NAV = [
+  { id: "methods", label: "Methods" },
+  { id: "preferences", label: "Preferences" },
+  { id: "districts", label: "Districts" },
+  { id: "apportionment", label: "Apportionment" },
+  { id: "liquid", label: "Liquid" },
+  { id: "expressive", label: "Expressive" },
+  { id: "capabilities", label: "Capabilities" },
+] as const;
+
 export const SITE_PALETTE = {
   navy: "#0d1726",
   mist: "#f3f6fd",

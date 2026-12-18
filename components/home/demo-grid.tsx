@@ -150,7 +150,7 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
   }, [sort, reducedMotion]);
 
   return (
-    <section aria-label="Demos" className="mt-10">
+    <section aria-label="Demo previews" className="mt-7 lg:mt-10">
       <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
         <div role="radiogroup" aria-label="Sort demos by" className="inline-flex items-center gap-0.5 rounded-full border border-site-navy/10 bg-white/85 p-1 shadow-[0_1px_2px_rgb(13_23_38/0.06)] backdrop-blur-sm">
           <span className="hidden px-2.5 text-xs font-medium whitespace-nowrap text-site-navy/50 sm:inline">Sort by</span>
@@ -162,11 +162,16 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
               aria-checked={option.key === sort}
               onClick={() => choose(option.key)}
               className={cn(
-                "rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-site-blue",
+                "min-h-11 rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-site-blue lg:min-h-0",
                 option.key === sort ? "bg-site-navy text-white shadow-sm" : "text-site-navy/70 hover:bg-site-blue/[0.08] hover:text-site-blue"
               )}
             >
-              {option.label}
+              {option.key === "readiness" ? (
+                <>
+                  <span className="sm:hidden">Readiness</span>
+                  <span className="hidden sm:inline">{option.label}</span>
+                </>
+              ) : option.label}
             </button>
           ))}
         </div>

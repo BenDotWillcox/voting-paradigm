@@ -14,6 +14,7 @@ import { DistrictingCard } from "@/components/home/districting-card";
 import { ExpressiveCard } from "@/components/home/expressive-card";
 import { LiquidCard } from "@/components/home/liquid-card";
 import { MethodsCard } from "@/components/home/methods-card";
+import { DemoDirectory } from "@/components/home/demo-directory";
 import { DemoGrid } from "@/components/home/demo-grid";
 import { SketchBackdrop } from "@/components/home/sketch/sketch-backdrop";
 import {
@@ -178,10 +179,8 @@ const statusVariant: Record<
 };
 
 /**
- * The home page: the intro and a sortable grid of demo cards, front and
- * center, over pencil sketches that come and go in the open paper, roughly
- * in the order democracy grew. Demo pages carry the header; this page links
- * to every demo already.
+ * On smaller screens, show direct links before the introduction and sortable
+ * previews. The demo pages use the same navigation order in the header.
  */
 export default async function LandingPage() {
   const [methodsAtlas, districting, liquid] = await Promise.all([
@@ -191,22 +190,25 @@ export default async function LandingPage() {
   return (
     <main className="relative isolate min-h-dvh overflow-x-clip bg-white text-site-navy">
       <SketchBackdrop />
-      <div className="container mx-auto max-w-7xl px-4 pt-10 pb-24 sm:pt-12">
+      <div className="container mx-auto max-w-7xl px-4 pt-7 pb-24 lg:pt-12 [@media(max-height:32rem)]:max-lg:pt-3">
         {/* data-sketch-avoid marks what the background sketches keep clear of. */}
-        <header className="mx-auto max-w-5xl text-center" data-sketch-avoid>
-          <h1 className="text-4xl leading-[1.05] font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">{SITE_NAME}</h1>
+        <header className="mx-auto max-w-5xl text-center max-lg:[text-shadow:0_0_5px_white,0_0_10px_white]" data-sketch-avoid>
+          <h1 className="text-[clamp(1.875rem,9vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance lg:text-6xl [@media(max-height:32rem)]:max-lg:text-[1.625rem]">{SITE_NAME}</h1>
+          <p className="mt-2 text-sm text-site-navy/70 lg:hidden [@media(max-height:32rem)]:hidden">Explore how votes become decisions.</p>
         </header>
+
+        <DemoDirectory />
 
         <section
           aria-label="About this project"
           data-sketch-avoid
-          className="relative mx-auto mt-8 max-w-5xl rounded-2xl border border-site-navy/10 bg-white/85 px-6 py-5 text-center shadow-[0_18px_50px_-30px_rgb(13_23_38/0.35)] backdrop-blur-md sm:px-8"
+          className="relative mx-auto mt-6 max-w-5xl rounded-2xl border border-site-navy/10 bg-white/85 px-5 py-5 shadow-[0_18px_50px_-30px_rgb(13_23_38/0.35)] backdrop-blur-md sm:px-8 sm:text-center lg:mt-8"
         >
           <div
             aria-hidden
             className="absolute inset-x-10 -top-px h-px bg-[linear-gradient(90deg,transparent,var(--color-site-aqua),var(--color-site-blue),var(--color-site-rose),var(--color-site-sun),transparent)]"
           />
-          <p className="text-base leading-relaxed text-pretty text-site-navy/85">
+          <p className="text-[15px] leading-relaxed text-pretty text-site-navy/85 sm:text-base">
             Democracy has come a long way since its beginnings in ancient
             Athens. A less-told part of that story is the ideas and technology
             behind its mechanics: how votes are cast, counted and turned into
@@ -292,14 +294,15 @@ function DemoCard({ demo }: { demo: Demo }) {
       }
     >
       <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-muted p-2">
-              <Icon className="h-5 w-5" />
-            </div>
-            <CardTitle className="text-lg">{demo.title}</CardTitle>
+        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
+          <div className="rounded-lg bg-muted p-2">
+            <Icon className="h-5 w-5" />
           </div>
-          <Badge variant={statusVariant[demo.status]}>
+          <CardTitle className="text-lg @max-xs/card-header:col-span-full">{demo.title}</CardTitle>
+          <Badge
+            className="@max-xs/card-header:col-start-3 @max-xs/card-header:row-start-1 @xs/card-header:self-start"
+            variant={statusVariant[demo.status]}
+          >
             {statusLabel[demo.status]}
           </Badge>
         </div>

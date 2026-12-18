@@ -118,8 +118,8 @@ export function ApportionmentCard({ demo }: { demo: ShowcaseDemo }) {
           ariaLabel="A House chamber growing from 435 seats to 1,000, one dot per seat"
         />
         <dl className="mt-2 flex items-end justify-between gap-4 font-sans">
-          <div>
-            <dt className="h-4 text-xs text-story-muted">{NAMED_LABEL.get(size) ?? "House size"}</dt>
+          <div className="min-w-28">
+            <dt className="text-xs text-story-muted">{NAMED_LABEL.get(size) ?? "House size"}</dt>
             <dd className="text-2xl leading-tight font-semibold tabular-nums">
               {size.toLocaleString("en-US")}
               <span className="text-sm font-normal text-story-muted"> seats</span>

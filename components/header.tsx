@@ -6,20 +6,10 @@ import { usePathname } from "next/navigation";
 import * as React from "react";
 
 import { SiteMark } from "@/components/site-mark";
-import { SITE_NAME } from "@/lib/site";
+import { DEMO_NAV as demos, SITE_NAME } from "@/lib/site";
 import { hemicycleLayout } from "@/lib/story/hemicycle";
 import { cn } from "@/lib/utils";
 import styles from "./header.module.css";
-
-const demos = [
-  { id: "methods", label: "Methods" },
-  { id: "preferences", label: "Preferences" },
-  { id: "districts", label: "Districts" },
-  { id: "apportionment", label: "Apportionment" },
-  { id: "liquid", label: "Liquid" },
-  { id: "expressive", label: "Expressive" },
-  { id: "capabilities", label: "Capabilities" },
-] as const;
 
 type Demo = (typeof demos)[number];
 
