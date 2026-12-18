@@ -54,7 +54,11 @@ export default async function PreferenceSummaryPage({ params }: PageProps) {
 
       <div className="flex gap-2">
         <Button variant="outline" asChild>
-          <Link href="/preferences">Start another session</Link>
+          {process.env.NODE_ENV === "development" ? (
+            <Link href="/preferences/lab">Start another session</Link>
+          ) : (
+            <Link href="/preferences">Back to research notes</Link>
+          )}
         </Button>
         {!session.progress.isComplete && (
           <Button asChild>

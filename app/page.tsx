@@ -102,16 +102,10 @@ const demos: Demo[] = [
   },
   {
     number: 2,
-    title: "Agent voting via preference models",
-    tagline: "A local open-weight agent learns what you value, then previews a vote.",
+    title: "AI voting delegates",
     description:
-      "A video-first walkthrough and static replay show GPT-OSS interviewing one voter, extracting structured preference evidence, and producing an auditable ballot preview.",
-    showcase: [
-      "Bayesian inference",
-      "Embeddings",
-      "Active learning",
-      "LLM orchestration",
-    ],
+      "I’m exploring how an AI delegate could learn my preferences and recognize when it should leave a decision to me.",
+    showcase: [],
     href: "/preferences",
     status: "in-progress",
     readiness: 4,
@@ -126,7 +120,7 @@ const demos: Demo[] = [
       "Answer Colorado's 2022 income-tax question with a traditional yes/no ballot and a richer preference curve. Explore 100 voters' curves, see how different preferences compress into the same binary choice, then combine those same ballots into a tax rate under an explicit mean-score rule.",
     showcase: ["Preference elicitation", "Interactive visualization", "Social choice"],
     href: "/expressive",
-    status: "in-progress",
+    status: "live",
     readiness: 3,
     impressiveness: 6,
     Icon: SlidersHorizontal,
@@ -255,9 +249,39 @@ export default async function LandingPage() {
   );
 }
 
+function BallotReviewExample() {
+  // Illustrative measure numbers for the proposed six-of-24 experiment.
+  const review = new Set([2, 8, 11, 13, 18, 22]);
+  return (
+    <figure className="my-auto space-y-4 py-3">
+      <div aria-hidden className="grid grid-cols-6 gap-2">
+        {Array.from({ length: 24 }, (_, i) => (
+          <span
+            key={i}
+            className={cn(
+              "flex aspect-square items-center justify-center rounded-md border text-sm tabular-nums",
+              review.has(i + 1)
+                ? "border-blue-800 bg-blue-800 font-semibold text-white"
+                : "border-slate-200 bg-slate-50 text-slate-500"
+            )}
+          >
+            {i + 1}
+          </span>
+        ))}
+      </div>
+      <figcaption className="text-sm leading-relaxed text-pretty">
+        If I can only read six of the 24 measures on my ballot, can the AI pick
+        the six it’s most likely to get wrong?
+      </figcaption>
+    </figure>
+  );
+}
+
 function DemoCard({ demo }: { demo: Demo }) {
   const { Icon } = demo;
   const isClickable = demo.href !== null;
+  const hasBallotExample = demo.href === "/preferences";
+  const researchNote = hasBallotExample || demo.href === "/capabilities";
 
   const card = (
     <Card
@@ -285,10 +309,11 @@ function DemoCard({ demo }: { demo: Demo }) {
           </CardDescription>
         )}
       </CardHeader>
-      <CardContent className="space-y-4">
-        <p className={cn("text-sm text-muted-foreground", isClickable && "home-card-description")}>
+      <CardContent className={hasBallotExample ? "flex flex-1 flex-col gap-4" : "space-y-4"}>
+        <p className={cn("text-sm text-muted-foreground", isClickable && !researchNote && "home-card-description")}>
           {demo.description}
         </p>
+        {hasBallotExample && <BallotReviewExample />}
         {demo.showcase.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {demo.showcase.map((tag) => (
@@ -300,7 +325,7 @@ function DemoCard({ demo }: { demo: Demo }) {
         )}
         {isClickable && (
           <div className="flex items-center gap-1 text-sm font-medium text-primary">
-            Open demo
+            {researchNote ? "Read research notes" : "Open demo"}
             <ArrowRight className="h-4 w-4" />
           </div>
         )}

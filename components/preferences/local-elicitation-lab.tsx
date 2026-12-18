@@ -7,7 +7,7 @@ import { getAllUsers } from "@/db/queries/users-queries";
 /**
  * Dev-only entry point for the DB-backed classical elicitation flow
  * (fixed-bank pairwise sliders -> Bayesian posterior -> values ranking).
- * Rendered by /preferences only outside production; requires local Postgres
+ * Rendered by /preferences/lab only in development; requires local Postgres
  * and the Python API. Degrades to a hint instead of crashing the curated
  * demo when either is missing.
  */
