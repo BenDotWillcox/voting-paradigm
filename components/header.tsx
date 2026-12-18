@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, ChevronDown, Droplet } from "lucide-react";
+import { Bot, ChevronDown, Droplet, GitBranch } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as React from "react";
@@ -18,6 +18,7 @@ const demos = [
   { id: "apportionment", label: "Apportionment" },
   { id: "liquid", label: "Liquid" },
   { id: "expressive", label: "Expressive" },
+  { id: "capabilities", label: "Capabilities" },
 ] as const;
 
 type Demo = (typeof demos)[number];
@@ -38,6 +39,8 @@ function CurrentMark({ demo }: { demo: Demo["id"] }) {
       );
     case "liquid":
       return <Droplet aria-hidden size={15} fill="currentColor" />;
+    case "capabilities":
+      return <GitBranch aria-hidden size={16} />;
     // Every Districts and Expressive link has its own indicator.
     default:
       return null;
