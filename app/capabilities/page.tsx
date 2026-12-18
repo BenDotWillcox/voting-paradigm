@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ResearchLinks } from "@/components/research-links";
 
 const title = "The Human Capability Tree";
 
@@ -70,23 +71,6 @@ const reading = [
   ["The Case for the Longer Term — Tyler Cowen", "https://www.cato-unbound.org/2019/01/09/tyler-cowen/case-longer-term/"],
 ] as const;
 
-function LinkList({ links }: { links: readonly (readonly [string, string])[] }) {
-  return (
-    <ul className="list-disc space-y-2 pl-5 text-[15px] leading-relaxed marker:text-muted-foreground">
-      {links.map(([label, href]) => (
-        <li key={href}>
-          <a
-            className="text-blue-800 underline decoration-blue-800/30 underline-offset-4 hover:decoration-current focus-visible:outline-offset-4"
-            href={href}
-          >
-            {label}
-          </a>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export default function CapabilitiesPage() {
   return (
     <main className="mx-auto max-w-4xl space-y-10 px-5 py-10 sm:px-8 sm:py-16">
@@ -117,14 +101,14 @@ export default function CapabilitiesPage() {
           {datasets.map(({ heading, links }) => (
             <div key={heading}>
               <h3 className="mb-3 font-semibold">{heading}</h3>
-              <LinkList links={links} />
+              <ResearchLinks links={links} />
             </div>
           ))}
         </div>
       </section>
       <section>
         <h2 className="mb-4 text-2xl font-semibold tracking-tight">Papers and other reading</h2>
-        <LinkList links={reading} />
+        <ResearchLinks links={reading} />
       </section>
     </main>
   );
