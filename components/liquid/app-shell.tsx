@@ -9,7 +9,7 @@ import {
   Droplet,
   History,
   ChartNoAxesColumn,
-  FlaskConical,
+  GraduationCap,
   Route,
   Vote,
   Info,
@@ -30,14 +30,14 @@ import { AppWindowContext, useAppWindow } from "./app-window";
 import {
   ago,
   closing,
-  personHandle,
   personHome,
   personName,
   profileHref,
   searchPeople,
 } from "./people";
 import { PersonAvatar, PersonLine } from "./person-bits";
-import { ExperimentBanner } from "./presets";
+import { TrainingProvider } from "./training";
+import { ExerciseGuide } from "./presets";
 import { choiceShort, findQuestion, outcomeLabel } from "./ballots";
 import { delegateIsLate, matchesFilter, LATE_WITHIN_DAYS } from "./votes";
 
@@ -71,7 +71,7 @@ const DROPDOWN =
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { revision } = useAccount();
+  const { revision, practice, experiment } = useAccount();
 
   // Picking a destination on a phone closes the menu.
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -115,7 +115,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // A cached screen can render before our popstate listener runs. Wait
     // until the event has finished, then restore before the next paint.
     const frame = requestAnimationFrame(() => {
-      panel.scrollTop = historyPath.current === pathname ? positions.current.get(pathname) ?? 0 : 0;
+      // TrainingHome handles this destination after its cards have rendered.
+      if (pathname !== "/liquid/training" || location.hash !== "#more-exercises") {
+        panel.scrollTop = historyPath.current === pathname ? positions.current.get(pathname) ?? 0 : 0;
+      }
       historyPath.current = null;
       panel.addEventListener("scroll", remember);
     });
@@ -123,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       cancelAnimationFrame(frame);
       panel.removeEventListener("scroll", remember);
     };
-  }, [pathname]);
+  }, [pathname, host]);
 
   const openScreen: MouseEventHandler<HTMLAnchorElement> = (event) => {
     setMenuOpen(false);
@@ -134,62 +137,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppWindowContext.Provider value={appWindow}>
-      <div
-        ref={setHost}
-        className={cn(
-          "liquid-shell flex flex-col overflow-clip [container-type:size]",
-          full
-            ? "fixed inset-0 z-50"
-            : "relative h-full rounded-xl border border-story-rule shadow-[0_12px_36px_-16px_rgb(13_16_68/14%)]",
-        )}
-      >
-        <header
+      <TrainingProvider closeMenu={() => setMenuOpen(false)}>
+        <div
+          ref={setHost}
+          data-training-active={!!(practice || experiment) || undefined}
+          data-experiment={experiment ?? undefined}
           className={cn(
-            "relative z-20 flex h-14 shrink-0 items-center gap-1.5 border-b bg-story-surface px-2 sm:gap-3 sm:px-5",
-            !full && "rounded-t-xl",
+            // Portal positions are relative to this frame. Container queries alone
+            // don't establish a containing block for fixed-position popovers.
+            "liquid-shell flex flex-col overflow-clip [container-type:size] [contain:layout]",
+            full
+              ? "fixed inset-0 z-50"
+              : "relative h-full rounded-xl border border-story-rule shadow-[0_12px_36px_-16px_rgb(13_16_68/14%)]",
           )}
         >
-          <button
-            type="button"
-            className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
-            aria-label="Menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <Link href="/liquid/votes" aria-label="Liquid home, My Ballot" onClick={openScreen} className="flex shrink-0 items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-full bg-story-ink text-[var(--ice)]">
-              <Droplet className="size-5" aria-hidden="true" fill="currentColor" />
-            </span>
-            <span className="leading-none">
-              <span className="block font-story-serif text-[1.375rem] font-medium tracking-tight">Liquid</span>
-              <span className="liquid-label hidden text-[0.6rem] sm:block">Civic account</span>
-            </span>
-          </Link>
-          <PeopleSearch className="ml-auto hidden flex-1 sm:block sm:max-w-sm" />
-          <span className="flex-1 sm:hidden" />
-          <Notifications key={revision} />
-          <AccountMenu />
-        </header>
-
-        <div className="relative min-h-0 flex-1 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
-          <SideMenu open={menuOpen} onNavigate={openScreen} close={() => setMenuOpen(false)} />
-          <div
-            ref={scroller}
-            role="region"
-            aria-label="Account content"
-            tabIndex={0}
+          <Suspense fallback={null}><ExerciseGuide /></Suspense>
+          <header
             className={cn(
-              "h-full min-w-0 overflow-y-auto overscroll-contain p-4 focus-visible:-outline-offset-2 sm:p-5 md:border-l lg:px-7",
-              menuOpen && "max-md:invisible",
+              "relative z-20 flex h-14 shrink-0 items-center gap-1.5 border-b bg-story-surface px-2 sm:gap-3 sm:px-5",
+              !full && "rounded-t-xl",
             )}
           >
-            <Suspense fallback={null}><ExperimentBanner /></Suspense>
-            <div key={revision}>{children}</div>
+            <button
+              type="button"
+              className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+              data-training="menu"
+              aria-label="Menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <Link href="/liquid/votes" aria-label="Liquid home, My Ballot" onClick={openScreen} className="flex shrink-0 items-center gap-2.5">
+              <span className="flex size-9 items-center justify-center rounded-full bg-story-ink text-[var(--ice)]">
+                <Droplet className="size-5" aria-hidden="true" fill="currentColor" />
+              </span>
+              <span className="leading-none">
+                <span className="block font-story-serif text-[1.375rem] font-medium tracking-tight">Liquid</span>
+                <span className="liquid-label hidden text-[0.6rem] sm:block">Civic account</span>
+              </span>
+            </Link>
+            <PeopleSearch className="ml-auto hidden flex-1 sm:block sm:max-w-sm" />
+            <span className="flex-1 sm:hidden" />
+            <Notifications key={revision} />
+            <AccountMenu />
+          </header>
+
+          <div className="relative min-h-0 flex-1 md:grid md:grid-cols-[13.5rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)]">
+            <SideMenu open={menuOpen} onNavigate={openScreen} close={() => setMenuOpen(false)} />
+            <div
+              ref={scroller}
+              role="region"
+              aria-label="Account content"
+              tabIndex={0}
+              className={cn(
+                "h-full min-w-0 overflow-y-auto overscroll-contain has-[[data-replay]]:[scrollbar-gutter:stable] has-[[data-city-results]]:[scrollbar-gutter:stable] p-4 focus-visible:-outline-offset-2 sm:p-5 md:border-l lg:px-7",
+                menuOpen && "max-md:invisible",
+              )}
+            >
+              <div key={revision}>{children}</div>
+            </div>
           </div>
         </div>
-      </div>
+      </TrainingProvider>
     </AppWindowContext.Provider>
   );
 }
@@ -233,6 +243,7 @@ function SideMenu({ open, onNavigate, close }: {
         {items.map(({ href, label, Icon }) => (
           <Link
             key={href}
+            data-training={href}
             href={href}
             onClick={onNavigate}
             aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}
@@ -245,15 +256,16 @@ function SideMenu({ open, onNavigate, close }: {
       </div>
       <div className="space-y-1">
         <Link
-          href="/liquid/experiments"
+          href="/liquid/training"
           onClick={onNavigate}
-          aria-current={pathname === "/liquid/experiments" ? "page" : undefined}
+          aria-current={pathname === "/liquid/training" ? "page" : undefined}
           className="flex items-center gap-2.5 rounded-md border border-story-axis/60 bg-[var(--ice)]/25 px-3 py-2.5 text-sm font-medium hover:bg-accent aria-[current=page]:border-story-ink"
         >
-          <FlaskConical className="size-4 shrink-0" aria-hidden />
-          Try an experiment
+          <GraduationCap className="size-4 shrink-0" aria-hidden />
+          Training
         </Link>
         <Link
+          data-training="/liquid/trace"
           href="/liquid/trace"
           onClick={onNavigate}
           aria-current={pathname === "/liquid/trace" ? "page" : undefined}
@@ -294,7 +306,7 @@ function SideMenu({ open, onNavigate, close }: {
   );
 }
 
-/** Find anyone in the city by name or @username and open their profile. */
+/** Find anyone in the city by name and open their profile. */
 function PeopleSearch({ className }: { className?: string }) {
   const router = useRouter();
   const { directory } = useAccount();
@@ -323,7 +335,7 @@ function PeopleSearch({ className }: { className?: string }) {
         type="search"
         value={query}
         placeholder="Search people"
-        aria-label="Search people by name or username"
+        aria-label="Search people by name"
         autoComplete="off"
         className="h-9 w-full rounded-full border bg-story-page pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:border-primary"
         onChange={(event) => {
@@ -339,7 +351,7 @@ function PeopleSearch({ className }: { className?: string }) {
         <div className={cn(DROPDOWN, "left-0 right-auto w-full sm:min-w-[17rem]")}>
           {shown.length === 0 ? (
             <p className="p-2 text-sm text-muted-foreground">
-              Nobody by that name or username.
+              Nobody by that name.
             </p>
           ) : (
             <ul>
@@ -546,7 +558,7 @@ function Notifications() {
 
 /** The signed-in account, top right. */
 function AccountMenu() {
-  const { directory, reset, experiment } = useAccount();
+  const { directory, reset, experiment, practice } = useAccount();
   const [confirmReset, setConfirmReset] = useState(false);
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, () => setOpen(false));
@@ -565,13 +577,8 @@ function AccountMenu() {
         onClick={() => setOpen((value) => !value)}
       >
         <PersonAvatar directory={directory} id={viewer} size="sm" />
-        <span className="hidden text-left leading-tight sm:block">
-          <span className="block text-sm font-medium">
-            {personName(directory, viewer)}
-          </span>
-          <span className="block font-mono text-[0.65rem] text-muted-foreground">
-            {personHandle(directory, viewer)}
-          </span>
+        <span className="hidden text-sm font-medium sm:block">
+          {personName(directory, viewer)}
         </span>
         <ChevronDown
           className="h-3.5 w-3.5 text-muted-foreground"
@@ -585,9 +592,6 @@ function AccountMenu() {
             <div className="min-w-0 leading-tight">
               <p className="text-sm font-medium">
                 {personName(directory, viewer)}
-              </p>
-              <p className="font-mono text-xs text-muted-foreground">
-                {personHandle(directory, viewer)}
               </p>
               <p className="text-xs text-muted-foreground">
                 {personHome(directory, viewer)}
@@ -607,14 +611,14 @@ function AccountMenu() {
               View profile
             </Link>
             <Link
-              href="/liquid/experiments"
+              href="/liquid/training"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2.5 rounded-lg p-2 text-sm hover:bg-accent"
             >
-              <FlaskConical className="size-4 text-muted-foreground" aria-hidden />
-              Try an experiment
+              <GraduationCap className="size-4 text-muted-foreground" aria-hidden />
+              Training
             </Link>
-            {!experiment && (confirmReset ? (
+            {!practice && !experiment && (confirmReset ? (
               <div className="mt-1 space-y-2 border-t p-2 text-sm">
                 <p>Restore the initial setup? This clears your votes, delegation changes and activity.</p>
                 <div className="flex justify-between gap-2">

@@ -8,30 +8,39 @@ import { cn } from "@/lib/utils";
 import { useAccount, type OpenVote } from "./account-provider";
 import { AppLink as Link, HUB_HREF } from "./app-link";
 import { useListLimit } from "./list-view";
+import { BallotCoverage, outcomeLabels } from "./ballot-coverage";
 import { BallotDeadline } from "./ballot-deadline";
 import { BallotReceipt, VoteTags } from "./ballot-receipt";
-import { profileHref, span } from "./people";
+import { personLabel, profileHref, span } from "./people";
 import {
-  ballotFilter, ballotHref, matchesFilter, outcomeCounts, OUTCOMES, type BallotFilter,
+  ballotFilter, ballotHref, matchesFilter, type BallotFilter,
 } from "./votes";
 
 function QuestionRow({
   entry, filter, pending,
 }: { entry: OpenVote; filter: BallotFilter; pending: boolean }) {
-  const { directory, votes } = useAccount();
+  const { directory, votes, practice, experiment } = useAccount();
   const { question, paper, result: { receipt, inbox } } = entry;
   const href = `/liquid/votes/${question.id}?show=${filter}`;
   const cast = votes[question.id];
+  const training = practice === "vote" && question.id === "q01";
   const received = inbox.votes_for_others;
+  const popular = experiment === "popular" && question.id === "q45" && filter === "received";
   const waiting = receipt?.outcome === "delegated" && !!receipt.representative && !receipt.abstained;
   const notices = (received > 0 || waiting) && (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] font-medium">
+    <div data-exercise-focus={popular ? "popular" : undefined}
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] font-medium">
       {received > 0 && (
         <span className="inline-flex items-center gap-1.5 text-liquid-incoming">
           <UsersRound className="size-4 shrink-0" aria-hidden />
           {cast
             ? (received === 1 ? "Your ballot covers 1 other person" : `Your ballot covers ${received} other people`)
             : (received === 1 ? "1 person is relying on you" : `${received} people are relying on you`)}
+        </span>
+      )}
+      {popular && received > 0 && (
+        <span className="text-story-ink-2">
+          {new Intl.ListFormat("en").format(inbox.held.map(({ voter }) => personLabel(directory, voter)))}
         </span>
       )}
       {waiting && (
@@ -43,8 +52,8 @@ function QuestionRow({
     </div>
   );
   const read = (
-    <Button asChild size="sm" variant="outline" className="ml-auto pointer-coarse:min-h-11">
-      <Link href={href}>
+    <Button asChild size="sm" variant="outline" className={cn("ml-auto pointer-coarse:min-h-11", training && !cast && "ring-2 ring-story-accent ring-offset-2")}>
+      <Link href={href} data-training={training && !cast ? "read" : undefined}>
         {cast || receipt?.abstained ? "Review vote" : "Read and vote"}
         <ArrowRight className="@max-[18rem]:hidden" aria-hidden="true" />
       </Link>
@@ -52,7 +61,7 @@ function QuestionRow({
   );
 
   return (
-    <li className="space-y-3 border-b border-story-rule py-5 first:pt-4">
+    <li className={cn("border-b border-story-rule py-5 first:pt-4", popular ? "space-y-2" : "space-y-3")}>
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p className="liquid-label">
@@ -65,7 +74,7 @@ function QuestionRow({
             {question.title}
           </Link>
         </h3>
-        <p className="max-w-3xl text-sm leading-relaxed text-story-ink-2">{question.summary}</p>
+        <p className={cn("max-w-3xl text-sm leading-relaxed text-story-ink-2", popular && "@max-[24rem]:sr-only")}>{question.summary}</p>
       </div>
 
       <div aria-busy={pending} className={cn("space-y-2", pending && "opacity-50")}>
@@ -168,14 +177,11 @@ export function VotesList() {
 
   const pending = resolving || !!error;
   const entries = openVotes.filter((entry) => matchesFilter(entry, "all", directory.viewer));
-  const counts = outcomeCounts(entries);
-  const issued = Object.values(counts).reduce((sum, value) => sum + value, 0);
   const count = (key: BallotFilter) => entries.filter((entry) => matchesFilter(entry, key, directory.viewer)).length;
   const receivedQuestions = count("received");
   const labels: Record<BallotFilter, string> = {
     all: "All open", attention: "Awaiting your vote", received: "Voting for others", sent: "Sent",
-    you: "You", delegate: proxy ? "Proxy" : "Delegates", representative: "District rep",
-    abstained: "Abstained", uncast: "Uncast",
+    ...outcomeLabels(proxy),
   };
   const filters = ["all", "received"] as const;
   const outcomeSelected = filter !== "all" && filter !== "received";
@@ -203,36 +209,9 @@ export function VotesList() {
         </Link>
       </header>
 
-      <section
-        aria-label="If voting closed now"
-        className="liquid-panel mb-4 bg-linear-to-r from-[var(--ice)]/25 to-[var(--sky)]/20 @min-[43rem]:flex @min-[43rem]:items-center"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-3 pt-3 text-sm @min-[43rem]:block @min-[43rem]:shrink-0 @min-[43rem]:px-5 @min-[43rem]:py-3">
-          <h3 className="font-medium">If voting closed now</h3>
-          <p className="text-xs text-muted-foreground @min-[43rem]:mt-1">
-            {pending ? "Updating…" : `${issued} personal ${issued === 1 ? "vote" : "votes"}`}
-          </p>
-        </div>
-        <div className="grid min-w-0 flex-1 grid-cols-[0.72fr_1.18fr_1fr_1.18fr_0.92fr] divide-x divide-story-rule py-2 @min-[23rem]:grid-cols-5">
-          {OUTCOMES.map((outcome) => (
-            <Link
-              key={outcome}
-              replace
-              href={ballotHref(filter === outcome ? "all" : outcome)}
-              aria-current={filter === outcome ? "true" : undefined}
-              aria-label={`${outcome === "representative" ? "District representative" : labels[outcome]} · ${pending ? "pending" : counts[outcome]}${filter === outcome ? ", clear filter" : ""}`}
-              className="flex min-w-0 flex-col items-center justify-start gap-1 px-0.5 py-1 text-center hover:bg-accent aria-current:bg-story-ink aria-current:text-story-surface"
-            >
-              <span className="font-story-serif text-2xl font-medium leading-none tabular-nums @min-[35rem]:text-3xl">
-                {pending ? "–" : counts[outcome]}
-              </span>
-              <span className="text-[0.65rem] leading-tight @min-[23rem]:text-xs @min-[43rem]:text-[0.8125rem]">
-                {labels[outcome]}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
+      <div className="mb-4">
+        <BallotCoverage entries={entries} pending={pending} filter={filter} />
+      </div>
 
       <nav className="flex items-center gap-2 border-b border-story-rule text-xs @min-[20rem]:gap-4 @min-[23rem]:text-sm @min-[32rem]:gap-6" aria-label="Ballot views">
         {filters.map((key) => (

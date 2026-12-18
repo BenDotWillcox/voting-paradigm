@@ -16,10 +16,7 @@ type Props = {
 
 const SHOWN = 8;
 
-/**
- * Find a person by name or by username. Names can repeat; the username is
- * what tells two people apart.
- */
+/** Search by name, with district shown alongside each match. */
 export function PersonSearch({ directory, categoryId, disabled, onPick }: Props) {
   const [query, setQuery] = useState("");
 
@@ -59,8 +56,8 @@ export function PersonSearch({ directory, categoryId, disabled, onPick }: Props)
         />
         <Input
           value={query}
-          placeholder="Name or @username"
-          aria-label="Search people by name or username"
+          placeholder="Search by name"
+          aria-label="Search people by name"
           autoComplete="off"
           className="pl-9"
           onChange={(event) => setQuery(event.target.value)}
@@ -72,7 +69,7 @@ export function PersonSearch({ directory, categoryId, disabled, onPick }: Props)
           : suggested === "chosen"
             ? "Chosen by the most people"
           : total === 0
-            ? "Nobody by that name or username"
+            ? "Nobody by that name"
             : total > SHOWN
               ? `${SHOWN} of ${total} · keep typing`
               : `${total} ${total === 1 ? "person" : "people"}`}

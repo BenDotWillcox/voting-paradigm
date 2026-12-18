@@ -206,12 +206,11 @@ def profile(person_id: str, preset: PresetLiteral | None = None) -> ProfileRespo
     response_model=CityResponse,
     summary="Every closed question across the city",
     description=(
-        "For each closed question: how many ballots counted with delegation "
-        "and how many people voted themselves, the shares decided by delegates "
-        "and district representatives, the largest share decided by one person, "
-        "and whether the result differs from direct votes alone. Also the same per ballot paper, the "
-        "totals, and the people who decided the most votes for others. Read "
-        "from the closed ballot papers only, so it never changes."
+        "Compare the recorded result with direct votes alone and with direct "
+        "voting plus district fallback. Each comparison keeps personal ballots "
+        "fixed. Includes vote changes, the largest share held by one person, "
+        "votes decided for others by role, ballot summaries and city totals. "
+        "Only closed ballot papers are included."
     ),
 )
 def city() -> CityResponse:
@@ -227,11 +226,12 @@ def city() -> CityResponse:
         "routes it through today's network. Returns the decision model's "
         "probability for every category in use, the categories votes left "
         "under, who holds them, how many reached a delegate's ballot, and the "
-        "essay's representative fallback on curated questions. Also shows "
-        "concentration measures and the same question routed at each "
-        "threshold from 0.50 to 0.95. A curated question reads recorded "
-        "judgments only. A draft uses recorded judgments for its exact wording "
-        "first; the rest are asked of the decision model only when the server "
+        "essay's representative fallback on curated questions. Each threshold "
+        "from 0.50 to 0.95 includes the full routing, the topics considered along "
+        "the viewer's path and measures of voting power. All share one set of "
+        "scores. A curated question reads recorded judgments only. A draft "
+        "uses recorded judgments for its exact wording first. The decision model "
+        "scores the remaining topics only when the server "
         "has live judgments switched on and the day's allowance of drafted "
         "measures is not used up. Without judgments nobody's vote is "
         "delegated, and the response says why."
@@ -273,7 +273,8 @@ def backtest(request: BacktestRequest, stores: Stores) -> BacktestResponse:
     description=(
         "For everyone a closed question was issued to: whether they voted "
         "themself, someone else decided their vote or they cast nothing, who "
-        "decided it, and the ballot that counted for them. Also the measure's "
+        "decided it, and which ballot counted with and without delegation, "
+        "keeping district fallback in both cases. Also the measure's "
         "sites in the unit square, how far a site's pull reaches, and the "
         "counted ballots per option in each district. Votes are public in "
         "this simulated city. Read from the closed ballot papers only, so it "

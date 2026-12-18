@@ -8,7 +8,7 @@ export default function RepresentationPage() {
     <div className="space-y-3">
       <header className="space-y-1">
         <p className="liquid-label liquid-label-rule">My Representation</p>
-        <h2>Who votes like you?</h2>
+        <h2>How well are you represented?</h2>
       </header>
       <Scorecard />
     </div>

@@ -54,6 +54,7 @@ export function AppSheet({
             wide ? "items-center justify-center sm:p-4" : "justify-end",
           )}>
             <Dialog.Content
+              data-training-panel
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 opener.current?.focus({ preventScroll: true });
@@ -61,12 +62,14 @@ export function AppSheet({
               className={cn(
                 "liquid-shell pointer-events-auto relative w-full overflow-y-auto overscroll-contain p-4 shadow-xl shadow-story-ink/15 outline-none [overflow-wrap:anywhere] sm:p-6",
                 wide
-                  ? "h-full max-h-full max-w-3xl sm:h-auto sm:rounded-xl sm:border"
+                  ? "h-full max-h-[var(--sheet-max-height,100%)] max-w-3xl sm:h-auto sm:rounded-xl sm:border"
                   : "h-full max-w-md border-l motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:slide-in-from-right motion-safe:data-[state=open]:duration-300",
+                // Keep search and sorting from moving the headers or changing the available width.
+                "has-[[data-compare-delegates]]:max-w-4xl sm:has-[[data-compare-delegates]]:h-[min(56rem,100%)] sm:has-[[data-compare-delegates]]:[scrollbar-gutter:stable]",
               )}
             >
               {children}
-              <Dialog.Close className="absolute right-2 top-2 rounded-md p-3 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+              <Dialog.Close data-training-close className="absolute right-2 top-2 z-20 rounded-md p-3 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
                 <X className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">Close</span>
               </Dialog.Close>

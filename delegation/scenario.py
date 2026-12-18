@@ -12,8 +12,8 @@ delegation/data/history_v1.json, and the recorded judgments.
 
 A measure is a question with what a real ballot paper prints around it: the
 official wording, a fiscal note, who placed it, and an argument each way.
-Only its title, summary and option names are judged. Most measures are
-yes/no; a few are a ranked choice or an approval vote among several options.
+Every measure in the account asks a yes/no question. Only its title,
+summary and option names are judged.
 
 Time is relative. Each ballot paper says how many days from "today" it opens
 and closes: a paper that closed has a negative closing day and is part of
@@ -37,14 +37,13 @@ called, not at import.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
-from voting.types import Candidate, CandidateId
+from voting.types import Candidate
 
-from .ballots import BALLOT_TYPES, BallotType
 from .nesting import NestingPair
 from .simulate import DelegationChange, OptionSupport, SimulationConfig, Support
 from .types import (
@@ -69,7 +68,7 @@ DATA = Path(__file__).resolve().parent / "data"
 SCENARIO_PATH = DATA / "scenario_v4.json"
 MEASURES_PATH = DATA / "measures_v3.json"
 
-# The options of a measure that lists none of its own.
+# The fixed choice on every account ballot.
 YES_NO = (Candidate("yes", "Yes"), Candidate("no", "No"))
 
 # How long a ballot paper is open before it closes, when it does not say
@@ -125,26 +124,21 @@ class Measure:
     label: str
     # What sort of measure it is, such as "Bond" or "Charter amendment"
     kind: str
-    ballot_type: BallotType
+    ballot_type: Literal["single_choice"]
     # The official wording put to voters
     wording: str
     fiscal: str
     placed_by: str
-    # One argument each way; empty for a choice among several options
+    # One argument each way
     argument_for: str
     argument_against: str
-    # A line about each option, where the measure gives one
-    option_notes: Mapping[CandidateId, str]
     # How the toy population divides on it
     support: Support
 
     @property
     def site(self) -> tuple[float, float] | None:
         """Where the measure would be built, when it has one place."""
-        sites = [
-            drawn.site for drawn in self.support.options.values() if drawn.site is not None
-        ]
-        return sites[0] if len(sites) == 1 else None
+        return self.support.options["yes"].site
 
 
 @dataclass(frozen=True)
@@ -335,46 +329,20 @@ def label_for(index: int) -> str:
 
 
 def read_measure(raw: Mapping[str, Any], index: int) -> Measure:
-    """
-    One measure from its written form.
-
-    Raises:
-        InvalidScenarioError: If the ballot type is unknown, a choice among
-            options lists fewer than two, or a yes/no measure lists options
-    """
-    ballot_type = raw.get("ballot_type", "single_choice")
-    if ballot_type not in BALLOT_TYPES:
-        raise InvalidScenarioError(
-            f"Measure {raw['id']!r} has unknown ballot type {ballot_type!r}"
-        )
-    listed: Sequence[Mapping[str, Any]] = raw.get("options", ())
-    notes: dict[CandidateId, str] = {}
-    if listed:
-        if len(listed) < 2:
-            raise InvalidScenarioError(f"Measure {raw['id']!r} needs two options")
-        options = tuple(Candidate(item["id"], item["name"]) for item in listed)
-        notes = {item["id"]: item["note"] for item in listed if item.get("note")}
-        support = {
-            item["id"]: read_option_support(item.get("support")) for item in listed
-        }
-    else:
-        if ballot_type != "single_choice":
-            raise InvalidScenarioError(
-                f"Measure {raw['id']!r} is {ballot_type} but lists no options"
-            )
-        options = YES_NO
-        support = {"yes": read_option_support(raw.get("support"))}
+    """Load a yes/no proposal. Other ballot methods belong to separate demos."""
+    if raw.get("ballot_type", "single_choice") != "single_choice" or raw.get("options"):
+        raise InvalidScenarioError(f"Measure {raw['id']!r} must ask a yes/no question")
+    support = {"yes": read_option_support(raw.get("support"))}
     return Measure(
-        question=Question(raw["id"], raw["title"], raw["summary"], options),
+        question=Question(raw["id"], raw["title"], raw["summary"], YES_NO),
         label=raw.get("label") or label_for(index),
         kind=raw["kind"],
-        ballot_type=ballot_type,
+        ballot_type="single_choice",
         wording=raw["wording"],
         fiscal=raw["fiscal"],
         placed_by=raw["placed_by"],
         argument_for=raw.get("for", ""),
         argument_against=raw.get("against", ""),
-        option_notes=notes,
         support=Support(support, float(raw.get("salience", 1.0))),
     )
 

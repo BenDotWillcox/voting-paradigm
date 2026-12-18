@@ -28,6 +28,11 @@ export function VoteTraceSheet({ question, onClose }: Props) {
   if (pathname === "/liquid/votes") {
     explore.set("at", question.id);
     explore.set("show", ballotFilter(search.get("show")));
+  } else if (pathname === "/liquid/hub") {
+    explore.set("from", "delegates");
+    explore.set("at", question.id);
+    const open = search.get("open");
+    if (open) explore.set("open", open);
   }
 
   return (

@@ -6,11 +6,13 @@ import { cn } from "@/lib/utils";
 import type { DelegationQuestion, VoteReceipt } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { AppLink as Link } from "./app-link";
-import { choiceLabel, choiceShort, type Choice } from "./ballots";
+import type { Choice } from "./ballots";
 import { AddDelegateSheet, ManageDelegationSheet } from "./delegation-sheets";
 import { categoryKey, personLabel, profileHref, type Directory } from "./people";
 import { PersonalProxySheet } from "./personal-proxy-sheet";
 import { Receipt } from "./vote-parts";
+import { personTones } from "./person-roles";
+import { VoteDecision } from "./vote-route-badge";
 import { VoteTraceSheet } from "./vote-trace-sheet";
 import { voteOutcome } from "./votes";
 
@@ -27,46 +29,40 @@ type Props = {
 
 const tag = "inline-flex min-h-7 items-center rounded-md px-2.5 py-1 text-[0.8125rem] font-semibold leading-snug";
 const roleTags = {
-  me: { text: "Me", color: "bg-story-ink text-white" },
-  delegate: { text: "Delegate", color: "bg-[#e1ebfc] text-[#224c88]" },
-  proxy: { text: "Personal proxy", color: "bg-[#d2f0f1] text-[#105c65]" },
-  representative: { text: "District representative", color: "bg-[#f2e6d9] text-[#654325]" },
+  me: { text: "Me", color: personTones.viewer },
+  delegate: { text: "Delegate", color: personTones.delegate },
+  proxy: { text: "Personal proxy", color: personTones.proxy },
+  representative: { text: "District representative", color: personTones.representative },
 } as const;
 
 /** Projected choice and source are independent. A delegate may be the first
  * stop even when the representative's ballot is the one that would count. */
-export function VoteTags({ question, choice, source, compact = false }: {
+export function VoteTags({ question, choice, source, compact = false, route }: {
   question: DelegationQuestion;
   choice: Choice;
   source: keyof typeof roleTags;
   compact?: boolean;
+  route?: Pick<VoteReceipt, "chain" | "representative">;
 }) {
   const role = roleTags[source];
-  const vote = question.ballot_type === "single_choice" ? choice[0] : null;
-  const label = choiceLabel(question, choice);
   return (
     <>
-      <span className={cn(
-        tag,
-        vote === "yes" ? "bg-[#d8f2e6] text-[#0b6144]" :
-        vote === "no" ? "bg-[#fbe0df] text-[#972f38]" : "bg-muted text-foreground",
-      )} title={label}>
-        <span className="sr-only">Vote · </span>{compact ? choiceShort(question, choice) : label}
-      </span>
+      <VoteDecision question={question} choice={choice} compact={compact} ballot route={route} />
       <span className={cn(tag, role.color)}>{role.text}</span>
     </>
   );
 }
 
-function Outcome({ directory, question, receipt, compact, closed }: Props) {
+export function BallotOutcome({ directory, question, receipt, compact, closed }: Props) {
   const outcome = voteOutcome(receipt);
   if (outcome === "abstained") {
     return <p className={cn(tag, "bg-muted text-muted-foreground")}>Abstained</p>;
   }
   if (!receipt.choice) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={cn(tag, "bg-[#fff1d8] text-liquid-warning")}>Uncast</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <VoteDecision choice={null} route={receipt} ballot />
+        {receipt.representative && <span className={cn(tag, personTones.representative)}>District representative</span>}
         <span className="text-liquid-warning">{closed ? "No ballot counted for you." : "No ballot would count for you yet."}</span>
       </div>
     );
@@ -75,8 +71,9 @@ function Outcome({ directory, question, receipt, compact, closed }: Props) {
     receipt.proxy ? "proxy" : "delegate";
   const person = receipt.representative ?? receipt.resolver;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <VoteTags question={question} choice={receipt.choice} source={source} compact={compact} />
+    <div data-training={source === "me" && question.id === "q01" ? "vote-result" : undefined}
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", source === "me" && "w-fit")}>
+      <VoteTags question={question} choice={receipt.choice} source={source} compact={compact} route={receipt} />
       {source !== "me" && (
         <Link href={profileHref(directory, person)} className="font-medium text-story-ink-2 underline-offset-4 hover:underline">
           {personLabel(directory, person)}
@@ -107,7 +104,7 @@ export function BallotReceipt(props: Props) {
   const action = "inline-flex min-h-8 items-center gap-1.5 font-medium text-story-accent underline-offset-4 hover:underline pointer-coarse:min-h-11";
   return (
     <div className="space-y-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
-      <Outcome {...props} />
+      <BallotOutcome {...props} />
       {props.notices}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <button

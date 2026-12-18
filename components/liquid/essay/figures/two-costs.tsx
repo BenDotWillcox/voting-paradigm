@@ -5,10 +5,10 @@ import { ARRANGEMENTS } from "@/lib/liquid/essay/arrangements";
 import { ESSAY_FIGURES } from "@/lib/liquid/essay/figures";
 
 /**
- * Figure 2: the two costs of a representative as a quadrant chart, in the
+ * The two costs of a representative as a quadrant chart, in the
  * manner of a political-spectrum plot. The vertical axis is who chooses your
  * stand-in (your district, or you). Moving right allows different stand-ins
- * by topic. Colours follow Figure 1's arrangements and letters identify
+ * by topic. Colours match the resident chart and letters identify
  * people, including the representative on retained topics. Representative democracy, the
  * personal proxy and one per topic are the three the model compares; the
  * fourth quadrant exists in real life but is not modelled. Liquid democracy

@@ -193,44 +193,25 @@ class TestMeasures:
             for measure in entry.measures:
                 assert measure.wording.endswith((".", "?"))
                 assert measure.kind and measure.fiscal and measure.placed_by
-                if measure.ballot_type == "single_choice":
-                    assert [o.id for o in measure.question.options] == ["yes", "no"]
-                    assert measure.argument_for and measure.argument_against
-                else:
-                    assert len(measure.question.options) >= 3
-                    assert set(measure.option_notes) == {
-                        o.id for o in measure.question.options
-                    }
-
-    def test_some_measures_are_ranked_and_some_take_approvals(self) -> None:
-        types = {
-            measure.question.id: measure.ballot_type
-            for entry in SCENARIO.papers
-            for measure in entry.measures
-            if measure.ballot_type != "single_choice"
-        }
-        assert types == {
-            "q41": "ranked",
-            "q66": "ranked",
-            "q60": "approval",
-            "q67": "approval",
-        }
-        # One of each has closed and one of each is open.
-        closed = {q.id for entry in SCENARIO.closed_papers for q in entry.paper.questions}
-        assert {"q41", "q67"} <= closed and not {"q66", "q60"} & closed
+                assert measure.ballot_type == "single_choice"
+                assert [(o.id, o.name) for o in measure.question.options] == [
+                    ("yes", "Yes"), ("no", "No")
+                ]
+                assert measure.argument_for and measure.argument_against
 
     def test_a_sited_measure_knows_its_place(self) -> None:
         assert SCENARIO.measure("q34").site == (0.3, 0.3)
         assert SCENARIO.measure("q03").site is None
-        # A choice among sites has no single place.
-        assert SCENARIO.measure("q60").site is None
+        assert SCENARIO.measure("q60").site == (0.44, 0.2)
+        assert SCENARIO.measure("q41").site == (0.15, 0.35)
 
-    def test_provisional_questions_are_the_reworded_ones(self) -> None:
-        assert SCENARIO.provisional <= {q.id for q in SCENARIO.questions}
+    def test_all_questions_have_exact_recorded_judgments(self) -> None:
+        assert not SCENARIO.provisional
 
-    def test_an_unknown_ballot_type_is_rejected(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("kind", ["ranked", "approval", "score"])
+    def test_other_ballot_types_are_rejected(self, tmp_path: Path, kind: str) -> None:
         raw = json.loads(SCENARIO_PATH.read_text(encoding="utf-8"))
-        raw["ballot_papers"][0]["measures"][0]["ballot_type"] = "score"
+        raw["ballot_papers"][0]["measures"][0]["ballot_type"] = kind
         path = tmp_path / "scenario.json"
         path.write_text(json.dumps(raw), encoding="utf-8")
         with pytest.raises(InvalidScenarioError):

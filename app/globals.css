@@ -1678,6 +1678,29 @@
   }
 }
 
+/* Give the exercise the phone viewport without changing the reader’s
+   full-screen setting. Restore the essay chrome as soon as training ends. */
+@media (width < 36rem), (height < 32rem) {
+  body:has(.liquid-app [data-training-active]) { overflow: hidden; }
+  .liquid-app [data-training-active] {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    border: none;
+    border-radius: 0;
+    height: auto;
+  }
+  .liquid-app [data-training-active] > header { border-radius: 0; }
+}
+/* Preserve all three agreement bars on short phones. */
+@container ((width < 36rem) and (height < 39rem)) or ((width < 62rem) and (height < 26rem)) {
+  [data-training="agreement-chart"] [data-setup-caption] { display: none; }
+  [data-training="agreement-chart"] [data-setup-name] {
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
+
 @layer components {
 /* Crop the upper-right corner of the essay cover to a shallow header.
    The fade keeps the type clear of the artwork, including at tablet widths. */
@@ -1769,6 +1792,121 @@
 
 .liquid-node-focus {
   box-shadow: 0 0 0 1px var(--story-accent), 0 0 0 5px rgb(181 227 237 / 45%);
+}
+
+.liquid-app [data-training-answer] {
+  outline: 2px solid var(--lq-incoming);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+
+/* Leave space to scroll the final control fully past a floating card. */
+[aria-label="Account content"].liquid-training-scroll {
+  scroll-padding-bottom: var(--training-room);
+}
+[aria-label="Account content"].liquid-training-scroll::after {
+  content: "";
+  display: block;
+  height: var(--training-room);
+}
+
+/* Keep candidate names, comparison columns and sticky actions unobstructed.
+   The card stays in the sheet’s keyboard scope in both arrangements. */
+@container (width >= 62rem) {
+  [data-training-panel]:has(> [data-training-overlay]) {
+    margin-inline-start: 20rem;
+  }
+  [data-training-panel] :is(.liquid-training-pop, .liquid-training-card) {
+    max-width: 19rem;
+    max-height: calc(100% - 2rem);
+  }
+}
+@container (width < 62rem) {
+  [data-training-panel] [data-training-overlay] { --training-dock: bottom; }
+  [data-training-panel].liquid-training-scroll {
+    align-self: flex-start;
+    --sheet-max-height: calc(100% - var(--training-room));
+  }
+}
+[data-training-grip] { display: grid; }
+/* The extra exercises use the full route or ballot as evidence. Reserve
+   space for the prompt when the screen is too narrow to float beside it. */
+@container (width < 62rem) {
+  [data-experiment] [data-training-overlay] { --training-dock: bottom; }
+  [data-experiment] [aria-label="Account content"].liquid-training-scroll {
+    max-height: calc(100% - var(--training-room));
+    scroll-padding-bottom: 1rem;
+  }
+  [data-experiment] [aria-label="Account content"].liquid-training-scroll::after { height: 0; }
+}
+@container (width < 36rem) {
+  [data-training-overlay] { --training-dock: bottom; }
+  [aria-label="Account content"].liquid-training-scroll {
+    max-height: calc(100% - var(--training-room));
+    scroll-padding-bottom: 1rem;
+  }
+  [aria-label="Account content"].liquid-training-scroll::after {
+    height: 0;
+  }
+  [data-training-grip] { display: none; }
+}
+
+/* In landscape a bottom card would leave almost no room above a sticky
+   action bar. Reuse the dialog gutter, counting any sidebar towards it. */
+@container (34rem <= width < 62rem) and (height < 30rem) {
+  [data-training-overlay], [data-training-panel] [data-training-overlay], [data-experiment] [data-training-overlay] {
+    --training-dock: side;
+  }
+  [data-training-panel]:has(> [data-training-overlay]) {
+    align-self: center;
+    --sheet-max-height: 100%;
+    margin-inline-start: min(20.5rem, 46cqw);
+  }
+  [aria-label="Account content"].liquid-training-scroll,
+  [data-experiment] [aria-label="Account content"].liquid-training-scroll {
+    margin-inline-start: max(0px, calc(100% - 100cqw + min(20.5rem, 46cqw)));
+    max-height: 100%;
+    scroll-padding-bottom: 1rem;
+  }
+  [aria-label="Account content"].liquid-training-scroll::after { height: 0; }
+  [data-training-overlay]:not([data-summary]) :is(.liquid-training-pop, .liquid-training-card) {
+    max-width: calc(min(20.5rem, 46cqw) - 20px);
+    max-height: calc(100% - 20px);
+  }
+  [data-summary] .liquid-training-card { min-width: min(32rem, 95%); }
+  [data-training-grip] { display: none; }
+}
+
+.liquid-training-pop {
+  max-height: min(25rem, 50%);
+  box-shadow: 0 12px 36px -6px rgb(13 16 50 / 32%), 0 2px 6px rgb(13 16 50 / 14%);
+}
+
+/* Leave the page visible briefly as the next exercise step settles. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes liquid-training-reveal {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes liquid-training-arrive {
+    from { opacity: 0; translate: 0 0.65rem; pointer-events: none; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  .liquid-training-focus {
+    animation: liquid-training-reveal 290ms ease-out 320ms backwards;
+  }
+  @keyframes liquid-training-pop-in {
+    from { opacity: 0; transform: translateY(1.5rem) scale(.95); }
+    70% { transform: translateY(-.2rem) scale(1.01); }
+    to { opacity: 1; transform: none; }
+  }
+  .liquid-training-pop {
+    transform-origin: center bottom;
+    animation: liquid-training-pop-in 340ms cubic-bezier(.16,.78,.28,1) backwards;
+  }
+  .liquid-training-card {
+    animation: liquid-training-arrive 260ms ease-out 390ms backwards;
+  }
 }
 
 @keyframes liquid-flow {

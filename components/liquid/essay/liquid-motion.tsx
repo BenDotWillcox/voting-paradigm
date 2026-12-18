@@ -22,6 +22,29 @@ export function LiquidMotion({ children }: { children: React.ReactNode }) {
   );
 }
 
+type SectionLinkProps = Omit<React.ComponentPropsWithoutRef<"a">, "href"> & { sectionId: string };
+
+export function SectionLink({ sectionId, onClick, ...props }: SectionLinkProps) {
+  const { paused, reduced } = React.useContext(Motion);
+
+  function navigate(event: React.MouseEvent<HTMLAnchorElement>) {
+    onClick?.(event);
+    if (paused || reduced || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+    const section = document.getElementById(sectionId);
+    if (!section) return;
+    event.preventDefault();
+    // Keep the anchor URL and Back behavior without jumping ahead of the scroll.
+    const { hash } = event.currentTarget;
+    if (location.hash !== hash) history.pushState(null, "", hash);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  return <a {...props} href={`#${sectionId}`} onClick={navigate} />;
+}
+
 export function MotionButton() {
   const { paused, reduced, toggle } = React.useContext(Motion);
   const label = paused ? "Play animation" : "Pause animation";

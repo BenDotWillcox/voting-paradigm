@@ -19,7 +19,7 @@ interface Gain {
   range: string[];
 }
 
-/** Figure 7 uses within-city contrasts, so the spread is of gains on the same cities. */
+/** Figure 6 uses within-city contrasts, so the spread is of gains on the same cities. */
 export function FidelityTrends({ levels, initial, cities, lines, gains }: Comparison & { gains: Gain[] }) {
   const [level, setLevel] = React.useState(initial);
   const [perfect, setPerfect] = React.useState(false);

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { INK, SERIES_SLOTS, seriesColor } from "@/lib/story/palette";
+import { INK, seriesColor } from "@/lib/story/palette";
 import { cn } from "@/lib/utils";
 import type {
   DelegationQuestion,
@@ -12,8 +12,9 @@ import type {
   VoteReceipt,
 } from "@/types/delegation";
 import { AppLink as Link } from "./app-link";
-import { choiceLabel, optionName, type Choice } from "./ballots";
+import { choiceLabel, type Choice } from "./ballots";
 import { percent, personHome, personName, profileHref, type Directory } from "./people";
+import { useTrainingStep } from "./training-bridge";
 import { Chain } from "./person-bits";
 
 type VoteProps = {
@@ -21,37 +22,30 @@ type VoteProps = {
   vote: Choice | undefined;
   abstained: boolean;
   personal: boolean;
+  training?: boolean;
   onVote: (choice: Choice | "abstain" | null) => void;
 };
 
-/** Picking an option only edits a draft. All three methods use the same
- * explicit submit and the same distinction between abstaining and clearing. */
-export function VoteInput({ question, vote, abstained, personal, onVote }: VoteProps) {
-  const [pending, setPending] = useState<Choice | "abstain" | null>(null);
+/** Choosing a radio button only changes a draft until the user confirms. */
+export function VoteInput({ question, vote, abstained, personal, training, onVote }: VoteProps) {
+  const [pending, setPending] = useState<string | null>(null);
   const [cleared, setCleared] = useState(false);
-  const draft = pending ?? (abstained ? "abstain" : vote ?? []);
-  const choices = draft === "abstain" ? [] : draft;
-  const ranked = question.ballot_type === "ranked";
-  const approval = question.ballot_type === "approval";
-  const complete = draft === "abstain"
-    ? personal
-    : ranked ? choices.length === question.options.length : choices.length > 0;
-  const changed = draft === "abstain"
-    ? !abstained
-    : !vote || choices.length !== vote.length || choices.some((id, i) => id !== vote[i]);
-  const saved = !!vote || abstained;
+  const current = abstained ? "abstain" : vote?.[0];
+  const draft = pending ?? current;
+  const changed = draft !== current;
+  const saved = !!current;
 
-  function choose(id: string) {
-    if (!approval) {
-      setPending([id]);
-      return;
-    }
-    const selected = new Set(choices);
-    if (selected.has(id)) selected.delete(id);
-    else selected.add(id);
-    // Approval is unordered. Normalize to ballot order before comparing or saving.
-    setPending(question.options.map((option) => option.id).filter((key) => selected.has(key)));
-  }
+  const picked = pending === "yes" || pending === "no";
+  useTrainingStep("vote", !training || saved ? null : picked ? {
+    index: 4, target: "cast", title: "Cast your vote", interactive: true,
+    text: pending === "yes"
+      ? <>Yes matches your delegate. <strong>Switch to No</strong> to see the result change, or <strong>select Cast vote</strong> to keep your Yes.</>
+      : <>You chose No. You can still change your answer before you <strong>select Cast vote</strong>.</>,
+    back: () => setPending(null),
+  } : {
+    index: 3, target: "options", title: "Choose your answer", interactive: true,
+    text: <>Your delegate voted Yes. <strong>Choose No</strong> to override that vote on this measure.</>,
+  });
 
   function submit(value: Choice | "abstain" | null) {
     onVote(value);
@@ -62,41 +56,37 @@ export function VoteInput({ question, vote, abstained, personal, onVote }: VoteP
   return (
     <form
       className="space-y-5"
+      data-training={training && picked ? "cast" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        if (complete && changed) submit(draft);
+        if (draft && changed && (!training || picked)) submit(draft === "abstain" ? draft : [draft]);
       }}
     >
       <fieldset className="min-w-0 border-y border-story-rule py-2">
         <legend className="sr-only">{question.title}</legend>
-        {ranked ? (
-          <RankedVote question={question} draft={choices} setDraft={setPending} />
-        ) : (
-          question.options.map((option) => (
-            <label key={option.id} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md px-2 py-3 hover:bg-accent/50">
+        <div data-training={training ? "options" : undefined}>
+          {question.options.map((option) => (
+            <label key={option.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-2 py-3 hover:bg-accent/50">
               <input
-                type={approval ? "checkbox" : "radio"}
+                type="radio"
                 name="vote"
                 value={option.id}
-                checked={choices.includes(option.id)}
-                onChange={() => choose(option.id)}
-                className="mt-0.5 size-5 shrink-0 cursor-pointer accent-story-ink"
+                checked={draft === option.id}
+                onChange={() => setPending(option.id)}
+                className="size-5 shrink-0 cursor-pointer accent-story-ink"
               />
-              <span>
-                <span className="block font-medium">{option.name}</span>
-                {option.note && <span className="mt-1 block text-sm text-muted-foreground">{option.note}</span>}
-              </span>
+              <span className="font-medium">{option.name}</span>
             </label>
-          ))
-        )}
-        {personal && (
+          ))}
+        </div>
+        {personal && !training && (
           <label className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-3 rounded-md px-2 py-3 hover:bg-accent/50">
             <input
-              type={approval || ranked ? "checkbox" : "radio"}
+              type="radio"
               name="vote"
               value="abstain"
               checked={draft === "abstain"}
-              onChange={(event) => setPending(event.target.checked ? "abstain" : [])}
+              onChange={() => setPending("abstain")}
               aria-describedby="abstain-note"
               className="size-5 shrink-0 cursor-pointer accent-story-ink"
             />
@@ -109,7 +99,7 @@ export function VoteInput({ question, vote, abstained, personal, onVote }: VoteP
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" className="h-11 min-w-32" disabled={!complete || !changed}>
+        <Button type="submit" className={cn("h-11 min-w-32", training && picked && "ring-2 ring-story-accent ring-offset-2")} disabled={!changed}>
           {saved ? "Update vote" : "Cast vote"}
         </Button>
         {saved && (
@@ -132,115 +122,6 @@ export function VoteInput({ question, vote, abstained, personal, onVote }: VoteP
         ) : cleared && pending === null && (personal ? "Your usual representation is restored." : "Your vote was cleared.")}
       </p>
     </form>
-  );
-}
-
-function RankedVote({ question, draft, setDraft }: {
-  question: DelegationQuestion;
-  draft: Choice;
-  setDraft: (next: Choice) => void;
-}) {
-  const unranked = question.options.filter((option) => !draft.includes(option.id));
-  const move = (index: number, by: number) => {
-    const next = [...draft];
-    [next[index], next[index + by]] = [next[index + by], next[index]];
-    setDraft(next);
-  };
-  const note = (id: string) => question.options.find((option) => option.id === id)?.note;
-
-  return (
-    <div className="space-y-3">
-      {draft.length > 0 && (
-        <ol className="space-y-2">
-          {draft.map((id, index) => (
-            <li
-              key={id}
-              className="flex flex-wrap items-start gap-3 rounded-lg border border-story-accent bg-accent p-3 text-sm"
-            >
-              <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums">
-                {index + 1}
-              </span>
-              <span className="min-w-24 flex-1">
-                <span className="block font-medium">{optionName(question, id)}</span>
-                {note(id) && <span className="block text-muted-foreground">{note(id)}</span>}
-              </span>
-              <span className="ml-auto flex shrink-0 gap-1">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-8 pointer-coarse:size-10"
-                  disabled={index === 0}
-                  aria-label={`Move ${optionName(question, id)} up`}
-                  onClick={() => move(index, -1)}
-                >
-                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-8 pointer-coarse:size-10"
-                  disabled={index === draft.length - 1}
-                  aria-label={`Move ${optionName(question, id)} down`}
-                  onClick={() => move(index, 1)}
-                >
-                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-8 pointer-coarse:size-10"
-                  aria-label={`Take ${optionName(question, id)} out of the ranking`}
-                  onClick={() => setDraft(draft.filter((other) => other !== id))}
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-
-      {unranked.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">
-            {draft.length === 0
-              ? "Pick your first choice, then the next, until every option is placed."
-              : "Pick your next choice."}
-          </p>
-          <ul className="space-y-2">
-            {unranked.map((option) => (
-              <li key={option.id}>
-                <button
-                  type="button"
-                  onClick={() => setDraft([...draft, option.id])}
-                  className="flex w-full items-start gap-3 rounded-lg border p-3 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  <span
-                    className="mt-0.5 h-5 w-5 shrink-0 rounded-full border border-dashed border-story-axis"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <span className="block font-medium">{option.name}</span>
-                    {option.note && (
-                      <span className="block text-muted-foreground">{option.note}</span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {draft.length > 0 && (
-        <Button type="button" size="sm" variant="ghost" onClick={() => setDraft([])}>
-          Start ranking over
-        </Button>
-      )}
-    </div>
   );
 }
 
@@ -379,11 +260,7 @@ export function Receipt({ directory, receipt, closed }: ReceiptProps) {
   );
 }
 
-/**
- * One count of a question. A yes/no question is a single split bar; a choice
- * among several options is a row per option, most votes first, with the
- * rounds of an instant-runoff count listed under it.
- */
+/** Include uncast ballots so both results use the same electorate. */
 export function TallyBar({
   label,
   tally,
@@ -393,86 +270,32 @@ export function TallyBar({
   tally: QuestionTally;
   question: DelegationQuestion;
 }) {
-  const cast = tally.total_ballots - tally.abstentions;
-
-  if (question.ballot_type === "single_choice") {
-    const segments = question.options.map((option, index) => ({
-      label: option.name,
-      count: tally.counts[option.id] ?? 0,
-      color: index < SERIES_SLOTS ? seriesColor(index) : INK.muted,
-    }));
-    if (tally.abstentions > 0) {
-      segments.push({ label: "Uncast", count: tally.abstentions, color: INK.empty });
-    }
-    return (
-      <div className="space-y-2 text-sm">
-        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-          <span>{label}</span>
-          <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-muted-foreground">
-            {segments.map(({ label, count, color }) => (
-              <span key={label} className="inline-flex items-center gap-1.5">
-                <span className="size-2.5 rounded-xs" style={{ background: color }} aria-hidden="true" />
-                {label} {count}
-              </span>
-            ))}
-          </span>
-        </div>
-        <div className="flex h-3 gap-0.5 overflow-hidden rounded-xs" aria-hidden="true">
-          {segments.map(({ label, count, color }) =>
-            count > 0 ? <div key={label} style={{ flex: count, background: color }} /> : null
-          )}
-        </div>
-      </div>
-    );
+  const segments = question.options.map((option, index) => ({
+    label: option.name,
+    count: tally.counts[option.id] ?? 0,
+    color: option.id === "yes" ? "#126553" : option.id === "no" ? "#b34047" : seriesColor(index),
+  }));
+  if (tally.abstentions > 0) {
+    segments.push({ label: "Uncast", count: tally.abstentions, color: "var(--story-axis)" });
   }
-
-  const ranked = tally.method === "irv";
-  const final = ranked ? tally.rounds[tally.rounds.length - 1]?.counts : undefined;
-  const rows = [...question.options].sort(
-    (a, b) =>
-      (final?.[b.id] ?? -1) - (final?.[a.id] ?? -1) ||
-      (tally.counts[b.id] ?? 0) - (tally.counts[a.id] ?? 0)
-  );
-  const most = Math.max(1, ...rows.map((option) => tally.counts[option.id] ?? 0));
   return (
     <div className="space-y-2 text-sm">
-      <div className="flex flex-wrap justify-between gap-x-4">
+      <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
         <span>{label}</span>
-        <span className="tabular-nums text-muted-foreground">
-          {cast} ballots cast{tally.abstentions > 0 && ` · Uncast ${tally.abstentions}`}
+        <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-muted-foreground">
+          {segments.map(({ label, count, color }) => (
+            <span key={label} className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-xs" style={{ background: color }} aria-hidden="true" />
+              {label} {count}
+            </span>
+          ))}
         </span>
       </div>
-      <ul className="space-y-1.5">
-        {rows.map((option) => {
-          const votes = tally.counts[option.id] ?? 0;
-          const won = tally.winners.includes(option.id);
-          return (
-            <li key={option.id} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_2.5rem] items-center gap-3">
-              <span className={cn("truncate", won && "font-medium")}>{option.name}</span>
-              <span className="h-3 overflow-hidden rounded-xs bg-story-grid/50" aria-hidden="true">
-                <span
-                  className="block h-full rounded-xs"
-                  style={{ width: `${(votes / most) * 100}%`, background: won ? seriesColor(0) : INK.axis }}
-                />
-              </span>
-              <span className="text-right tabular-nums">{votes}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-xs text-muted-foreground">
-        {ranked ? "First choices." : "Approvals; a ballot can approve several."}
-        {ranked &&
-          tally.rounds.slice(0, -1).map((round) => {
-            const next = tally.rounds[round.round]?.counts ?? {};
-            const standing = Object.entries(next)
-              .map(([id, votes]) => `${optionName(question, id)} ${votes}`)
-              .join(", ");
-            return ` Round ${round.round}: ${round.eliminated
-              .map((id) => optionName(question, id))
-              .join(" and ")} dropped, leaving ${standing}.`;
-          })}
-      </p>
+      <div className="flex h-3 gap-0.5 overflow-hidden rounded-xs" aria-hidden="true">
+        {segments.map(({ label, count, color }) =>
+          count > 0 ? <div key={label} style={{ flex: count, background: color }} /> : null
+        )}
+      </div>
     </div>
   );
 }

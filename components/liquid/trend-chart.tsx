@@ -19,6 +19,9 @@ type Props = {
   /** Oldest first. */
   points: TrendPoint[];
   format: (value: number) => string;
+  wholeNumbers?: boolean;
+  tableOpen?: boolean;
+  onTableChange?: (open: boolean) => void;
 };
 
 const HEIGHT = 240;
@@ -38,7 +41,7 @@ function axisTop(max: number): number {
  * Hovering or focusing the plot reads out the nearest point; the same
  * numbers are in the table underneath.
  */
-export function TrendChart({ title, points, format }: Props) {
+export function TrendChart({ title, points, format, wholeNumbers, tableOpen, onTableChange }: Props) {
   const [active, setActive] = useState<number | null>(null);
   const [chart, measured] = useElementWidth<HTMLDivElement>();
   // Match the plotting area to the panel so mobile labels stay at reading size.
@@ -54,14 +57,15 @@ export function TrendChart({ title, points, format }: Props) {
 
   const oldest = points[0].daysAgo;
   const newest = points[points.length - 1].daysAgo;
-  const top = axisTop(Math.max(...points.map((point) => point.value)));
+  const maximum = axisTop(Math.max(...points.map((point) => point.value)));
+  const top = wholeNumbers ? Math.ceil(maximum) : maximum;
   const plotWidth = width - PAD.left - PAD.right;
   const plotHeight = HEIGHT - PAD.top - PAD.bottom;
   const x = (daysAgo: number) =>
     PAD.left + ((oldest - daysAgo) / Math.max(oldest - newest, 1)) * plotWidth;
   const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight;
   const line = points.map((point) => `${x(point.daysAgo)},${y(point.value)}`).join(" ");
-  const ticks = [0, top / 2, top];
+  const ticks = wholeNumbers && top === 1 ? [0, 1] : [0, wholeNumbers ? Math.floor(top / 2) : top / 2, top];
   const shown = active === null ? null : points[active];
 
   const nearest = (clientX: number, bounds: DOMRect) => {
@@ -74,7 +78,7 @@ export function TrendChart({ title, points, format }: Props) {
   };
 
   return (
-    <figure className="space-y-3">
+    <figure className="@container space-y-3">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <span className="text-base font-semibold">{title}, by ballot</span>
         <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
@@ -140,7 +144,9 @@ export function TrendChart({ title, points, format }: Props) {
           ))}
         </svg>
       </div>
-      <details className="text-sm">
+      <details className="text-sm" open={tableOpen} onToggle={(e) => {
+        if (onTableChange && e.currentTarget.open !== tableOpen) onTableChange(e.currentTarget.open);
+      }}>
         <summary className="liquid-label cursor-pointer hover:text-foreground">
           View as a table
         </summary>
@@ -149,7 +155,10 @@ export function TrendChart({ title, points, format }: Props) {
             <tr className="liquid-label">
               <th className="py-1 pr-4 font-normal">Ballot</th>
               <th className="py-1 pr-4 font-normal">Closed</th>
-              <th className="py-1 text-right font-normal">{title}</th>
+              <th className="py-1 text-right font-normal" aria-label={title}>
+                <span className="hidden @min-[32rem]:inline">{title}</span>
+                <span className="@min-[32rem]:hidden">Value</span>
+              </th>
             </tr>
           </thead>
           <tbody>

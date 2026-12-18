@@ -124,11 +124,11 @@ class DelegationSchema(BaseModel):
     delegate: str
 
 
-BallotTypeLiteral = Literal["single_choice", "ranked", "approval"]
-MethodLiteral = Literal["plurality", "irv", "approval"]
+BallotTypeLiteral = Literal["single_choice"]
+MethodLiteral = Literal["plurality"]
 
-# One vote: a single option, every option in order, or the approved options
-Choice = Annotated[list[Annotated[str, StringConstraints(max_length=80)]], Field(max_length=12)]
+# Votes stay list-shaped for compatibility with previously saved accounts.
+Choice = Annotated[list[Literal["yes", "no"]], Field(min_length=1, max_length=1)]
 
 
 class OptionSchema(BaseModel):
@@ -152,7 +152,7 @@ class QuestionSchema(BaseModel):
     wording: str = Field(description="The official wording put to voters.")
     fiscal: str
     placed_by: str
-    argument_for: str = Field(description="Empty for a choice among several options.")
+    argument_for: str
     argument_against: str
     site: list[float] | None = Field(
         description="Where it would be built, when it has one place."
@@ -278,6 +278,9 @@ class ScenarioResponse(BaseModel):
     seed: int = Field(description="Seed of the synthetic network.")
     threshold: float = Field(description="Default routing threshold.")
     viewer: str
+    viewer_representative: str = Field(
+        description="Person elected to represent the viewer's home district."
+    )
     live_judgments: bool = Field(
         description="Whether the server will ask the decision model about a category it has no record of."
     )
@@ -480,8 +483,7 @@ class ResolveRequest(BaseModel):
     )
     viewer_votes: dict[str, Choice] = Field(
         default_factory=dict,
-        description="Question id to the viewer's choice: one option id, every option in "
-        "order for a ranked question, or the approved options. A vote the viewer casts "
+        description="Each question id maps to one yes or no vote. A vote the viewer casts "
         "themself overrides their delegations for that question, and is the ballot used "
         "for anyone they answer for.",
     )
@@ -507,23 +509,12 @@ class ResolveRequest(BaseModel):
     }
 
 
-class RoundSchema(BaseModel):
-    round: int
-    counts: dict[str, int]
-    eliminated: list[str]
-    exhausted: int
-
-
 class TallySchema(BaseModel):
     method: MethodLiteral
     winners: list[str]
-    counts: dict[str, int] = Field(
-        description="Votes per option: first choices under instant-runoff voting, "
-        "approvals under approval voting."
-    )
-    rounds: list[RoundSchema] = Field(
-        description="Each round of an instant-runoff count; empty for other methods."
-    )
+    counts: dict[str, int] = Field(description="Totals for Yes and No.")
+    # Preserve the empty rounds array expected by older clients.
+    rounds: tuple[()] = ()
     abstentions: int
     total_ballots: int
     tiebreak_applied: bool
@@ -618,7 +609,11 @@ class QuestionResultSchema(BaseModel):
     )
     delegated: TallySchema
     direct: TallySchema = Field(
-        description="The same question with everyone voting for themself."
+        description="The same question counting only personal ballots."
+    )
+    representative_tally: TallySchema | None = Field(
+        default=None,
+        description="Closed questions only. Personal ballots plus district fallback for skips."
     )
     winner_changed: bool
     metrics: MetricsSchema
@@ -780,6 +775,14 @@ class ProfileResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+class CityDecisionSchema(BaseModel):
+    """Ballots supplied for other residents on this question, by role."""
+
+    person: str
+    delegated: int
+    representative: int
+
+
 class CityQuestionSchema(BaseModel):
     ballot_paper: str
     paper_title: str
@@ -799,6 +802,30 @@ class CityQuestionSchema(BaseModel):
         description="Ballots that counted with delegation: voters whose resolver voted."
     )
     cast_direct: int = Field(description="Voters who cast their own ballot.")
+    cast_representative: int = Field(
+        description="Votes counted if every skip went to the resident's district representative."
+    )
+    direct_yes: int = Field(description="Yes votes from direct voters alone.")
+    representative_yes: int = Field(description="Yes votes with district fallback alone.")
+    liquid_yes: int = Field(description="Yes votes with delegates and district fallback.")
+    delegated_count: int = Field(description="Counted votes supplied by delegates.")
+    delegated_yes: int = Field(description="Yes votes supplied by delegates.")
+    representative_count: int = Field(
+        description="Counted votes supplied by representatives after delegation."
+    )
+    flipped_votes: int = Field(
+        description="Votes switched between Yes and No compared with district fallback alone."
+    )
+    newly_cast: int = Field(
+        description="Votes cast through delegation that district fallback alone left uncast."
+    )
+    direct_largest_share: float = Field(
+        description="Largest individual share of all issued votes under direct voting alone."
+    )
+    representative_largest_share: float = Field(
+        description="Largest individual share with direct voting and district fallback."
+    )
+    decisions: list[CityDecisionSchema]
     representative_share: float
     delegated_share: float = Field(
         description="Share decided through a delegation chain, excluding representative fallback."
@@ -807,8 +834,11 @@ class CityQuestionSchema(BaseModel):
     largest_resolver: str | None
     gini: float
     winners: list[str] = Field(description="The result with delegation.")
-    direct_winners: list[str] = Field(description="The result without it.")
-    winner_changed: bool
+    direct_winners: list[str] = Field(description="The result from direct votes alone.")
+    representative_winners: list[str] = Field(
+        description="The result with direct ballots and district fallback, without delegates."
+    )
+    winner_changed: bool = Field(description="Did the result differ from direct votes alone?")
     support: float | None = Field(
         description="For a yes/no question, the yes share of the ballots that counted "
         "with delegation; null otherwise or when none counted."
@@ -830,7 +860,7 @@ class CityPaperSchema(BaseModel):
     delegated_share: float
     representative_share: float
     largest_share: float = Field(description="The largest on any of its questions.")
-    changed: int = Field(description="Questions whose result delegation changed.")
+    changed: int = Field(description="Questions whose result differed from direct votes alone.")
 
 
 class CityDeciderSchema(BaseModel):
@@ -1008,6 +1038,20 @@ class TraceOutcomesSchema(BaseModel):
     )
 
 
+class TraceTopicSchema(BaseModel):
+    category: str = Field(description="Category id matching the measure's score list.")
+    probability: float | None = Field(description="Null for a missing judgment.")
+
+
+class TraceStepSchema(BaseModel):
+    person: str
+    category: str | None = Field(description="Selected topic wording, if any.")
+    set_aside: list[str] = Field(description="Broader topics displaced by narrower matches.")
+    topics: list[TraceTopicSchema] = Field(
+        description="Delegated topics in tie-breaking order. Empty for a proxy chain."
+    )
+
+
 class TraceRoutingSchema(BaseModel):
     outcomes: TraceOutcomesSchema | None = Field(description="Null on drafts without ballots.")
     threshold: float
@@ -1024,9 +1068,15 @@ class TraceRoutingSchema(BaseModel):
     viewer: TraceViewerSchema | None = Field(
         description="Where the viewer's own vote goes; null when it is not issued to them."
     )
+    steps: list[TraceStepSchema] = Field(
+        description="Each person on the viewer's path once, before representative fallback."
+    )
 
 
 class TraceSweepSchema(BaseModel):
+    routing: TraceRoutingSchema = Field(
+        description="The complete trace at this threshold using the same recorded scores."
+    )
     reached_share: float = Field(description="Share of issued votes reaching a delegate who voted.")
     threshold: float
     delegated_share: float
@@ -1181,18 +1231,16 @@ class CityVoteResidentSchema(BaseModel):
     choice: Choice | None = Field(
         description="The ballot that counted for them; null when the resolver cast nothing."
     )
+    representative_choice: Choice | None = Field(
+        description="Their direct ballot or, if skipped, their representative's office ballot."
+    )
 
 
 class CityVoteDistrictSchema(BaseModel):
     jurisdiction: str
     voters: int = Field(description="Residents the question was issued to.")
     counted: int = Field(description="Of those, how many had a ballot count.")
-    by_option: dict[str, int] = Field(
-        description=(
-            "Ballots per option: the single or first choice, or for an approval "
-            "question every option approved."
-        )
-    )
+    by_option: dict[str, int] = Field(description="Counted ballots for Yes and No.")
 
 
 class CityVoteResponse(BaseModel):
@@ -1313,6 +1361,7 @@ ArrangementLiteral = Literal["own", "representative", "proxy"]
 
 class ScorecardOutcomeSchema(BaseModel):
     person: str = Field(description="Whose ballot counted, or the absent representative.")
+    chain: list[str] = Field(description="Route from the viewer before district representative fallback.")
     choice: Choice | None = Field(description="Null when the representative also skipped.")
     agrees: bool | None = Field(description="Whether the choice matched. Null for an uncast vote.")
     via_representative: bool

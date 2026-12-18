@@ -7,33 +7,32 @@ import { cn } from "@/lib/utils";
 import type { DelegateRecommendations, RecordMatch } from "@/types/delegation";
 import { useAccount } from "./account-provider";
 import { compareBallots, type ComparisonSide, type ComparisonRow } from "./comparison";
-import { percent, personHandle, personName } from "./people";
+import { percent, personLabel } from "./people";
+import { RouteIcon, VoteDecision } from "./vote-route-badge";
 
-export function DirectAgreement({ match }: { match: RecordMatch }) {
+function DirectAgreement({ match }: { match: RecordMatch }) {
   if (!match.cast) return <>No shared votes</>;
   return <>{percent(match.agreed / match.cast)} <span className="whitespace-nowrap text-xs text-muted-foreground">({match.agreed}/{match.cast})</span></>;
 }
 
 const metrics = [
+  { label: "Estimated match", value: (m: RecordMatch) => percent(m.estimate, 1) },
   { label: "Matches with fallback", value: (m: RecordMatch) => <>{m.delivered} of {m.votes}</> },
   { label: "Direct agreement", value: (m: RecordMatch) => <DirectAgreement match={m} /> },
   { label: "Matches from fallback", value: (m: RecordMatch) =>
     m.votes === m.cast ? "None needed" : `${m.delivered - m.agreed} of ${m.votes - m.cast}` },
-  { label: "Estimated agreement", value: (m: RecordMatch) => percent(m.estimate, 1) },
+  { label: "Voting rate", value: (m: RecordMatch) =>
+    <>{percent(m.cast / m.votes)} <span className="whitespace-nowrap text-xs text-muted-foreground">({m.cast}/{m.votes})</span></> },
 ];
 
-function VoteCell({ side, rep }: { side: ComparisonSide; rep: string }) {
-  if (!side.vote) {
-    return <span className="text-xs text-muted-foreground">{side.source === "unknown" ? "No record" : "Uncast"}</span>;
-  }
+function VoteCell({ side, rep, person }: { side: ComparisonSide; rep: string; person?: string }) {
+  if (side.source === "unknown") return <span className="text-xs text-muted-foreground">No record</span>;
+  const covered = side.source === "fallback" || (side.source === "uncast" && person !== rep);
   return (
-    <>
-      <span className={cn("inline-flex rounded-md px-2 py-0.5 text-[0.8125rem] font-semibold",
-        side.vote === "yes" ? "bg-[#d8f2e6] text-[#0b6144]" : "bg-[#fbe0df] text-[#972f38]")}>
-        {side.vote === "yes" ? "Yes" : "No"}
-      </span>
-      {side.source === "fallback" && <span className="mt-0.5 block text-[0.6875rem] text-muted-foreground">via {rep}</span>}
-    </>
+    <VoteDecision
+      choice={side.vote ? [side.vote] : null}
+      route={person && covered ? { chain: [person], representative: rep } : undefined}
+    />
   );
 }
 
@@ -41,13 +40,16 @@ const changeLabels = { gained: "Gained", lost: "Lost", different: "Changed", sam
 type Filter = "changes" | "all" | "gained" | "lost" | "direct";
 const pageSize = 6;
 
-function BallotTable({ rows, left, right, rep, comparable }: {
+function BallotTable({ rows, people, rep, comparable }: {
   rows: ComparisonRow[];
-  left: string;
-  right: string;
+  people: [string, string];
   rep: string;
   comparable: boolean;
 }) {
+  const { directory } = useAccount();
+  const names = people.map((id) => personLabel(directory, id));
+  const short = names.map((name) => name.split(" ")[0]);
+  const [left, right] = short[0] === short[1] ? names : short;
   const [filter, setFilter] = useState<Filter>(comparable ? "changes" : "all");
   const [limit, setLimit] = useState(pageSize);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -64,7 +66,7 @@ function BallotTable({ rows, left, right, rep, comparable }: {
   ];
   const filtered = rows.filter((row) => matches(row, filter));
   return (
-    <section className="space-y-2">
+    <section data-training-evidence className="space-y-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3 className="font-story-serif text-xl @min-[18rem]:text-[1.375rem] font-medium leading-tight tracking-tight">
@@ -94,27 +96,30 @@ function BallotTable({ rows, left, right, rep, comparable }: {
         <thead className="text-xs text-muted-foreground">
           <tr>
             <th scope="col" className="py-2 text-left font-medium">Measure</th>
-            <th scope="col" className="w-[15%] font-medium @min-[34rem]:w-[12%]">You</th>
-            <th scope="col" className="w-[21%] font-medium @min-[34rem]:w-[16%]">{left}</th>
-            <th scope="col" className="w-[21%] font-medium @min-[34rem]:w-[16%]">{right}</th>
+            <th scope="col" className="w-11 font-medium @min-[18rem]:w-[15%] @min-[34rem]:w-[12%]">You</th>
+            <th scope="col" className="w-[3.25rem] font-medium @min-[18rem]:w-[21%] @min-[34rem]:w-[16%]">{left}</th>
+            <th scope="col" className="w-[3.25rem] font-medium @min-[18rem]:w-[21%] @min-[34rem]:w-[16%]">{right}</th>
             <th scope="col" className="hidden w-[15%] font-medium @min-[34rem]:table-cell">Match</th>
           </tr>
         </thead>
         <tbody>
           {filtered.slice(0, limit).map(({ question_id: id, title, summary, viewer, before, after, change }) => (
             <Fragment key={id}>
-              <tr className="border-t border-story-rule">
+              <tr className={cn("border-t border-story-rule",
+                change === "gained" && "bg-emerald-500/10",
+                change === "lost" && "bg-rose-500/10",
+                change === "different" && "bg-amber-500/10")}>
                 <th scope="row" className="pr-1 text-left font-normal">
                   <button type="button" aria-expanded={expanded === id}
-                    className="flex min-h-11 w-full items-center gap-1.5 py-1.5 text-left text-story-ink hover:underline"
+                    className="flex min-h-11 w-full items-center gap-0.5 py-1.5 text-left @min-[18rem]:gap-1.5 text-story-ink hover:underline"
                     onClick={() => setExpanded(expanded === id ? null : id)}>
-                    <ChevronDown aria-hidden className={cn("size-3.5 shrink-0 text-story-accent", expanded === id && "rotate-180")} />
+                    <ChevronDown aria-hidden className={cn("size-3 shrink-0 text-story-accent @min-[18rem]:size-3.5", expanded === id && "rotate-180")} />
                     <span>{title}{comparable && <span className="block text-xs font-medium text-story-accent @min-[34rem]:hidden">{changeLabels[change]}</span>}</span>
                   </button>
                 </th>
                 <td><VoteCell side={{ vote: viewer, source: "direct" }} rep={rep} /></td>
-                <td className="py-1.5"><VoteCell side={before} rep={rep} /></td>
-                <td className="py-1.5"><VoteCell side={after} rep={rep} /></td>
+                <td className="py-1.5"><VoteCell side={before} rep={rep} person={people[0]} /></td>
+                <td className="py-1.5"><VoteCell side={after} rep={rep} person={people[1]} /></td>
                 <td className="hidden text-xs font-medium text-story-accent @min-[34rem]:table-cell">{changeLabels[change]}</td>
               </tr>
               {expanded === id && (
@@ -122,7 +127,7 @@ function BallotTable({ rows, left, right, rep, comparable }: {
                   {summary}
                   {(before.source === "fallback" || after.source === "fallback") && (
                     <span className="mt-1 block text-xs text-muted-foreground">
-                      “Via {rep}” means the delegate had no ballot on this question and your district representative’s vote counted instead.
+                      {personLabel(directory, rep)}, your district representative, covered a missing ballot on this question.
                     </span>
                   )}
                 </td></tr>
@@ -153,11 +158,8 @@ export function ComparisonTable({ data, baseline, candidate, proxy }: {
   proxy: boolean;
 }) {
   const { directory } = useAccount();
-  const rep = personName(directory, data.elected);
-  const names = [baseline, candidate].map((id) => personName(directory, id));
-  const short = names.map((name) => name.split(" ")[0]);
-  const handles = [baseline, candidate].map((id) => personHandle(directory, id));
-  const labels = names[0] === names[1] ? handles : short[0] === short[1] ? names : short;
+  const rep = personLabel(directory, data.elected);
+  const names = [baseline, candidate].map((id) => personLabel(directory, id));
   const voters = [data.comparison, data.chosen];
   return (
     <div className="space-y-5">
@@ -172,7 +174,6 @@ export function ComparisonTable({ data, baseline, candidate, proxy }: {
                 <th key={id} scope="col" className="px-1 pb-2 align-bottom font-normal">
                   {id === data.elected ? "District representative" : index ? "Considering" : proxy ? "Current proxy" : "Current delegate"}
                   <span className="mt-1 block text-sm font-semibold text-story-ink @min-[32rem]:text-base">{names[index]}</span>
-                  {names[0] === names[1] && <span className="block">{personHandle(directory, id)}</span>}
                 </th>
               ))}
             </tr>
@@ -183,7 +184,7 @@ export function ComparisonTable({ data, baseline, candidate, proxy }: {
                 <th scope="row" className={cn("py-2 pr-1 text-left font-normal", !i && "pl-2 font-medium")}>{label}</th>
                 {voters.map((match, j) => match ? (
                   <td key={j} className={cn("px-1 py-1.5", !i && "font-story-serif text-base font-medium @min-[18rem]:text-xl @min-[30rem]:text-2xl")}>
-                    {i === 2 && match.person === data.elected ? "—" : value(match)}
+                    {label === "Matches from fallback" && match.person === data.elected ? "—" : value(match)}
                   </td>
                 ) : !i ? (
                   <td key={j} rowSpan={metrics.length} className="px-2 text-xs text-muted-foreground">No comparable record</td>
@@ -200,12 +201,12 @@ export function ComparisonTable({ data, baseline, candidate, proxy }: {
         {data.representative && (
           <p className="text-xs leading-relaxed text-muted-foreground">
             {rep}, your district representative, matched {data.representative.delivered} of {data.representative.votes} · {percent(data.representative.estimate, 1)} estimated.
-            {" "}Only your own votes before delegation count here. A missing ballot uses {rep.split(" ")[0]}’s vote when available.
+            {" "}Select the courthouse <span className="inline-block align-middle"><RouteIcon fallback /></span> on a vote to see how your representative stepped in.
           </p>
         )}
       </div>
       {data.ballots.length > 0 && (
-        <BallotTable rows={compareBallots(data)} left={labels[0]} right={labels[1]} rep={rep.split(" ")[0]}
+        <BallotTable rows={compareBallots(data)} people={[baseline, candidate]} rep={data.elected}
           comparable={!!data.comparison && !!data.chosen} />
       )}
     </div>

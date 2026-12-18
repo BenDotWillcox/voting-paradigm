@@ -59,6 +59,14 @@ export class DelegationApiError extends Error {
 const UNAVAILABLE = "The delegation service is unavailable right now.";
 
 function baseUrl(): string {
+  // Keep the ballot and its FastAPI schema on the same release. Use the public
+  // production alias because the deployment-specific host may require sign-in.
+  if (process.env.VERCEL === "1") {
+    const host = process.env.VERCEL_ENV === "production"
+      ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+      : process.env.VERCEL_URL;
+    if (host) return `https://${host}/api/delegation`;
+  }
   const url =
     process.env.VOTING_API_URL || process.env.NEBULA_API_URL || "http://localhost:8000";
   return `${url.replace(/\/$/, "")}/api/delegation`;

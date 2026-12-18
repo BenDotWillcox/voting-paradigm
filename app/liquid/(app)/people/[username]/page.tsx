@@ -29,7 +29,7 @@ export default async function LiquidProfilePage({
   if (!profile) {
     return (
       <div className="space-y-3 text-sm">
-        <p>Nobody in this city goes by that username.</p>
+        <p>We couldn’t find that profile.</p>
         <Link href={HUB_HREF} className="underline underline-offset-4">
           Back to your delegations
         </Link>

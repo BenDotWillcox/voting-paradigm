@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { SheetDescription } from "@/components/ui/sheet";
 import { useAccount } from "./account-provider";
 import { AppSheet } from "./app-window";
-import { BacktestPanel } from "./backtest-panel";
+import { BacktestPanel, ChangeReview } from "./backtest-panel";
 import { DelegationTitle } from "./delegation-sheets";
 import { personName } from "./people";
 import { PersonLine, ProfileButton } from "./person-bits";
@@ -15,13 +15,21 @@ import { DelegatePicker } from "./record-matches";
 export function PersonalProxySheet({
   onClose,
   initialChoice,
+  preview,
 }: {
   onClose: () => void;
   /** Undefined opens the picker. Null previews returning to topic delegates. */
   initialChoice?: string | null;
+  /** My Representation already picked a candidate. Cancel goes back to the preview. */
+  preview?: { person: string; onApplied: () => void };
 }) {
-  const { directory, delegations, proxy, setProxy } = useAccount();
-  const [candidate, setCandidate] = useState<string | null | undefined>(initialChoice === null ? null : undefined);
+  const { directory, delegations, proxy, setProxy, experiment } = useAccount();
+  const newcomer = experiment === "newcomer" && !preview;
+  // With no shared ballots there's no pair of records to compare. Go
+  // straight from a name to the actual preview, and back to the list.
+  const [candidate, setCandidate] = useState<string | null | undefined>(
+    preview?.person ?? (newcomer || initialChoice === null ? initialChoice : undefined)
+  );
   const [selection, setSelection] = useState(initialChoice ?? undefined);
 
   return (
@@ -36,7 +44,7 @@ export function PersonalProxySheet({
           onBack={onClose}
         />
       ) : (
-        <div className="space-y-4">
+        <ChangeReview>
           <div className="space-y-1.5 pr-6">
             <DelegationTitle>
               {candidate ? "Review your personal proxy" : "Return to topic delegates?"}
@@ -45,10 +53,10 @@ export function PersonalProxySheet({
               {candidate ? (
                 <>
                   {proxy && <>This replaces {personName(directory, proxy)}. </>}
-                  Your proxy covers every question you skip. Your saved topics stay paused until you switch back.
+                  Each question you skip goes to your proxy first. Switch back any time to resume your saved topics.
                 </>
               ) : delegations.length ? (
-                <>Your saved topics will apply again. If none match, your district representative’s ballot counts for you.</>
+                <>Your saved topics will apply again. Your district representative can cover questions with no match.</>
               ) : (
                 <>You have no saved topic delegates. Questions you skip will go to your district representative.</>
               )}{" "}
@@ -64,32 +72,34 @@ export function PersonalProxySheet({
             </div>
           )}
           {(proxy === null || candidate === null) && (
-            <p className="text-sm text-muted-foreground">
-              For open votes, the whole city switches to {candidate ? "proxy chains" : "topic delegates"}.
-              This can change whose votes reach you.
+            <p className="rounded-lg border border-story-rule bg-[var(--ice)]/25 px-3 py-2 text-sm text-story-ink-2">
+              <strong className="font-medium text-story-ink">The whole simulated city switches
+                to {candidate ? "personal proxies" : "topic delegates"} for open votes.</strong>{" "}
+              {candidate && "Everyone’s topic delegations pause. "}This can change whose votes reach you.
             </p>
           )}
           <BacktestPanel
+            exercise={newcomer && candidate ? "newcomer" : undefined}
             before={delegations}
             after={delegations}
             beforeProxy={proxy}
             afterProxy={candidate}
           />
           <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-background py-3">
-            <Button variant="ghost" onClick={() => {
-              setSelection(candidate ?? undefined);
+            <Button variant="ghost" onClick={preview || initialChoice === null ? onClose : () => {
+              setSelection(newcomer ? undefined : candidate ?? undefined);
               setCandidate(undefined);
-            }}>Back</Button>
+            }}>{preview ? "Back to preview" : "Back"}</Button>
             <Button
               onClick={() => {
                 setProxy(candidate);
-                onClose();
+                (preview?.onApplied ?? onClose)();
               }}
             >
-              {candidate ? "Confirm proxy" : "Use topic delegates"}
+              {candidate ? "Confirm proxy" : delegations.length ? "Use topic delegates" : "Remove proxy"}
             </Button>
           </div>
-        </div>
+        </ChangeReview>
       )}
     </AppSheet>
   );

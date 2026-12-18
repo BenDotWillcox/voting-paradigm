@@ -1,24 +1,31 @@
 "use client";
 
+import { useContext, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowRight, ArrowUpRight, BookOpen, CheckCheck, CornerDownRight, FlaskConical, GitCompare,
+  ArrowRight, ArrowUpRight, BookOpen, CornerDownRight, GitCompare,
   Landmark, Leaf, RotateCcw, SlidersHorizontal, UserRoundSearch, Users, Vote,
 } from "lucide-react";
 import { useAccount } from "./account-provider";
-import { EXPERIMENT_IDS, type ExperimentId } from "./account-session";
-import { AppLink } from "./app-link";
-import { personName } from "./people";
+import type { ExperimentId } from "./account-session";
+import { ExerciseCard, exerciseGrid } from "./exercise-card";
+import { additionalExercises, lessons } from "./training-lessons";
+import { TrainingContext } from "./training-bridge";
+import { useCurrentExercise } from "./exercise-bridge";
+import { personLabel, profileHref } from "./people";
+import { exercisePrompt } from "./exercise-steps";
+import { useAppWindow } from "./app-window";
+import { TrainingPopup, TrainingWait } from "./training-popup";
+import { promptKey, promptLines } from "./training-copy";
 
 type Guide = {
   title: string;
   teaser: string;
-  instruction: string;
+  instruction?: React.ReactNode;
   href: string;
   section: string;
   icon: typeof Vote;
-  question?: string;
 };
 
 // Only the silent, library and newcomer examples need a change to the city.
@@ -27,66 +34,76 @@ const guides: Record<ExperimentId, Guide> = {
   override: {
     title: "Vote for yourself",
     teaser: "Take back a single vote without losing a delegate.",
-    instruction: "Your tax delegate voted Yes. Choose No, then select “Cast vote” to override that choice for this question alone.",
-    href: "/liquid/votes/q01", question: "q01", section: "opening", icon: Vote,
+    instruction: <>Your tax delegate voted Yes. <strong>Choose No</strong>, then <strong>select Cast vote</strong> to override that choice for this question alone.</>,
+    href: "/liquid/votes/q01", section: "opening", icon: Vote,
   },
   compare: {
     title: "One proxy or several delegates?",
     teaser: "Compare three ways to cover the same skipped questions.",
-    instruction: "Compare agreement with your simulated choices. Open a question where the arrangements differed to see who made each choice.",
+    instruction: <>Compare agreement and voting coverage. <strong>Select a bar segment</strong> to see who voted for you, then <strong>try another proxy</strong> without saving.</>,
     href: "/liquid/representation", section: "splitting", icon: GitCompare,
   },
   silent: {
     title: "Your delegate stops voting",
-    teaser: "See who steps in when the first person skips a question.",
-    instruction: "Follow the tax vote to the first person who cast a ballot. Open the question and vote to shorten the chain.",
-    href: "/liquid/trace?question=q01", question: "q01", section: "chains", icon: CornerDownRight,
+    teaser: "Compare open votes with a delegate’s track record, then find a replacement for taxes.",
+    href: "/liquid/trace?question=q01", section: "chains", icon: CornerDownRight,
   },
   loop: {
     title: "You choose each other",
-    teaser: "Break a two-person loop on the new library site.",
-    instruction: "Choose a site, then select “Cast vote” to vote for both of you. Clear your vote to restore the loop.",
-    href: "/liquid/votes/q60", question: "q60", section: "chains", icon: BookOpen,
+    teaser: "See who votes when you choose each other, then break the loop with your own ballot.",
+    href: "/liquid/trace?question=q60", section: "chains", icon: BookOpen,
   },
   fallback: {
     title: "Nobody in the chain votes",
-    teaser: "Find which district covers an unanswered school vote.",
-    instruction: "Follow the school breakfast vote to the end of the chain. Find your district representative, then expand “Compare fallback rules” below.",
-    href: "/liquid/trace?question=q19", question: "q19", section: "chains", icon: Landmark,
+    teaser: "Compare citywide results with and without representative fallback.",
+    href: "/liquid/trace?question=q19", section: "chains", icon: Landmark,
   },
   frogs: {
     title: "Protect the tree frogs",
     teaser: "Can a more specific category win with a lower score?",
-    instruction: "Compare the two matching categories. Raise the threshold to 0.85 and see which delegate gets the habitat grant instead.",
-    href: "/liquid/trace?question=q10", question: "q10", section: "router", icon: Leaf,
+    instruction: <>Compare the two matching categories. <strong>Raise the threshold to 85%</strong> and see which delegate gets the habitat grant instead.</>,
+    href: "/liquid/trace?question=q10", section: "router", icon: Leaf,
   },
   newcomer: {
-    title: "You’ve never voted",
-    teaser: "Try to find a good match with no voting history.",
-    instruction: "Choose a personal proxy in the Hub. With no past votes to compare, you can search by name or leave the decision with your representative.",
-    href: "/liquid/hub", section: "choosing", icon: UserRoundSearch,
+    title: "Start without a voting record",
+    teaser: "Choose a proxy without a match score, then check whose vote counts on a tax freeze.",
+    href: "/liquid/hub?proxy=edit", section: "choosing", icon: UserRoundSearch,
   },
   popular: {
     title: "Become a popular delegate",
-    teaser: "Cast one ballot on behalf of several residents.",
-    instruction: "Cast a ballot on paid sick leave. Return to My Ballot to see how many people your vote covers.",
-    href: "/liquid/votes/q45", question: "q45", section: "costs", icon: Users,
+    teaser: "Find out who relies on you, then cast one ballot for several residents.",
+    href: "/liquid/votes?show=received&at=q45", section: "costs", icon: Users,
   },
   threshold: {
     title: "Change the routing threshold",
-    teaser: "See what happens when a topic has to be a closer match.",
-    instruction: "Raise the threshold above 0.82. Compare the route of your tax vote and the share delegated across the city, then restore the ballot threshold.",
-    href: "/liquid/trace?question=q01", question: "q01", section: "router", icon: SlidersHorizontal,
+    teaser: "Raise the cutoff and see who votes for you and how many votes delegates decide citywide.",
+    href: "/liquid/trace?question=q01", section: "router", icon: SlidersHorizontal,
   },
 };
 
+function exerciseStart(id: ExperimentId, { scenario, directory }: ReturnType<typeof useAccount>) {
+  if (id === "silent") {
+    const delegate = scenario.presets.find((item) => item.id === "delegate-stops-voting")?.silent;
+    if (delegate) return profileHref(directory, delegate);
+  }
+  return guides[id].href;
+}
+
 function useGuide() {
   const router = useRouter();
-  const { startExperiment, leaveExperiment } = useAccount();
+  const account = useAccount();
+  const { startExperiment, leaveExperiment } = account;
+  const progress = useContext(TrainingContext)!;
   return {
     start(id: ExperimentId) {
       startExperiment(id);
-      router.push(guides[id].href, { scroll: false });
+      router.push(exerciseStart(id, account), { scroll: false });
+    },
+    finish(id?: ExperimentId) {
+      const exercise = additionalExercises.find((item) => item === id);
+      if (exercise) progress.finish(exercise);
+      leaveExperiment();
+      router.push("/liquid/training#more-exercises", { scroll: false });
     },
     exit() {
       leaveExperiment();
@@ -97,102 +114,103 @@ function useGuide() {
 
 export function Experiments() {
   const { ready, experiment } = useAccount();
+  const { completed } = useContext(TrainingContext)!;
   const { start } = useGuide();
   return (
-    <div className="@container space-y-6">
-      <header className="max-w-2xl space-y-2">
-        <p className="liquid-label liquid-label-rule">From the essay</p>
-        <h2>Try an experiment</h2>
-        <p className="text-sm leading-relaxed text-story-ink-2">
-          Each example opens a temporary account in this tab. Change a vote or a delegate,
-          then return to your setup with your own choices intact.
-          {experiment && " Starting another example replaces the current experiment."}
-        </p>
-      </header>
-      <ol className="grid gap-3 @min-[32rem]:grid-cols-2 @min-[48rem]:grid-cols-3">
-        {EXPERIMENT_IDS.map((id, index) => {
-          const { title, teaser, icon: Icon } = guides[id];
+    <>
+      <p className="text-sm leading-snug text-story-ink-2">
+        Start with a real question in the sample account and follow what changes.
+        {experiment && " Starting another scenario replaces your current experiment."}
+      </p>
+      <ol className={exerciseGrid} start={lessons.length + 1}>
+        {additionalExercises.map((id, index) => {
+          const { title, teaser, icon } = guides[id];
+          const done = completed.includes(id);
           return (
-            <li key={id}>
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={() => start(id)}
-                className="liquid-panel group flex h-full w-full flex-col gap-3 p-4 text-left transition-colors hover:border-story-accent hover:bg-accent/50 disabled:opacity-60 @min-[32rem]:p-5"
-              >
-                <span className="flex w-full items-center justify-between">
-                  <span className="flex size-9 items-center justify-center rounded-full bg-[var(--ice)]/45 text-story-accent">
-                    <Icon className="size-[1.125rem]" aria-hidden />
-                  </span>
-                  <span className="liquid-label">{String(index + 1).padStart(2, "0")}</span>
-                </span>
-                <span className="font-story-serif text-[1.375rem] leading-tight font-medium tracking-tight">{title}</span>
-                <span className="flex-1 text-sm leading-relaxed text-muted-foreground">{teaser}</span>
-                <span className="inline-flex items-center gap-2 text-sm font-medium text-story-accent">
-                  {experiment === id ? "Restart" : "Try it"}
-                  <ArrowRight className="size-4 transition-transform motion-safe:group-hover:translate-x-1" aria-hidden />
-                </span>
-              </button>
-            </li>
+            <ExerciseCard key={id} number={lessons.length + index + 1} title={title} teaser={teaser} icon={icon}
+              done={done} disabled={!ready} onStart={() => start(id)}
+              action={experiment === id ? "Restart" : done ? "Try again" : "Try it"} />
           );
         })}
       </ol>
       <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
         These examples use recorded scores. If you ask Jev to check new wording, the server can keep that wording and its scores after you leave the experiment.
       </p>
-    </div>
+    </>
   );
 }
 
-/** Guidance stays with the temporary account across page changes. */
-export function ExperimentBanner() {
-  const { experiment, preset, directory, openVotes, resolving, votes, proxy, abstentions, error } = useAccount();
-  const pathname = usePathname();
+/** Follow late-loading results without reacting to unrelated route badges.
+ * A comparison sheet contains its own instructions and focus scope. */
+function useExerciseTarget(host: HTMLElement | null, exercise: ExperimentId | null, path: string) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!host || !exercise) return;
+    const panel = host.querySelector<HTMLElement>('[aria-label="Account content"]');
+    if (!panel) return;
+    const sync = () => {
+      const sheet = host.querySelector<HTMLElement>('[data-training-panel][data-state="open"]');
+      const focus = (key: string) => panel.querySelector<HTMLElement>('[data-exercise-focus="' + key + '"]');
+      setTarget(sheet ?? focus("fallback") ?? focus("threshold") ?? focus("chain") ??
+        focus("popular") ?? panel.querySelector<HTMLElement>(
+          '[aria-labelledby="open-delegate-activity"], article form:has(input[name=vote]), [aria-label="How you delegate"]'));
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(host, { childList: true, subtree: true, attributes: true,
+      attributeFilter: ["data-exercise-focus", "data-state", "hidden"] });
+    return () => observer.disconnect();
+  }, [host, exercise, path]);
+  return target;
+}
+
+export function ExerciseGuide() {
+  const account = useAccount();
+  const { experiment } = account;
+  const { host } = useAppWindow();
+  const path = usePathname();
   const params = useSearchParams();
-  const { start, exit } = useGuide();
-  if (!experiment) return null;
+  const router = useRouter();
+  const reported = useCurrentExercise();
+  const target = useExerciseTarget(host, experiment, path);
+  const { start, finish, exit } = useGuide();
+  // The account switches before the router leaves the exercise grid.
+  if (!experiment || !host || path === "/liquid/training" || target?.hasAttribute("data-training-panel")) return null;
   const guide = guides[experiment];
-  const question = guide.question;
-  const current = openVotes?.find((entry) => entry.question.id === question);
-  const atExample = pathname === guide.href.split("?")[0] &&
-    (pathname !== "/liquid/trace" || params.get("question") === question);
-  const voted = !!question && !!votes[question] && !resolving && !error && !!current?.result.inbox.answered;
-  const received = current?.result.inbox.votes_for_others ?? 0;
-  const result = question && abstentions.includes(question)
-    ? "You abstained. Undo the abstention on this question to restore your usual route."
-    : voted
-    ? received > 0
-      ? `Your ballot decides your vote and ${received === 1 ? "one other vote" : received + " other votes"}. Clear it to see where those votes go.`
-      : "Your own ballot now comes first. Clear it to see who would decide if you skipped this question."
-    : experiment === "newcomer" && proxy
-      ? `You chose ${personName(directory, proxy)} without a voting record. Check My Ballot to see how your votes changed.`
-      : null;
+  const href = exerciseStart(experiment, account);
+  const navigate = (url: string) => router.push(url, { scroll: false });
+  const step = exercisePrompt(account, {
+    path, question: params.get("question"), show: params.get("show"), example: params.has("example"),
+    start: href, targetReady: !!target?.isConnected, reported, navigate, nameOf: (id) => personLabel(account.directory, id),
+  });
+  const action = step?.action ?? (!step && path !== href.split("?")[0]
+    ? { label: "Open example", onClick: () => navigate(href) } : undefined);
+  const done = !step || step.complete;
+  const controls = (
+    <>
+      {!done && <button className="min-h-8 hover:underline" type="button" onClick={() => finish()}>All exercises</button>}
+      <button type="button" className="inline-flex min-h-8 items-center gap-1 hover:underline" onClick={() => start(experiment)}>
+        <RotateCcw className="size-3" aria-hidden /> Restart
+      </button>
+      <button className="min-h-8 hover:underline" type="button" onClick={exit} aria-label="Return to my setup">Exit</button>
+      <Link className="inline-flex min-h-8 items-center gap-1 hover:underline" href={`/liquid#${guide.section}`}>Essay <ArrowUpRight className="size-3" aria-hidden /></Link>
+    </>
+  );
+  if (step?.pending) return <TrainingWait root={host} controls={controls} />;
+  const instruction = step?.instruction ?? guide.instruction;
   return (
-    <aside aria-label="Experiment" className="mb-5 space-y-2 rounded-lg border border-story-axis/60 bg-[var(--sky)]/30 px-4 py-3 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <FlaskConical className="size-4 text-story-accent" aria-hidden />
-          <span className="liquid-label">Experiment</span>
-          <strong className="font-semibold">{guide.title}</strong>
-        </span>
-        <button type="button" className="rounded-md bg-story-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-story-accent" onClick={exit}>
-          Return to my setup
+    <TrainingPopup root={host} target={target} title={guide.title} controls={controls}
+      key={[account.revision, experiment, step?.current, done, promptKey(instruction), action?.label].join("/")}
+      progress={<>Training{step && (done ? " · Complete" : ` · Step ${step.current} of ${step.total}`)}</>}
+      action={(done || action) && (
+        <button type="button"
+          className="inline-flex min-h-9 items-center gap-2 rounded-md bg-primary px-3 text-[0.8125rem] font-semibold text-primary-foreground hover:opacity-90"
+          onClick={action?.onClick ?? (() => finish(experiment))}>
+          {action?.label ?? "Finish exercise"} <ArrowRight className="size-4" aria-hidden />
         </button>
-      </div>
-      <p aria-live="polite" className="max-w-3xl leading-relaxed text-story-ink-2">
-        {result ? <><CheckCheck className="mr-1 inline size-4 text-liquid-success" aria-hidden /> {result}</> : <>
-          {experiment === "silent" && preset?.silent && `${personName(directory, preset.silent)} has stopped voting. `}
-          {experiment === "loop" && preset?.loop && `You and ${personName(directory, preset.loop.loop[1])} chose each other for public libraries. `}
-          {experiment === "popular" && received > 0 && `${received} other votes have reached you. `}
-          {guide.instruction}
-        </>}
-      </p>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-story-accent [&>*]:inline-flex [&>*]:items-center [&>*]:gap-1 [&>*]:py-1 [&>*:hover]:underline">
-        {!atExample && <AppLink href={guide.href}>Open example <ArrowRight className="size-3" aria-hidden /></AppLink>}
-        <button type="button" onClick={() => start(experiment)}><RotateCcw className="size-3" aria-hidden /> Restart</button>
-        <AppLink href="/liquid/experiments">All experiments</AppLink>
-        <Link href={`/liquid#${guide.section}`}>In the essay <ArrowUpRight className="size-3.5" aria-hidden /></Link>
-      </div>
-    </aside>
+      )}>
+      {step?.evidence && <p>{promptLines(step.evidence)}</p>}
+      <p className="font-medium">{promptLines(instruction)}</p>
+    </TrainingPopup>
   );
 }

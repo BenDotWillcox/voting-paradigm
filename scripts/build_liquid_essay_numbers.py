@@ -11,7 +11,7 @@ so the page never carries a hand-typed figure:
 - the example city at the quoted level (50%), from model-city.json:
   - how well residents' representatives would vote their way, on the
     model's new questions per topic, and how much that varies by topic;
-  - the resident Figure 1 features, the city's median case, by the figure's
+  - the resident the chart features, the city's median case, by the chart's
     own rule (components/liquid/essay/figures/city-figures.tsx, which checks
     its pick against this file), with their representative, personal proxy
     and delegates per topic;
@@ -113,7 +113,7 @@ GENEVA_SOURCE: Final = "Sciarini, Cappelletti, Goldberg and Lanz 2016, Table 1 (
 # Figure 5's rare and frequent voters: under one question in ten, over nine
 RARE: Final = 0.1
 FREQUENT: Final = 0.9
-# Figure 1's median case is typical on these four (_featured)
+# The resident chart's median case is typical on these four (_featured)
 FEATURED_MEASURES: Final = ("representative", "gain", "split", "record")
 
 
@@ -140,7 +140,7 @@ def sha256(path: Path) -> str:
 
 def _featured(profiles: list[dict[str, Any]]) -> dict[str, Any]:
     """
-    Figure 1's rule (city-figures.tsx): the city's median case. Of the
+    The resident chart's rule (city-figures.tsx): the city's median case. Of the
     residents who choose both a personal proxy and a delegate on at least one
     topic, the one nearest the middle on all four of how well their
     representative fits them, how much their proxy beats their
@@ -154,7 +154,7 @@ def _featured(profiles: list[dict[str, Any]]) -> dict[str, Any]:
     """
     n = len(profiles)
     if n == 0:
-        raise ValueError("no resident fits Figure 1's rule")
+        raise ValueError("no resident fits the chart's selection rule")
     distance: dict[int, list[int]] = {p["id"]: [] for p in profiles}
     for key in FEATURED_MEASURES:
         for rank, p in enumerate(sorted(profiles, key=lambda p: (p[key], p["id"]))):
@@ -300,12 +300,12 @@ def city_numbers(city: dict[str, Any]) -> dict[str, Any]:
     }
 
     # One delegate per topic, against the proxy; a topic kept with the
-    # representative counts the representative, as Figure 1 counts it
+    # representative counts the representative, as in the resident chart
     def per_topic(i: int) -> list[float]:
         values = agreement["delegate"][i]
         return [rep_agree[i][t] if values[t] is None else values[t] / 1000 for t in range(topics)]
 
-    # Figure 1's candidates, in the city file's whole thousandths
+    # The resident chart's candidates, in the city file's whole thousandths
     profiles = []
     for i in with_proxy:
         if not any(d != KEEP for d in delegates[i]):

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { BackToEssay } from "@/components/liquid/essay/app-link";
 import { storyMono, storySerif } from "@/lib/story/fonts";
 import { TitleArtwork } from "@/components/liquid/essay/liquid-motion";
 import { AccountProvider } from "@/components/liquid/account-provider";
@@ -38,10 +38,10 @@ export default async function LiquidAppLayout({ children }: { children: React.Re
         </div>
         <div className="relative mx-auto max-w-7xl px-4 py-2 sm:px-6 sm:py-3">
           <div className="liquid-label mb-1.5 flex items-center gap-3">
-            <Link href="/liquid" className="inline-flex items-center gap-2 text-story-ink hover:underline hover:underline-offset-4">
+            <BackToEssay className="inline-flex items-center gap-2 text-story-ink hover:underline hover:underline-offset-4">
               <ArrowLeft aria-hidden size={16} />
               Back to the essay
-            </Link>
+            </BackToEssay>
             <span className="h-px w-6 bg-story-axis sm:w-11" aria-hidden />
             <span>Simulation</span>
           </div>

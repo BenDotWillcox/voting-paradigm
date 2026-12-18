@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { traceMeasureAction } from "@/actions/delegation-actions";
 import type { MeasureTrace } from "@/types/delegation";
+import type { Saved } from "./account-session";
 import { useAccount } from "./account-provider";
 
 export type TraceResult = { key: string; trace?: MeasureTrace; error?: string };
@@ -20,18 +21,20 @@ export async function loadTrace(key: string): Promise<TraceResult> {
 
 /** Both trace views use the same vote and active delegations. Only recorded
  * ballot questions load automatically. Drafts require an explicit submission. */
-export function useBallotTrace(questionId: string | null, threshold?: number, delay = 0) {
-  const { scenario, delegations, proxy, votes, abstentions, preset, ready, historyRevision } = useAccount();
+export function useBallotTrace(questionId: string | null, example?: Saved) {
+  const account = useAccount();
+  const { scenario, ready, historyRevision } = account;
+  const { delegations, proxy, votes, abstentions } = example ?? account;
   const [result, setResult] = useState<TraceResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const request = questionId ? {
     question_id: questionId,
     viewer_vote: votes[questionId] ?? null,
     viewer_abstained: abstentions.includes(questionId),
-    preset: preset?.id ?? null,
+    preset: example ? example.preset : account.preset?.id ?? null,
     viewer_proxy: proxy,
     viewer_delegations: proxy ? [] : delegations.map(({ category, delegate }) => ({ category, delegate })),
-    threshold: proxy ? scenario.threshold : threshold ?? scenario.threshold,
+    threshold: scenario.threshold,
   } : null;
   const key = request && JSON.stringify(request);
 
@@ -41,20 +44,16 @@ export function useBallotTrace(questionId: string | null, threshold?: number, de
     const timer = window.setTimeout(async () => {
       const next = await loadTrace(key);
       if (!stale) setResult(next);
-    }, delay);
+    }, 0);
     return () => {
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [ready, key, delay, attempt, historyRevision.replay]);
+  }, [ready, key, attempt, historyRevision.replay]);
 
   const retry = () => {
     setResult(null);
     setAttempt((count) => count + 1);
   };
-  // Keep the chart mounted while moving its slider. Reuse a previous trace
-  // only when the threshold alone changed, never across questions or voters.
-  const updatingThreshold = !!key && !!result?.trace && result.key !== key &&
-    result.key === JSON.stringify({ ...request, threshold: result.trace.routing.threshold });
-  return { ...(result?.key === key || updatingThreshold ? result : null), updatingThreshold, retry };
+  return { ...(result?.key === key ? result : null), retry };
 }

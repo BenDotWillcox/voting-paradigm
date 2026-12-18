@@ -144,10 +144,15 @@ export function SavedCategoryScores({ category, held }: { category: string; held
   async function load() {
     setPending(true);
     setError(false);
-    const result = await getCategoryJudgmentsAction({ category, held, allow_live: false });
-    if (result.isSuccess && result.data) setReview(result.data);
-    else setError(true);
-    setPending(false);
+    try {
+      const result = await getCategoryJudgmentsAction({ category, held, allow_live: false });
+      if (result.isSuccess && result.data) setReview(result.data);
+      else setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
   }
 
   if (review) return <CategoryScores review={review} expanded />;
@@ -166,12 +171,15 @@ export function CategoryScores({ review, expanded }: {
   expanded?: boolean;
 }) {
   const { scenario } = useAccount();
+  const [showAll, setShowAll] = useState(false);
   const scores = [...review.scores].sort(
     (a, b) => (b.probability ?? -1) - (a.probability ?? -1)
   );
   const scored = scores.filter(({ probability }) => probability !== null).length;
-  const matches = (score: number | null) => score !== null && score >= scenario.threshold;
-  const count = scores.filter(({ probability }) => matches(probability)).length;
+  const count = scores.filter(({ probability }) => probability !== null && probability >= scenario.threshold).length;
+  // This band controls visibility only. The routing threshold stays unchanged.
+  const near = scenario.threshold - 0.1;
+  const limit = scores.filter(({ probability }) => probability !== null && probability >= near).length;
 
   return (
     <details open={expanded} className="liquid-panel space-y-2 p-3 text-sm">
@@ -180,8 +188,9 @@ export function CategoryScores({ review, expanded }: {
         {scored > 0 && scored < scores.length && ` · ${scores.length - scored} unscored`}
       </summary>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Jev checks open questions across the city. Scores of {percent(scenario.threshold)} or
-        higher count as matches. Your own votes and other categories can change who decides.
+        Jev checks open questions across the city. Scores of {percent(scenario.threshold)} or higher match.
+        {limit > count && " Near misses fall within 10 percentage points below that threshold."}{" "}
+        Your own votes and other categories can change who decides.
       </p>
       {scored > 0 && scored === scores.length && count === 0 && (
         <p>No open questions match this category. Try broader wording.</p>
@@ -192,20 +201,27 @@ export function CategoryScores({ review, expanded }: {
       {review.contains.length > 0 && (
         <p className="[overflow-wrap:anywhere]">Broader than “{review.contains.join("”, “")}”.</p>
       )}
-      <ul className="divide-y text-xs">
-        {scores.map(({ ballot_paper, question_id, title, probability }) => (
+      <ul className="divide-y divide-story-rule text-sm">
+        {(showAll ? scores : scores.slice(0, limit)).map(({ ballot_paper, question_id, title, probability }, index) => (
           <li
             key={`${ballot_paper}:${question_id}`}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5"
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2"
           >
             <span className="[overflow-wrap:anywhere]">{title}</span>
-            <span className="tabular-nums">
-              {matches(probability) && <span className="mr-2 font-medium text-primary">Match</span>}
+            <span className="text-xs tabular-nums">
+              {index < count ? <span className="mr-2 font-medium text-liquid-success">Match</span>
+                : index < limit && <span className="mr-2 text-muted-foreground">Near miss</span>}
               {probability === null ? "Unscored" : percent(probability)}
             </span>
           </li>
         ))}
       </ul>
+      {scores.length > limit && (
+        <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}
+          className="font-medium text-story-accent hover:underline pointer-coarse:min-h-11">
+          {showAll ? "Show fewer questions" : `Show all ${scores.length} questions`}
+        </button>
+      )}
     </details>
   );
 }

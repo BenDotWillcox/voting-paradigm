@@ -86,6 +86,7 @@ const nextConfig: NextConfig = {
       beforeFiles.push(
         { source: "/api/expressive/scalar/compare", destination: "/api/main" },
         { source: "/api/expressive/scalar/preview", destination: "/api/main" },
+        { source: "/api/delegation/:path*", destination: "/api/main" },
       );
     }
     if (blockPlanAssetOrigin) {

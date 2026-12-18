@@ -11,7 +11,7 @@ import { z } from "zod";
  * example city, the winner's curse illustration, Geneva's turnout beside
  * the model's, the fitted belief model):
  * public/data/liquid-story/essay-numbers.json, written by
- * scripts/build_liquid_essay_numbers.py. Validated here; Figure 1 checks
+ * scripts/build_liquid_essay_numbers.py. Validated here. The resident chart checks
  * its featured resident against it.
  */
 const NUMBERS_PATH = path.join(process.cwd(), "public", "data", "liquid-story", "essay-numbers.json");

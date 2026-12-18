@@ -25,7 +25,7 @@ function scramble(id: number): number {
 }
 
 /**
- * Figure 1: one resident and their three possible stand-ins (representative,
+ * One resident and their three possible stand-ins (representative,
  * personal proxy, a delegate per topic), at the quoted level. Agreement is
  * the model's own on new questions (the perfect-information choice's), which
  * carries almost none of the scored questions' sampling noise; the table adds
@@ -116,7 +116,7 @@ export function OneResidentFigure({
       };
     });
   if (measured.length === 0 || measured.length !== numbers.city.one_or_many.residents) {
-    throw new Error("Figure 1: the number of residents who chose both ways disagrees with essay-numbers.json");
+    throw new Error(`Figure ${number}: the number of residents who chose both ways disagrees with essay-numbers.json`);
   }
   const distances = new Map<number, number[]>(measured.map((m) => [m.profile.id, []]));
   for (let k = 0; k < 4; k += 1) {
@@ -135,7 +135,7 @@ export function OneResidentFigure({
   const typical = median(profiles.map(distinct));
   if (picked.id !== numbers.city.featured.resident || typical !== numbers.city.one_or_many.different_people_median) {
     throw new Error(
-      `Figure 1 picks resident ${picked.id}; essay-numbers.json features resident ${numbers.city.featured.resident}`
+      `Figure ${number} picks resident ${picked.id}. essay-numbers.json features resident ${numbers.city.featured.resident}.`
     );
   }
   const rest = profiles.filter((profile) => profile !== picked).sort((a, b) => scramble(a.id) - scramble(b.id));
@@ -169,7 +169,7 @@ const LIVE: ArrangementKey[] = [
   "perfect_proxy_representative_fallback",
 ];
 
-/** Figure 6: the example city, resident by resident, across the dial. */
+/** Figure 5: the example city, resident by resident, across the dial. */
 export function CityLiveFigure({ city, number, initialResident }: { city: CityData; number: number; initialResident: number }) {
   const levelKeys = city.levels.filter((level) => level !== "everyone");
   const quoted = cityLevel(city, city.quoted_level);
@@ -216,12 +216,12 @@ export function CityLiveFigure({ city, number, initialResident }: { city: CityDa
           <p>
             Each dot stays in the same district and position. Within each district, residents are ordered by voting
             rate at the starting turnout, from least frequent at the top left to most frequent at the bottom right.
-            The selected resident starts with the example from Figure 1.
+            The chart starts with the resident featured in Figure 2.
           </p>
           <p>
             Darker dots mean a closer match. A resident who votes on every question has no skipped questions to score.
             The city and district rates count every skipped question equally, so residents who skip more questions
-            contribute more. These results describe one simulated city. Figure 7 averages across cities.
+            contribute more. These results describe one simulated city. The next figure averages across all 200 cities.
           </p>
           <p>
             Under every rule here, residents can vote directly. If a chain ends without a vote, the representative
@@ -269,7 +269,7 @@ const HOW_LETTER: Record<FollowOutcome, string> = {
 const EXAMPLES_PER_OUTCOME = 12;
 
 /**
- * Figure 4: one ballot at a time, at the quoted level under liquid
+ * Figure 12: one ballot at a time, at the quoted level under liquid
  * democracy with the representative fallback. Every traced ballot is
  * checked against the decider the model recorded.
  */

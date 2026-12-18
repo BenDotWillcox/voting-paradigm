@@ -8,6 +8,7 @@ here touches the network, needs an API key, or writes into the repo's cache.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -166,6 +167,9 @@ class TestScenario:
         body = client.get(SCENARIO_URL).json()
 
         assert body["viewer"] == VIEWER
+        representative = body["viewer_representative"]
+        assert representative in {person["id"] for person in body["persons"]}
+        assert representative == post(client, RECOMMEND_URL, category=None)["elected"]
         assert body["model"] == "jev-1.14.0"
         assert body["threshold"] == 0.7
         assert len(body["persons"]) == 261
@@ -570,7 +574,7 @@ class TestRepresentativeFallback:
 
     def test_personal_abstention_still_forwards_an_incoming_vote(self, client: TestClient) -> None:
         # D2-001 reaches us on the library site. Their representative
-        # approves Pier, but our chosen housing delegate approves Civic.
+        # votes No, but our chosen housing delegate votes Yes.
         skipped = question(resolve(client, ADVISORY, viewer_abstentions=["q60"]), "q60")
         forwarded = question(
             resolve(
@@ -584,8 +588,8 @@ class TestRepresentativeFallback:
         assert forwarded["receipt"]["abstained"] and forwarded["receipt"]["choice"] is None
         before, after = skipped["delegated"], forwarded["delegated"]
         assert after["abstentions"] == before["abstentions"]
-        assert after["counts"]["civic"] == before["counts"]["civic"] + 1
-        assert after["counts"]["pier"] == before["counts"]["pier"] - 1
+        assert after["counts"]["yes"] == before["counts"]["yes"] + 1
+        assert after["counts"]["no"] == before["counts"]["no"] - 1
 
     @pytest.mark.parametrize(
         "url,body",
@@ -870,12 +874,12 @@ class TestValidate:
         skipped = question(resolve(client, ADVISORY, viewer_delegations=links), "q60")
         receipt = skipped["receipt"]
         assert receipt["chain"] == [VIEWER, "d1-062"]
-        assert receipt["choice"] == ["civic"] and receipt["representative"] is None
+        assert receipt["choice"] == ["yes"] and receipt["representative"] is None
         assert receipt["loop"] is None
         both = question(resolve(
-            client, ADVISORY, viewer_delegations=links, viewer_votes={"q60": ["pier"]},
+            client, ADVISORY, viewer_delegations=links, viewer_votes={"q60": ["no"]},
         ), "q60")
-        assert both["receipt"]["choice"] == ["pier"]
+        assert both["receipt"]["choice"] == ["no"]
         assert both["receipt"]["chain"] == [VIEWER]
         assert "d1-062" not in {v["voter"] for v in both["inbox"]["held"]}
 
@@ -885,26 +889,27 @@ class TestValidate:
         assert waiting["inbox"]["held"] == [{"voter": "d2-001", "home": "district-2"}]
         receipt = waiting["receipt"]
         assert receipt["chain"] == [VIEWER, "d2-001", VIEWER]
-        assert receipt["representative"] == "d1-061" and receipt["choice"] == ["civic", "pier"]
+        assert receipt["representative"] == "d1-061" and receipt["choice"] == ["no"]
         traced = post(client, TRACE_URL, question_id="q60", viewer_delegations=links)["routing"]
         assert traced["viewer"]["chain"] == receipt["chain"]
         assert traced["metrics"] == waiting["metrics"]
-        # Different districts supply different ballots. The viewer's office
-        # approves Civic and Pier, while the other resident's approves Pier.
+        assert [step["person"] for step in traced["steps"]] == [VIEWER, "d2-001"]
+        assert all(step["category"] == "public libraries" for step in traced["steps"])
+        # Both districts voted No. Abstention removes just our own vote.
         abstained = question(resolve(
             client, ADVISORY, viewer_delegations=links, viewer_abstentions=["q60"],
         ), "q60")
         assert abstained["receipt"]["representative"] is None
         assert abstained["inbox"] == waiting["inbox"]
         answered = question(resolve(
-            client, ADVISORY, viewer_delegations=links, viewer_votes={"q60": ["civic"]},
+            client, ADVISORY, viewer_delegations=links, viewer_votes={"q60": ["yes"]},
         ), "q60")
         assert answered["receipt"]["loop"] is None and answered["inbox"]["answered"]
         assert answered["inbox"]["held"] == waiting["inbox"]["held"]
         before, after = waiting["delegated"]["counts"], answered["delegated"]["counts"]
-        assert after["pier"] == before["pier"] - 2
-        assert after["civic"] == before["civic"] + 1
-        assert abstained["delegated"]["counts"]["civic"] == before["civic"] - 1
+        assert after["no"] == before["no"] - 2
+        assert after["yes"] == before["yes"] + 2
+        assert abstained["delegated"]["counts"]["no"] == before["no"] - 1
 
     def test_reciprocal_inbox_in_another_district(
         self, client: TestClient, monkeypatch: pytest.MonkeyPatch
@@ -1044,6 +1049,20 @@ class TestInvalidRequests:
             },
         )
         assert response.status_code == 422
+
+
+def test_delegation_cache_location(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(service, "ENV_FILE", tmp_path / ".env.local")
+    monkeypatch.delenv(service.CACHE_DIR_VARIABLE, raising=False)
+    monkeypatch.delenv("VERCEL", raising=False)
+    assert service._cache_directory() == service.REPO_ROOT / ".cache" / "delegation"
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setattr(service, "gettempdir", lambda: str(tmp_path))
+    assert service._cache_directory() == tmp_path / "delegation"
+
+    monkeypatch.setenv(service.CACHE_DIR_VARIABLE, str(tmp_path / "custom"))
+    assert service._cache_directory() == tmp_path / "custom"
 
 
 class TestLiveSwitch:
@@ -1688,15 +1707,12 @@ class TestMeasures:
         assert bond["argument_for"] and bond["argument_against"]
         assert bond["site"] is None
 
-    def test_some_measures_are_ranked_or_take_approvals(
-        self, client: TestClient
-    ) -> None:
+    def test_every_open_and_closed_measure_offers_yes_or_no(self, client: TestClient) -> None:
         measures = self.measures(client)
-        flag, library = measures["q66"], measures["q60"]
-        assert (flag["ballot_type"], flag["method"]) == ("ranked", "irv")
-        assert (library["ballot_type"], library["method"]) == ("approval", "approval")
-        assert len(flag["options"]) == 4
-        assert all(option["note"] for option in library["options"])
+        assert len(measures) == 68
+        for measure in measures.values():
+            assert (measure["ballot_type"], measure["method"]) == ("single_choice", "plurality")
+            assert [option["id"] for option in measure["options"]] == ["yes", "no"]
         assert measures["q34"]["site"] == [0.3, 0.3]  # Bike lane on Main Street
 
     def test_residents_have_a_location_and_outsiders_do_not(
@@ -1727,76 +1743,54 @@ class TestMeasures:
         }
 
 
-class TestBallotTypes:
-    FLAG = ["leaf", "waves", "lighthouse", "current"]
+class TestYesNoBallots:
+    @pytest.mark.parametrize("answer", ["yes", "no"])
+    def test_advisory_votes_count_one_answer(self, client: TestClient, answer: str) -> None:
+        choices = {qid: [answer] for qid in ("q60", "q66", "q68")}
+        result = resolve(client, ADVISORY, viewer_votes=choices)
+        for qid in choices:
+            item = question(result, qid)
+            assert item["receipt"]["choice"] == [answer]
+            tally = item["delegated"]
+            assert tally["method"] == "plurality" and tally["rounds"] == []
+            assert set(tally["counts"]) == {"yes", "no"}
+            assert sum(tally["counts"].values()) == tally["total_ballots"] - tally["abstentions"]
 
-    def test_a_ranked_vote_is_counted_by_instant_runoff(
-        self, client: TestClient
-    ) -> None:
-        result = resolve(client, ADVISORY, viewer_votes={"q66": self.FLAG})
-        item = question(result, "q66")
-        assert item["ballot_type"] == "ranked"
-        assert item["receipt"]["choice"] == self.FLAG
-        tally = item["delegated"]
-        assert tally["method"] == "irv" and tally["rounds"]
-        assert tally["rounds"][0]["counts"] == tally["counts"]
-        assert tally["winners"][0] in self.FLAG
-        # The yes/no question on the same paper is still counted by plurality.
-        other = question(result, "q68")["delegated"]
-        assert other["method"] == "plurality" and other["rounds"] == []
-
-    def test_representative_ranking_counts_as_a_complete_ballot(
-        self, client: TestClient
-    ) -> None:
+    def test_a_direct_vote_overrides_one_representative_ballot(self, client: TestClient) -> None:
         waiting = question(resolve(client, ADVISORY), "q66")
-        own = question(resolve(client, ADVISORY, viewer_votes={"q66": self.FLAG}), "q66")
-        assert waiting["receipt"]["choice"] == ["current", "leaf", "waves", "lighthouse"]
+        own = question(resolve(client, ADVISORY, viewer_votes={"q66": ["yes"]}), "q66")
+        assert waiting["receipt"]["choice"] == ["no"]
         before, after = waiting["delegated"], own["delegated"]
-        assert after["counts"]["leaf"] == before["counts"]["leaf"] + 1
-        assert after["counts"]["current"] == before["counts"]["current"] - 1
+        assert after["counts"]["yes"] == before["counts"]["yes"] + 1
+        assert after["counts"]["no"] == before["counts"]["no"] - 1
         assert after["abstentions"] == before["abstentions"]
 
-    def test_a_ranking_must_name_every_option(self, client: TestClient) -> None:
-        for choice in (self.FLAG[:2], self.FLAG + ["leaf"], ["yes"], []):
-            response = client.post(
-                RESOLVE_URL,
-                json={"ballot_paper": ADVISORY, "viewer_votes": {"q66": choice}},
-            )
-            assert response.status_code == 422, choice
+    @pytest.mark.parametrize("qid,choice", [
+        ("q66", ["leaf", "waves", "lighthouse", "current"]), ("q60", ["pier"]),
+        ("q60", ["civic", "depot"]), ("q66", ["yes", "no"]),
+    ])
+    def test_obsolete_choices_are_rejected(self, client: TestClient, qid: str, choice: list[str]) -> None:
+        response = client.post(RESOLVE_URL, json={"ballot_paper": ADVISORY, "viewer_votes": {qid: choice}})
+        assert response.status_code == 422
 
-    def test_an_approval_vote_counts_for_the_votes_the_viewer_holds(
+    def test_a_library_vote_covers_the_viewer_and_the_votes_they_hold(
         self, client: TestClient
     ) -> None:
-        waiting = question(resolve(client, ADVISORY), "q60")  # the library's site
+        waiting = question(resolve(client, ADVISORY), "q60")
         held = waiting["inbox"]["votes_for_others"]
-        assert held >= 1 and waiting["ballot_type"] == "approval"
-
-        # Delegating the library site passes on our vote and incoming votes.
+        assert held >= 1 and waiting["receipt"]["choice"] == ["no"]
         links = delegations(("housing and land use", "d2-016"))
         passed = question(resolve(client, ADVISORY, viewer_delegations=links), "q60")
         assert passed["receipt"]["resolver"] == "d2-016"
         assert passed["inbox"]["votes_for_others"] == 0
-        # Voting ourselves should bring all of those votes back.
-        answered = question(
-            resolve(
-                client,
-                ADVISORY,
-                viewer_delegations=links,
-                viewer_votes={"q60": ["civic", "depot"]},
-            ),
-            "q60",
-        )
+        answered = question(resolve(
+            client, ADVISORY, viewer_delegations=links, viewer_votes={"q60": ["yes"]},
+        ), "q60")
         assert answered["receipt"]["outcome"] == "direct_vote"
         assert answered["inbox"]["held"] == waiting["inbox"]["held"]
         before, after = waiting["delegated"]["counts"], answered["delegated"]["counts"]
-        assert answered["delegated"]["method"] == "approval"
-        # Replace the viewer's fallback (civic, pier) and d2-001's (pier)
-        # with two identical direct approvals for civic and depot.
-        assert waiting["receipt"]["choice"] == ["civic", "pier"]
-        assert [r["voter"] for r in waiting["inbox"]["held"]] == ["d2-001"]
-        assert after["civic"] == before["civic"] + held
-        assert after["depot"] == before["depot"] + held + 1
-        assert after["pier"] == before["pier"] - held - 1
+        assert after["yes"] == before["yes"] + held + 1
+        assert after["no"] == before["no"] - held - 1
 
     def test_a_yes_no_question_takes_exactly_one_option(
         self, client: TestClient
@@ -1808,17 +1802,16 @@ class TestBallotTypes:
             )
             assert response.status_code == 422, choice
 
-    def test_closed_ranked_and_approval_questions_have_results(
-        self, client: TestClient
+    @pytest.mark.parametrize("paper,qid", [("district-2-special-1", "q41"), ("city-advisory-1", "q67")])
+    def test_closed_advisory_questions_count_each_vote_once(
+        self, client: TestClient, paper: str, qid: str
     ) -> None:
-        station = question(resolve(client, "district-2-special-1"), "q41")
-        assert station["delegated"]["method"] == "irv"
-        assert station["delegated"]["winners"][0] in {"front", "cannery", "marsh"}
-        song = question(resolve(client, "city-advisory-1"), "q67")
-        assert song["delegated"]["method"] == "approval"
-        # Approvals can add up to more than the ballots cast.
-        cast = song["delegated"]["total_ballots"] - song["delegated"]["abstentions"]
-        assert sum(song["delegated"]["counts"].values()) > cast
+        item = question(resolve(client, paper), qid)
+        for name in ("delegated", "direct"):
+            tally = item[name]
+            assert tally["method"] == "plurality"
+            assert set(tally["counts"]) == {"yes", "no"}
+            assert sum(tally["counts"].values()) == tally["total_ballots"] - tally["abstentions"]
 
 
 class TestTurnout:
@@ -1918,6 +1911,38 @@ class TestCity:
         assert row["delegated_share"] == item["metrics"]["delegated_share"]
         assert row["representative_share"] == item["metrics"]["representative_share"]
         assert row["support"] == round(tally["counts"]["yes"] / row["cast_delegated"], 4)
+        assert row["liquid_yes"] == tally["counts"]["yes"]
+        assert row["direct_yes"] == item["direct"]["counts"]["yes"]
+        baseline = item["representative_tally"]
+        assert row["cast_representative"] == baseline["total_ballots"] - baseline["abstentions"]
+        assert row["representative_yes"] == baseline["counts"]["yes"]
+        assert row["representative_winners"] == baseline["winners"]
+
+    def test_the_representative_comparison_only_runs_for_closed_questions(
+        self, client: TestClient
+    ) -> None:
+        assert all(q["representative_tally"] is None for q in resolve(client)["questions"])
+        original = resolve(client, CLOSED_GENERAL)
+        edited = resolve(
+            client, CLOSED_GENERAL, viewer_proxy=KEEPER, viewer_votes={"q11": ["no"]},
+            threshold=0.99, tiebreak_seed=42,
+        )
+        assert edited == original
+
+    def test_direct_votes_alone_and_district_fallback_are_different_baselines(
+        self, client: TestClient
+    ) -> None:
+        rows = self.city(client)["questions"]
+        assert sum(row["winner_changed"] for row in rows) == 7
+        changed = [row for row in rows if row["winners"] != row["representative_winners"]]
+        assert [row["question_id"] for row in changed] == ["q11"]
+        frogs = changed[0]
+        assert frogs["direct_winners"] == frogs["winners"] == ["no"]
+        assert frogs["representative_winners"] == ["yes"]
+        assert frogs["cast_representative"] == frogs["cast_delegated"] == 241
+        assert (frogs["representative_yes"], frogs["liquid_yes"]) == (122, 120)
+        assert sum(row["flipped_votes"] for row in rows) == 188
+        assert sum(row["newly_cast"] for row in rows) == 29
 
     def test_only_yes_no_questions_have_a_yes_share(self, client: TestClient) -> None:
         for row in self.city(client)["questions"]:
@@ -1939,6 +1964,10 @@ class TestCity:
         for row in rows:
             via_delegate = round(row["delegated_share"] * row["voters"])
             via_rep = round(row["representative_share"] * row["voters"])
+            assert row["delegated_count"] == via_delegate
+            assert row["representative_count"] == via_rep
+            assert row["newly_cast"] == row["cast_delegated"] - row["cast_representative"]
+            assert row["flipped_votes"] + row["newly_cast"] <= via_delegate
             assert row["cast_delegated"] == row["cast_direct"] + via_delegate + via_rep
             delegated += via_delegate
             represented += via_rep
@@ -2078,6 +2107,12 @@ class TestTrace:
         viewer = traced["routing"]["viewer"]
         assert viewer["outcome"] == "direct_vote" and viewer["chain"] == [VIEWER]
         assert viewer["representative"] is None and viewer["office_voted"] is None
+        step, = traced["routing"]["steps"]
+        assert step["category"] is None and step["set_aside"] == []
+        taxes = next(score for score in traced["scores"] if score["text"] == TAXES)
+        assert step["topics"] == [
+            {"category": taxes["category"], "probability": taxes["probability"]}
+        ]
         for row in traced["sweep"]:
             resolved = resolve(
                 client,
@@ -2101,6 +2136,10 @@ class TestTrace:
         assert item["receipt"]["chain"] == [VIEWER, stops["silent"], "d2-068"]
         assert traced["routing"]["viewer"]["chain"] == item["receipt"]["chain"]
         assert traced["routing"]["metrics"] == item["metrics"]
+        mine, silent, voter = traced["routing"]["steps"]
+        assert mine["category"] == TAXES and silent["category"] is not None
+        assert voter["category"] is None
+        assert [step["person"] for step in (mine, silent, voter)] == item["receipt"]["chain"]
 
     def test_a_silent_chain_uses_the_voters_own_representative(
         self, client: TestClient
@@ -2135,10 +2174,37 @@ class TestTrace:
         route = strict["routing"]["viewer"]
         assert route["category"] == ENVIRONMENT and route["set_aside"] == []
 
+    def test_each_threshold_includes_the_same_trace_as_a_separate_request(
+        self, client: TestClient
+    ) -> None:
+        starting = client.get(SCENARIO_URL).json()["viewer_delegations"]
+        frogs = self.trace(client, question_id="q11", viewer_delegations=starting)
+        scores = {score["category"]: score for score in frogs["scores"]}
+        for row in frogs["sweep"]:
+            route = row["routing"]
+            assert route == self.trace(
+                client, question_id="q11", viewer_delegations=starting, threshold=row["threshold"]
+            )["routing"]
+            assert [step["person"] for step in route["steps"]] == route["viewer"]["chain"]
+            first = route["steps"][0]
+            assert first["category"] == route["viewer"]["category"]
+            assert first["set_aside"] == route["viewer"]["set_aside"]
+            assert {topic["category"] for topic in first["topics"]} == {
+                key for key, score in scores.items() if score["held_by_viewer"]
+            }
+            for step in route["steps"]:
+                for topic in step["topics"]:
+                    assert scores[topic["category"]]["probability"] == topic["probability"]
+        sweep = {row["threshold"]: row["routing"] for row in frogs["sweep"]}
+        assert sweep[0.7]["viewer"]["choice"] == ["yes"]
+        assert sweep[0.7]["steps"][0]["set_aside"] == [ENVIRONMENT]
+        assert sweep[0.85]["viewer"]["representative"] is not None
+        assert sweep[0.85]["viewer"]["choice"] == ["no"]
+
     def test_raising_the_threshold_never_delegates_more(
         self, client: TestClient
     ) -> None:
-        # The fire station's site: three categories score between 0.7 and 0.85.
+        # The fire station matches several categories at different thresholds.
         sweep = self.trace(client, question_id="q41")["sweep"]
         assert [row["threshold"] for row in sweep] == [
             0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95
@@ -2168,6 +2234,8 @@ class TestTrace:
     ) -> None:
         body = self.trace(client, question_id="q34")  # Harbor only
         assert body["voters"] == 80 and body["routing"]["viewer"] is None
+        assert body["routing"]["steps"] == []
+        assert all(row["routing"]["steps"] == [] for row in body["sweep"])
 
     def test_a_draft_without_the_model_is_unjudged_and_nobody_delegates(
         self, client: TestClient
@@ -2229,6 +2297,40 @@ class TestTrace:
             assert service._allowance_left(capped, "categories")
         finally:
             app.dependency_overrides.clear()
+
+    def test_draft_threshold_changes_reuse_one_judgment_batch(self, client: TestClient) -> None:
+        source = ScriptedSource({"draft": 0.8})
+        use_source(source)
+        body = self.trace(
+            client, **{**DRAFT, "jurisdiction": "city"},
+            viewer_delegations=delegations((TAXES, KEEPER)),
+        )
+        sweep = {row["threshold"]: row["routing"] for row in body["sweep"]}
+        assert source.judge_calls == 1
+        assert sweep[0.8]["viewer"]["chain"] == [VIEWER, KEEPER]
+        assert sweep[0.85]["viewer"]["chain"] == [VIEWER]
+        assert all(route["outcomes"] is None for route in sweep.values())
+        assert all(route["viewer"]["choice"] is None for route in sweep.values())
+
+    def test_draft_payment_failure_stops_before_the_next_batch(self, client: TestClient) -> None:
+        class OutOfCredit(ScriptedSource):
+            def judge(
+                self, question: Question, categories: Sequence[Category]
+            ) -> Mapping[CategoryId, SourceAnswer]:
+                self.judge_calls += 1
+                raise JudgmentUnavailable("HTTP 402")
+
+        source = OutOfCredit({})
+        use_source(source)
+        body = self.trace(
+            client, **{**DRAFT, "jurisdiction": "city"},
+            viewer_delegations=delegations((WRITTEN, KEEPER)),
+        )
+        # The viewer's custom topic would require a second batch.
+        assert len(body["scores"]) == 51 and source.judge_calls == 1
+        assert body["source"] == "unavailable" and not body["judged"]
+        assert body["failures"] == ["draft: HTTP 402"]
+        assert body["routing"]["steps"][0]["topics"][0]["probability"] is None
 
     def test_a_failing_model_is_reported(self, client: TestClient) -> None:
         use_source(ScriptedSource({}, fail=True))
@@ -2380,8 +2482,8 @@ class TestBacktest:
         assert body["after"] == {
             "delegated": 0,
             "representative": 17,
-            "agreed": 7,
-            "disagreed": 10,
+            "agreed": 8,
+            "disagreed": 9,
             "not_voted": 1,
         }
         assert len(body["changed"]) > body["before"]["delegated"]
@@ -2400,14 +2502,8 @@ class TestBacktest:
             after = item["after"]
             if after["choice"] is None:
                 assert after["agrees"] is None
-            elif item["ballot_type"] == "approval":
-                assert after["agrees"] == (
-                    set(after["choice"]) == set(item["own_choice"])
-                )
             else:
-                assert after["agrees"] == (
-                    after["choice"][0] == item["own_choice"][0]
-                )
+                assert after["agrees"] == (after["choice"] == item["own_choice"])
         days = [item["closed_days_ago"] for item in body["changed"]]
         assert days == sorted(days)  # most recent first
 
@@ -2480,7 +2576,7 @@ class TestCityMap:
     """Where people live, and one closed question resident by resident."""
 
     BAR_HOURS = "q65"  # Extended bar hours on Foundry Row, Eastgate
-    FIRE_STATION = "q41"  # ranked, three sites, Harbor
+    FIRE_STATION = "q41"  # Front Street, Harbor
 
     def vote(self, client: TestClient, question_id: str) -> dict[str, Any]:
         response = client.get(f"{CITY_URL}/votes/{question_id}")
@@ -2561,17 +2657,15 @@ class TestCityMap:
         ]
         assert 0 < body["reach"] < 1
 
-    def test_a_site_choice_has_a_site_per_option(self, client: TestClient) -> None:
+    def test_fire_station_has_one_proposed_site(self, client: TestClient) -> None:
         body = self.vote(client, self.FIRE_STATION)
-        assert body["ballot_type"] == "ranked"
-        options = {option["id"]: option["name"] for option in body["options"]}
-        assert len(options) == 3
-        assert {site["option"]: site["name"] for site in body["sites"]} == options
+        assert body["ballot_type"] == "single_choice"
+        assert body["sites"] == [
+            {"option": "yes", "name": body["title"], "location": [0.15, 0.35]}
+        ]
         for resident in body["residents"]:
-            if resident["choice"] is not None:
-                assert sorted(resident["choice"]) == sorted(options)
+            assert resident["choice"] in (None, ["yes"], ["no"])
         (district,) = body["districts"]
-        # First choices only, one per counted ballot
         assert sum(district["by_option"].values()) == district["counted"]
 
     def test_a_citywide_question_has_every_district_and_no_site(
@@ -2595,6 +2689,73 @@ class TestCityMap:
         assert resident["how"] == entry["how"]
         assert resident["resolver"] == entry["resolver"]
         assert resident["choice"] == entry["choice"]
+
+    def test_map_matches_each_tally_and_the_original_voters_office_ballot(
+        self, client: TestClient
+    ) -> None:
+        city = client.get(CITY_URL).json()
+        homes = {p["id"]: p["home"] for p in client.get(SCENARIO_URL).json()["persons"]}
+        representatives: dict[str, str] = {}
+        office = {}
+        officeholders = {
+            d["person"] for q in city["questions"] for d in q["decisions"]
+            if d["representative"]
+        }
+        for person in officeholders:
+            profile = client.get(f"{PEOPLE_URL}/{person}").json()
+            representatives[profile["representative_for"]] = person
+            for entry in profile["history"]:
+                office[person, entry["question_id"]] = entry["office_choice"]
+
+        for row in city["questions"]:
+            qid = row["question_id"]
+            voters = self.vote(client, qid)["residents"]
+            weights: Counter[str] = Counter()
+            flipped = new = delegated_yes = rep_yes = 0
+            for voter in voters:
+                person, choice = voter["person"], voter["choice"]
+                if voter["how"] == "voted":
+                    decider, expected = person, choice
+                else:
+                    decider = representatives[homes[person]]
+                    expected = office[decider, qid]
+                assert voter["representative_choice"] == expected
+                if expected:
+                    weights[decider] += 1
+                    rep_yes += int(expected == ["yes"])
+                    flipped += int(choice != expected)
+                else:
+                    new += int(choice is not None)
+                delegated_yes += int(voter["how"] == "delegated" and choice == ["yes"])
+            assert (row["flipped_votes"], row["newly_cast"]) == (flipped, new)
+            assert row["representative_yes"] == rep_yes
+            assert row["cast_representative"] == sum(weights.values())
+            assert row["delegated_yes"] == delegated_yes
+            assert row["direct_largest_share"] == round(1 / len(voters), 4)
+            peak = max(weights.values()) / len(voters)
+            assert row["representative_largest_share"] == round(peak, 4)
+
+    def test_counts_for_others_exclude_the_officeholders_own_votes(
+        self, client: TestClient
+    ) -> None:
+        city = client.get(CITY_URL).json()
+        by_id = {q["question_id"]: q for q in city["questions"]}
+        for qid in ("q49", "q11"):
+            supplied = Counter(
+                (v["resolver"], v["how"]) for v in self.vote(client, qid)["residents"]
+                if v["choice"] is not None and v["person"] != v["resolver"]
+            )
+            decisions = by_id[qid]["decisions"]
+            assert len(decisions) == len({person for person, _ in supplied})
+            for entry in decisions:
+                for role in ("delegated", "representative"):
+                    assert entry[role] == supplied[entry["person"], role]
+        # One representative's own vote fell through to their office ballot.
+        assert sum(d["representative"] for d in by_id["q49"]["decisions"]) == 76
+        assert by_id["q49"]["representative_count"] == 77
+        # This person also voted as a voluntary delegate on the same measure.
+        ula = next(d for d in by_id["q11"]["decisions"] if d["person"] == "d2-014")
+        assert (ula["delegated"], ula["representative"]) == (1, 23)
 
     @pytest.mark.parametrize("question_id", ["q60", "nope"])  # open, unknown
     def test_only_closed_questions_have_one(
@@ -2678,7 +2839,7 @@ class TestPresets:
         assert receipt["resolver"] == VIEWER
         assert receipt["kept_because"] == KeepReason.LOOP.value
         assert receipt["representative"] == "d1-061"
-        assert receipt["choice"] == ["civic", "pier"]
+        assert receipt["choice"] == ["no"]
         assert set(receipt["loop"]) == set(found["loop"])
         assert any(
             set(members) == set(found["loop"]) for members in result["metrics"]["loops"]
@@ -2874,10 +3035,10 @@ class TestScorecard:
         assert (body["questions"], body["direct"], body["skipped"]) == (40, 22, 18)
         rows = self.rows(body)
         assert set(rows) == {"own", "representative", "proxy"}
-        assert rows["representative"]["matched"] == 7
+        assert rows["representative"]["matched"] == 8
         assert rows["representative"]["not_cast"] == 1
-        assert rows["own"]["matched"] == 8 and rows["own"]["via_representative"] == 6
-        assert rows["proxy"]["matched"] == 10
+        assert rows["own"]["matched"] == 9 and rows["own"]["via_representative"] == 6
+        assert rows["proxy"]["matched"] == 11
         assert rows["proxy"]["reached"] > body["skipped"]
         for row in body["rows"]:
             assert row["matched"] + row["contrary"] + row["not_cast"] == body["skipped"]
@@ -2890,11 +3051,6 @@ class TestScorecard:
         scenario = client.get(SCENARIO_URL).json()
         card = self.card(client, scenario["viewer_delegations"])
         replay = card["replay"]
-        kinds = {
-            item["id"]: item["ballot_type"]
-            for paper in scenario["ballot_papers"] if paper["status"] == "closed"
-            for item in paper["questions"]
-        }
         history = client.get(f"{PEOPLE_URL}/{VIEWER}").json()["history"]
         skipped = {entry["question_id"] for entry in history if entry["how"] != "voted"}
         assert {entry["question_id"] for entry in replay} == skipped
@@ -2902,23 +3058,30 @@ class TestScorecard:
         rep = card["election"]["elected"]
         assert card["representative_record"] == post(client, RECOMMEND_URL, category=None)["representative"]
         assert any(item["outcomes"]["own"]["category"] for item in replay)
+        assert any(
+            len(item["outcomes"][name]["chain"]) > 2
+            for item in replay for name in ("own", "proxy")
+        )
         for name, row in self.rows(card).items():
             matches = misses = absent = fallback = 0
             for item in replay:
                 ballot = item["outcomes"][name]
+                assert ballot["chain"][0] == VIEWER
+                if name == "representative":
+                    assert ballot["chain"] == [VIEWER]
                 if ballot["via_representative"]:
                     assert ballot["person"] == rep
                     assert ballot["choice"] == item["outcomes"]["representative"]["choice"]
                     fallback += 1
+                else:
+                    assert ballot["chain"][-1] == ballot["person"]
                 if ballot["choice"] is None:
                     assert ballot["via_representative"] and ballot["agrees"] is None
                     absent += 1
                     continue
                 choice, preferred = ballot["choice"], item["own_choice"]
-                agrees = (
-                    set(choice) == set(preferred) if kinds[item["question_id"]] == "approval"
-                    else choice[0] == preferred[0]
-                )
+                assert choice in (["yes"], ["no"]) and preferred in (["yes"], ["no"])
+                agrees = choice == preferred
                 assert ballot["agrees"] is agrees
                 matches += int(agrees)
                 misses += int(not agrees)
@@ -3022,6 +3185,9 @@ class TestPersonalProxy:
 
         trace = post(client, TRACE_URL, question_id="q01", viewer_proxy=first)
         assert trace["routing"]["metrics"] == tax["metrics"]
+        assert all(step["topics"] == [] for step in trace["routing"]["steps"])
+        for row in trace["sweep"]:
+            assert row["routing"] == {**trace["routing"], "threshold": row["threshold"]}
         viewer = trace["routing"]["viewer"]
         assert viewer["chain"] == tax["receipt"]["chain"]
         assert viewer["resolver"] == second and viewer["kept_because"] == "direct_vote"

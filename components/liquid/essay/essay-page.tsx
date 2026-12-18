@@ -1,8 +1,10 @@
 import * as React from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight } from "lucide-react";
 
+import { AppInvitation } from "./app-invitation";
+import { AppLink, RestoreEssayPosition } from "./app-link";
 import { EssayContents } from "@/components/liquid/essay/essay-contents";
-import { LiquidMotion, MotionButton, TitleArtwork } from "@/components/liquid/essay/liquid-motion";
+import { LiquidMotion, MotionButton, SectionLink, TitleArtwork } from "@/components/liquid/essay/liquid-motion";
 import { FigureSlot } from "@/components/liquid/essay/figures/figure-slot";
 import { StoryRoot } from "@/components/story/story-layout";
 import { EXPLAINER_VIDEO } from "@/lib/liquid/explainer-video";
@@ -47,7 +49,7 @@ function TitleBlock({ meta }: { meta: EssayMeta }) {
         <p className={cn(styles.subtitle, "font-story-serif")}>{meta.subtitle}</p>
         <div className={styles.credits}>
           <span>By {meta.byline}</span>
-          <span>{meta.date}</span>
+          {meta.date && <span>{meta.date}</span>}
           {EXPLAINER_VIDEO ? (
             <a href={EXPLAINER_VIDEO.src}>
               Watch the explainer ({EXPLAINER_VIDEO.minutes} min)
@@ -57,16 +59,26 @@ function TitleBlock({ meta }: { meta: EssayMeta }) {
             How the model was built <ArrowUpRight aria-hidden size={15} />
           </a>
         </div>
+        <div className={styles.begin}>
+          <SectionLink sectionId="opening">
+            <span>Read the research</span>
+            <ArrowDown aria-hidden size={19} />
+            <small>Explore the model and results.</small>
+          </SectionLink>
+          <AppLink>
+            <span>Try liquid democracy</span>
+            <ArrowRight aria-hidden size={19} />
+            <small>Vote as a resident of Port Alder.</small>
+          </AppLink>
+        </div>
       </div>
-      <a href="#opening" className={styles.begin}>
-        Read the essay <ArrowDown aria-hidden size={20} strokeWidth={1.5} />
-      </a>
       <MotionButton />
     </header>
   );
 }
 
 function Block({ block }: { block: EssayBlock }) {
+  if (block.kind === "app") return <AppInvitation preview={block.preview} />;
   if (block.kind === "figure") return <FigureSlot id={block.id} number={block.number} />;
   // The HTML comes from the repository's own section files (lib/liquid/essay/content.ts).
   return <div className={PROSE} dangerouslySetInnerHTML={{ __html: block.html }} />;
@@ -76,6 +88,7 @@ function Section({ section, index }: { section: EssaySection; index: number }) {
   return (
     <section
       id={section.id}
+      tabIndex={-1}
       className={styles.section}
       aria-label={section.title ? undefined : "Opening"}
       aria-labelledby={section.title ? `${section.id}-heading` : undefined}
@@ -118,6 +131,7 @@ export function EssayPage({ essay }: { essay: Essay }) {
               </a>
             </article>
           </div>
+          <RestoreEssayPosition />
         </LiquidMotion>
       </main>
     </StoryRoot>

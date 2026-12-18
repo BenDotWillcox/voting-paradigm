@@ -19,16 +19,18 @@ const SECTION_FILE = /^(\d{2})-([a-z0-9-]+)\.md$/;
 
 /** A figure marker, alone on its line: {{figure: name}}. */
 const FIGURE_LINE = /^\{\{\s*figure:\s*([a-z0-9-]+)\s*\}\}$/;
+const APP_LINE = /^\{\{\s*app:\s*(preview|invitation)\s*\}\}$/;
 
 export interface EssayMeta {
   title: string;
   subtitle: string;
   byline: string;
-  date: string;
+  date?: string;
 }
 
 export type EssayBlock =
   | { kind: "prose"; html: string }
+  | { kind: "app"; preview: boolean }
   | { kind: "figure"; id: EssayFigureId; number: number };
 
 export interface EssaySection {
@@ -88,7 +90,7 @@ export async function loadEssay(): Promise<Essay> {
         title: requireField(fields, "title"),
         subtitle: requireField(fields, "subtitle"),
         byline: requireField(fields, "byline"),
-        date: requireField(fields, "date"),
+        date: fields.date || undefined,
       };
       source = body;
     }
@@ -113,6 +115,13 @@ export async function loadEssay(): Promise<Essay> {
       pending = [];
     };
     for (const line of source.split("\n")) {
+      // App invitations are part of the narrative, outside the figure sequence.
+      const app = APP_LINE.exec(line.trim());
+      if (app) {
+        flush();
+        blocks.push({ kind: "app", preview: app[1] === "preview" });
+        continue;
+      }
       const marker = FIGURE_LINE.exec(line.trim());
       if (!marker) {
         pending.push(line);

@@ -33,7 +33,7 @@ export const ESSAY_FIGURES = {
       "Two choices determine how you're represented. Moving down the diagram changes who chooses your stand-in. Moving right lets different people represent you on different topics. The bottom half shows the two forms of liquid democracy.",
     kind: "diagram",
     plan:
-      "Four quadrants compare who chooses the stand-in and whether topics can go to different people. Letters identify people and colors match the arrangements in Figure 1. Separately elected offices sit outside the model.",
+      "Four quadrants compare who chooses the stand-in and whether topics can go to different people. Letters identify people and colors match the resident chart. Separately elected offices sit outside the model.",
     data: null,
   },
   "record-promise": {

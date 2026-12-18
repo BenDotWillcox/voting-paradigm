@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Minus, Plus, Scan } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Minus, Plus, Scan } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppLink as Link } from "./app-link";
-import { personHandle, personName, profileHref, type Directory } from "./people";
+import { personLabel, profileHref, type Directory } from "./people";
 import { PersonAvatar } from "./person-bits";
 
 export type IncomingEdge = { person: string; category: string };
@@ -211,8 +211,26 @@ export function HubGraph({
 
   const level = view.k >= CARD_FROM ? "card" : view.k >= CHIP_FROM ? "chip" : "dot";
   const stroke = 1.5 / view.k;
+  const viewerOwns = owner === directory.viewer;
+  // The two directions can cover unrelated topics. Connect by person, without
+  // implying a vote travelled in a loop or changing which edge opens on click.
+  const mutual = useMemo(() => {
+    const topics = new Map<string, { in: string[]; out: string[] }>();
+    for (const { person, category } of incoming) {
+      const pair = topics.get(person) ?? { in: [], out: [] };
+      pair.in.push(category);
+      topics.set(person, pair);
+    }
+    for (const { delegate, category } of outgoing) topics.get(delegate)?.out.push(category);
+    for (const [person, pair] of topics) if (!pair.out.length) topics.delete(person);
+    return topics;
+  }, [incoming, outgoing]);
+  const [inspecting, setInspecting] = useState<string | null>(null);
+  const personAt = (side: "in" | "out", index: number) =>
+    side === "in" ? incoming[index]?.person : outgoing[index]?.delegate;
+  const highlight = selected ? personAt(selected.side, selected.index) : inspecting;
   const dimmed = (side: "in" | "out", index: number) =>
-    selected !== null && !(selected.side === side && selected.index === index);
+    !!highlight && personAt(side, index) !== highlight;
 
   // ---- nodes -------------------------------------------------------------
 
@@ -232,8 +250,8 @@ export function HubGraph({
       active && level !== "dot" && "liquid-node-focus"
     );
 
-  const contents = (person: string, category: string, flagged: boolean, active: boolean) => {
-    if (level === "dot") {
+  const contents = (person: string, category: string, flagged: boolean, active: boolean, list: boolean, otherSide: string) => {
+    if (!list && level === "dot") {
       return (
         <PersonAvatar
           directory={directory}
@@ -243,13 +261,14 @@ export function HubGraph({
         />
       );
     }
-    if (level === "chip") {
+    if (!list && level === "chip") {
       return (
         <>
           <PersonAvatar directory={directory} id={person} />
           <span className="min-w-0 flex-1 truncate text-[1.35rem] font-medium leading-none">
-            {personName(directory, person)}
+            {personLabel(directory, person)}
           </span>
+          {otherSide && <ArrowLeftRight className="size-6 shrink-0 text-liquid-incoming" aria-hidden />}
         </>
       );
     }
@@ -259,9 +278,16 @@ export function HubGraph({
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-[0.8125rem] font-medium leading-[1.2] [overflow-wrap:anywhere]">{category}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {personName(directory, person)}
+            {personLabel(directory, person)}
           </span>
+          {list && otherSide && (
+            <span className="mt-1 flex items-start gap-1 text-xs text-liquid-incoming [overflow-wrap:anywhere]">
+              <ArrowLeftRight className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              {otherSide}
+            </span>
+          )}
         </span>
+        {!list && otherSide && <ArrowLeftRight className="size-4 shrink-0 text-liquid-incoming" aria-hidden />}
         {flagged && (
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-liquid-warning" aria-label="needs a look" />
         )}
@@ -270,45 +296,45 @@ export function HubGraph({
   };
 
   const node = (side: "in" | "out", index: number, list: boolean) => {
-    const person = side === "in" ? incoming[index].person : outgoing[index].delegate;
+    const person = personAt(side, index);
     const category = side === "in" ? incoming[index].category : outgoing[index].category;
     const flagged = side === "out" && Boolean(outgoing[index].flagged);
     const active = selected?.side === side && selected.index === index;
-    const label =
+    const pair = mutual.get(person);
+    const counterpart = side === "in" ? pair?.out : pair?.in;
+    const direction = !viewerOwns ? "In the other direction" : side === "in" ? "You chose them for" : "They chose you for";
+    const otherSide = counterpart ? `${direction} “${counterpart.join("”, “")}”` : "";
+    const description =
       side === "in"
-        ? `${personName(directory, person)} ${personHandle(directory, person)} hands over ${category}`
-        : `${category}, handed to ${personName(directory, person)} ${personHandle(directory, person)}`;
-    const title = `${category} · ${personName(directory, person)}`;
+        ? `${personLabel(directory, person)} hands over ${category}`
+        : `${category}, handed to ${personLabel(directory, person)}`;
+    const nodeProps = {
+      "aria-label": otherSide ? `${description}. ${otherSide}` : description,
+      title: [category, personLabel(directory, person), otherSide].filter(Boolean).join(" · "),
+      onMouseEnter: () => setInspecting(pair ? person : null),
+      onMouseLeave: () => setInspecting(null),
+      onFocus: () => setInspecting(pair ? person : null),
+      onBlur: () => setInspecting(null),
+    };
+    const lit = person === highlight;
     // In the list there is no zoom: always the full card.
     const classes = list
       ? cn(
-          "liquid-panel flex h-14 w-full items-center gap-2.5 px-2.5 text-left text-foreground hover:border-primary hover:bg-accent",
+          "liquid-panel flex min-h-14 w-full items-center gap-2.5 px-2.5 py-1.5 text-left text-foreground hover:border-primary hover:bg-accent",
           side === "in"
             ? "border-r-2 border-r-liquid-incoming"
             : "border-l-2 border-l-liquid-outgoing",
-          flagged && "border-l-liquid-warning"
+          flagged && "border-l-liquid-warning",
+          lit && "liquid-node-focus"
         )
-      : shell(side, flagged, dimmed(side, index), active);
-    const body = list ? (
-      <>
-        <PersonAvatar directory={directory} id={person} size="sm" />
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-[0.8125rem] font-medium leading-[1.2] [overflow-wrap:anywhere]">{category}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {personName(directory, person)}
-          </span>
-        </span>
-      </>
-    ) : (
-      contents(person, category, flagged, active)
-    );
+      : shell(side, flagged, dimmed(side, index), lit);
+    const body = contents(person, category, flagged, lit, list, otherSide);
     const pick = () => onSelect?.(active ? null : { side, index });
     return onSelect ? (
       <button
         type="button"
-        aria-label={label}
+        {...nodeProps}
         aria-pressed={active}
-        title={title}
         className={classes}
         onClick={list ? pick : unlessDragged(pick)}
       >
@@ -317,8 +343,7 @@ export function HubGraph({
     ) : (
       <Link
         href={profileHref(directory, person)}
-        aria-label={label}
-        title={title}
+        {...nodeProps}
         className={classes}
         draggable={false}
         onClick={list ? undefined : unlessDragged(() => undefined)}
@@ -332,7 +357,7 @@ export function HubGraph({
     onAdd && (
       <button
         type="button"
-        title="Add a delegate"
+        title="New delegation"
         onClick={list ? onAdd : unlessDragged(onAdd)}
         className={cn(
           "flex h-14 items-center gap-2.5 text-primary transition-colors",
@@ -346,13 +371,12 @@ export function HubGraph({
         </span>
         {(list || level !== "dot") && (
           <span className={cn(!list && level === "chip" && "text-[1.35rem] leading-none")}>
-            Add a delegate
+            New delegation
           </span>
         )}
       </button>
     );
 
-  const viewerOwns = owner === directory.viewer;
   const branch = "relative pl-4 before:absolute before:top-1/2 before:left-0 before:w-4 before:border-t before:border-current/50";
   const control =
     "flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
@@ -387,7 +411,7 @@ export function HubGraph({
             {outSlots.map((slot, index) => {
               const d = `M ${HUB_W / 2} ${outPorts[index]} C ${HUB_W / 2 + HUB_GAP / 2} ${outPorts[index]}, ${slot.inner - HUB_GAP / 2} ${slot.y}, ${slot.inner} ${slot.y}`;
               const adding = index >= outgoing.length;
-              const faded = adding ? selected !== null : dimmed("out", index);
+              const faded = adding ? !!highlight : dimmed("out", index);
               return (
                 <g key={`out-${index}`} opacity={faded ? 0.15 : adding ? 0.5 : 1} fill="none">
                   <path
@@ -423,10 +447,7 @@ export function HubGraph({
               <div className="liquid-panel liquid-node-focus flex h-full flex-col items-center justify-center gap-1.5 px-2 text-center">
                 <PersonAvatar directory={directory} id={owner} size="lg" />
                 <span className="max-w-full truncate text-sm font-semibold">
-                  {personName(directory, owner)}
-                </span>
-                <span className="max-w-full truncate font-mono text-[0.65rem] text-muted-foreground">
-                  {personHandle(directory, owner)}
+                  {personLabel(directory, owner)}
                 </span>
                 <span className="flex gap-3 font-mono text-[0.65rem]">
                   <span className="text-liquid-incoming">IN {incoming.length}</span>
@@ -434,7 +455,7 @@ export function HubGraph({
                 </span>
               </div>
             ) : (
-              <div className="flex h-full items-center justify-center" title={personName(directory, owner)}>
+              <div className="flex h-full items-center justify-center" title={personLabel(directory, owner)}>
                 <PersonAvatar
                   directory={directory}
                   id={owner}
@@ -473,6 +494,11 @@ export function HubGraph({
           <span className="text-liquid-incoming">●</span> Handed to {viewerOwns ? "you" : "them"} ·{" "}
           {incoming.length}
         </p>
+        {mutual.size > 0 && (
+          <p className="pointer-events-none absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-story-surface/90 px-2 text-xs font-medium text-liquid-incoming">
+            <ArrowLeftRight className="size-3.5" aria-hidden /> Both directions
+          </p>
+        )}
         <p className="liquid-label pointer-events-none absolute right-4 top-3">
           <span className="text-liquid-outgoing">●</span> {viewerOwns ? "You hand" : "They hand"}{" "}
           over · {outgoing.length}
@@ -540,7 +566,7 @@ export function HubGraph({
         </ul>
         <div className="flex items-center gap-3">
           <PersonAvatar directory={directory} id={owner} className="size-8" />
-          <span className="font-medium">{personName(directory, owner)}</span>
+          <span className="font-medium">{personLabel(directory, owner)}</span>
         </div>
         <div className="ml-4 border-l border-liquid-outgoing/50">
           <p className="liquid-label p-3">

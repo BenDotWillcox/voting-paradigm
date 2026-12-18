@@ -20,6 +20,15 @@ export function voteOutcome(receipt: VoteReceipt | null): VoteOutcome | null {
   return receipt.outcome === "direct_vote" ? "you" : "delegate";
 }
 
+export type VoteRoute = { chain?: string[]; representative?: string | null };
+
+/** The trace stops before district fallback. Append the officeholder for
+ * display, keeping any repeated steps that explain a delegation loop. */
+export function badgePath({ chain = [], representative }: VoteRoute) {
+  if (!representative) return chain.length > 2 ? chain : null;
+  return chain.at(-1) === representative ? chain : [...chain, representative];
+}
+
 export function outcomeCounts(entries: OpenVote[]): Record<VoteOutcome, number> {
   const counts = { you: 0, delegate: 0, representative: 0, abstained: 0, uncast: 0 };
   for (const { result } of entries) {
@@ -61,6 +70,17 @@ export function ballotHref(filter: BallotFilter, at?: string | null) {
   if (filter !== "all") params.set("show", filter);
   if (at) params.set("at", at);
   return params.size ? "/liquid/votes?" + params.toString() : "/liquid/votes";
+}
+
+/** Keep the Hub context on a ballot or in the full tracer. Only known views
+ * and numeric row indexes may be used as a return destination. */
+export function hubReturnHref(from: string | null, open: string | null, at: string | null) {
+  if (from === "received" || from === "network") return "/liquid/hub?view=" + from;
+  if (from !== "delegates") return null;
+  if (!open || !/^(proxy|[1-9]\d*)$/.test(open)) return "/liquid/hub";
+  const params = new URLSearchParams({ open });
+  if (at) params.set("at", at);
+  return "/liquid/hub?" + params.toString();
 }
 
 /** A delegated question can fall back to the representative. Preserve

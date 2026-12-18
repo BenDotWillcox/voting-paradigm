@@ -25,9 +25,10 @@ import type {
   ResolveBallotPaperResponse,
   ValidateDelegationResponse,
 } from "@/types/delegation";
+import { resumeLesson, type LessonId } from "./training-lessons";
 import type { Choice } from "./ballots";
 import {
-  editSession, EXPERIMENT_IDS, newSession, refreshStarterTaxes, switchExperiment, type ExperimentId, type Saved,
+  editSession, EXPERIMENT_IDS, newSession, refreshStarterTaxes, restoreBallots, switchExperiment, switchPractice, type ExperimentId, type Saved,
 } from "./account-session";
 import { buildDirectory, categoryKey, type Directory } from "./people";
 
@@ -118,6 +119,8 @@ type Account = {
   reset: () => void;
   /** The preset starting state in use, if any. */
   preset: DelegationPreset | null;
+  practice: LessonId | null;
+  setPractice: (lesson: LessonId | null) => void;
   experiment: ExperimentId | null;
   revision: number;
   startExperiment: (id: ExperimentId) => void;
@@ -164,7 +167,7 @@ function startingDelegations(
   }));
 }
 
-function initialAccount(scenario: DelegationScenario, id?: ExperimentId): Saved {
+export function initialAccount(scenario: DelegationScenario, id?: ExperimentId): Saved {
   const presetId = id === "silent" ? "delegate-stops-voting"
     : id === "loop" ? "loop-back" : id === "newcomer" ? "never-voted" : null;
   const preset = scenario.presets.find((entry) => entry.id === presetId);
@@ -185,18 +188,12 @@ function readSaved(raw: unknown, directory: Directory): Saved | null {
     if (!Array.isArray(saved.delegations) || typeof saved.votes !== "object") return null;
     if (saved.delegations.some((entry) => !entry || typeof entry.category !== "string" ||
       !directory.persons.has(entry.delegate))) return null;
-    // A vote is a list of option ids; anything else was saved by an older version.
-    const votes = Object.fromEntries(
-      Object.entries(saved.votes ?? {}).filter(([, choice]) => Array.isArray(choice))
-    );
     return {
       proxy: saved.proxy && saved.proxy !== directory.viewer && directory.persons.has(saved.proxy)
         ? saved.proxy : null,
       delegations: saved.delegations,
-      votes,
-      abstentions: Array.isArray(saved.abstentions)
-        ? saved.abstentions.filter((id) => typeof id === "string" && !votes[id])
-        : [],
+      votes: saved.votes ?? {},
+      abstentions: Array.isArray(saved.abstentions) ? saved.abstentions : [],
       log: Array.isArray(saved.log) ? saved.log : [],
       preset: typeof saved.preset === "string" ? saved.preset : null,
     };
@@ -221,11 +218,13 @@ export function AccountProvider({
   const storageKey = `liquid-account:${scenario.scenario}:${scenario.seed}`;
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(() => newSession(initialAccount(scenario)));
-  const { main, trial, revision } = session;
-  const { data, undo } = trial ?? main;
+  const { main, trial, practice, revision } = session;
+  const { data, undo } = practice ?? trial ?? main;
   const { delegations, proxy, votes, abstentions, log, preset: presetId } = data;
   const trialKey = storageKey + ":experiment";
+  const practiceKey = storageKey + ":lesson";
   const lastSaved = useRef<Saved | null>(null);
+  const restoredKey = useRef<string | null>(null);
 
   const preset = useMemo(
     () => scenario.presets.find((entry) => entry.id === presetId) ?? null,
@@ -239,12 +238,17 @@ export function AccountProvider({
   }, [proxy, preset, scenario]);
 
   useEffect(() => {
+    // A refreshed layout can send new objects for the same city. Don't
+    // replace an in-memory workspace or its undo history on navigation.
+    if (restoredKey.current === storageKey) return;
+    restoredKey.current = storageKey;
     let restored = newSession(initialAccount(scenario));
     try {
       const saved = readSaved(JSON.parse(window.localStorage.getItem(storageKey) ?? "null"), directory);
       if (saved) {
         lastSaved.current = saved;
-        restored = newSession(refreshStarterTaxes(saved, restored.main.data.delegations));
+        const updated = refreshStarterTaxes(saved, restored.main.data.delegations);
+        restored = newSession(restoreBallots(updated, scenario.ballot_papers));
       } else {
         lastSaved.current = restored.main.data;
       }
@@ -253,12 +257,27 @@ export function AccountProvider({
       const active = JSON.parse(window.sessionStorage.getItem(trialKey) ?? "null");
       if (active && EXPERIMENT_IDS.includes(active.id)) {
         const saved = readSaved(active.data, directory);
-        if (saved) restored = switchExperiment(restored, { id: active.id, data: saved });
+        if (saved) restored = switchExperiment(restored, {
+          id: active.id, data: restoreBallots(saved, scenario.ballot_papers),
+        });
       }
     } catch { /* A damaged example never blocks the saved account. */ }
+    try {
+      const id = resumeLesson(sessionStorage.getItem(practiceKey), location.pathname, location.search);
+      if (id) restored = switchPractice(restored, { id, data: initialAccount(scenario) });
+    } catch { /* Practice still works without storage. */ }
     setSession(restored);
     setReady(true);
-  }, [storageKey, trialKey, directory, scenario]);
+  }, [storageKey, trialKey, practiceKey, directory, scenario]);
+
+  // Remember only which lesson to reopen on reload, never its practice votes.
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (practice) sessionStorage.setItem(practiceKey, practice.id);
+      else sessionStorage.removeItem(practiceKey);
+    } catch { /* This lesson will end on reload. */ }
+  }, [ready, practiceKey, practice]);
 
   // The normal account never changes while a temporary example is active.
   useEffect(() => {
@@ -473,6 +492,11 @@ export function AccountProvider({
     [scenario.threshold]
   );
 
+  const setPractice = useCallback((id: LessonId | null) => {
+    setResolved(null);
+    setSession((current) => switchPractice(current, id ? { id, data: initialAccount(scenario) } : undefined));
+  }, [scenario]);
+
   const account = useMemo<Account>(
     () => ({
       scenario,
@@ -540,12 +564,15 @@ export function AccountProvider({
         }, [event], "ballot");
       },
       reset: () => {
+        if (practice) return setPractice(practice.id);
         if (trial) return startExperiment(trial.id);
         setResolved(null);
         setSession((current) => ({ ...newSession(initialAccount(scenario)), revision: current.revision + 1 }));
       },
       preset,
-      experiment: trial?.id ?? null,
+      practice: practice?.id ?? null,
+      setPractice,
+      experiment: practice ? null : trial?.id ?? null,
       revision,
       startExperiment,
       leaveExperiment: () => {
@@ -554,7 +581,7 @@ export function AccountProvider({
       },
       closedPaper,
     }),
-    [scenario, directory, ready, delegations, visibleDelegations, proxy, proxyLinks, votes, abstentions, log, change, undo, trial, revision, startExperiment, openVotes, resolved, requestKey, error, historyRevision, historyUpdated, check, closedPaper, preset]
+    [scenario, directory, ready, delegations, visibleDelegations, proxy, proxyLinks, votes, abstentions, log, change, undo, trial, practice, setPractice, revision, startExperiment, openVotes, resolved, requestKey, error, historyRevision, historyUpdated, check, closedPaper, preset]
   );
 
   return <AccountContext.Provider value={account}>{children}</AccountContext.Provider>;

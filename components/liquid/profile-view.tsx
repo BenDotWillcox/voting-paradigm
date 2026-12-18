@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AppLink as Link, HUB_HREF } from "./app-link";
-import { ArrowLeft, Maximize2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Maximize2 } from "lucide-react";
 import { getPersonProfileAction } from "@/actions/delegation-actions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -19,9 +19,10 @@ import { ChangesList } from "./changes-list";
 import { HubGraph } from "./hub-graph";
 import {
   ago,
+  closing,
   percent,
-  personHandle,
   personHome,
+  personLabel,
   personName,
   profileHref,
 } from "./people";
@@ -30,6 +31,8 @@ import { Scorecard } from "./scorecard";
 import { PersonalProxySheet } from "./personal-proxy-sheet";
 import { StatCard, StatStrip } from "./stat-card";
 import { TrendChart, type TrendPoint } from "./trend-chart";
+import { personTones } from "./person-roles";
+import { VoteDecision } from "./vote-route-badge";
 
 type Tab = "stats" | "graph" | "history" | "past" | "scorecard" | "changes";
 const TABS: { id: Tab; label: string }[] = [
@@ -53,13 +56,13 @@ const HOW: Record<HistoryEntry["how"], { tag: string; tone: string }> = {
     tag: "Voted",
     tone: "border-story-axis/60 bg-story-page text-story-ink",
   },
+  representative: {
+    tag: "District representative",
+    tone: cn("border-transparent", personTones.representative),
+  },
   delegated: {
     tag: "Delegated",
     tone: "border-liquid-outgoing/25 bg-liquid-outgoing/10 text-liquid-outgoing",
-  },
-  representative: {
-    tag: "District representative",
-    tone: "border-liquid-incoming/25 bg-liquid-incoming/10 text-liquid-incoming",
   },
   abstained: {
     tag: "Uncast",
@@ -72,14 +75,14 @@ const HOW: Record<HistoryEntry["how"], { tag: string; tone: string }> = {
  * their voting history in a panel whose tabs can each be opened full screen.
  */
 export function ProfileView({ profile: served }: { profile: PersonProfile }) {
-  const { directory, delegations, proxy, proxyLinks, preset } = useAccount();
+  const { directory, delegations, proxy, proxyLinks, preset, experiment } = useAccount();
   const [choosingProxy, setChoosingProxy] = useState(false);
   const asked = tabFrom(useSearchParams().get("tab"));
   const [full, setFull] = useState(false);
   const isViewer = served.person.id === directory.viewer;
   const past = usePresetPast(served, isViewer ? preset?.id ?? null : null);
   const profile = past ? { ...served, past } : served;
-  const { person } = profile;
+  const person = directory.persons.get(profile.person.id) ?? profile.person;
 
   useEffect(() => {
     if (!full) return;
@@ -190,8 +193,7 @@ export function ProfileView({ profile: served }: { profile: PersonProfile }) {
             </Button>
             <p className="flex flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere]">
               <PersonAvatar directory={directory} id={person.id} size="sm" />
-              <span className="font-medium">{person.name}</span>
-              <span className="text-muted-foreground">@{person.username}</span>
+              <span className="font-medium">{personLabel(directory, person.id)}</span>
             </p>
           </div>
           {tabs}
@@ -208,7 +210,7 @@ export function ProfileView({ profile: served }: { profile: PersonProfile }) {
         <div className="min-w-0 space-y-1">
           <h2>{person.name}</h2>
           <p className="text-sm text-muted-foreground">
-            @{person.username} · {personHome(directory, person.id)}
+            {personHome(directory, person.id)}
           </p>
           {profile.representative_for && (
             <p className="text-sm font-medium text-liquid-incoming">
@@ -230,6 +232,9 @@ export function ProfileView({ profile: served }: { profile: PersonProfile }) {
       </header>
       {choosingProxy && (
         <PersonalProxySheet initialChoice={person.id} onClose={() => setChoosingProxy(false)} />
+      )}
+      {experiment === "silent" && preset?.silent === person.id && (
+        <OpenDelegateActivity profile={profile} />
       )}
 
       <section className="liquid-panel">
@@ -260,6 +265,59 @@ export function ProfileView({ profile: served }: { profile: PersonProfile }) {
         </section>
       ) : <TrustedWith profile={profile} isViewer={isViewer} />}
     </div>
+  );
+}
+
+/** The experiment affects only open ballots. A vote from someone farther
+ * along the chain or from the district office isn't the delegate's vote. */
+function OpenDelegateActivity({ profile }: { profile: PersonProfile }) {
+  const { directory, delegations, openVotes, resolving, error, proxy } = useAccount();
+  const { person, stats } = profile;
+  const first = personName(directory, person.id).split(" ")[0];
+  if (error) return <p role="alert" className="text-sm text-liquid-warning">{error}</p>;
+  if (!openVotes || resolving) return <p role="status" className="text-sm">Checking open questions…</p>;
+  const sent = openVotes.flatMap(({ paper, question, result: { receipt } }) =>
+    receipt?.chain[1] === person.id && !receipt.abstained ? [{ paper, question, receipt }] : []
+  );
+  if (!sent.length) return <p className="text-sm">None of your open questions currently go to {first}.</p>;
+  const voted = sent.filter(({ receipt }) => receipt.choice && !receipt.representative && receipt.resolver === person.id);
+  const handlesTaxes = !proxy && delegations.some((d) => d.category === "all things taxes" && d.delegate === person.id);
+  return (
+    <section className="liquid-panel space-y-3 p-4 text-sm" aria-labelledby="open-delegate-activity">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-[min(100%,22rem)] flex-1 space-y-1">
+          <h3 id="open-delegate-activity" className="font-semibold">Open questions you sent to {first}</h3>
+          <p>{first} has voted on <strong>{voted.length} of {sent.length}</strong> so far.{" "}
+            On closed ballots, {first} voted personally on <strong>{stats.voted_personally} of {stats.votes_issued}</strong> questions received.
+          </p>
+        </div>
+        {handlesTaxes && (
+          <Button asChild size="sm">
+            <Link href={HUB_HREF + "?compare=taxes"}>Compare tax delegates <ArrowRight aria-hidden /></Link>
+          </Button>
+        )}
+      </div>
+      <div>
+        <h4 className="liquid-label pb-1">Your votes if voting closed now</h4>
+        <ul className="divide-y divide-story-rule border-y border-story-rule">
+          {sent.map(({ paper, question, receipt }) => (
+            <li key={question.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+              <div>
+                <p className="font-medium">{question.title}</p>
+                <p className="text-xs text-muted-foreground first-letter:uppercase">
+                  {receipt.category && receipt.category + " · "}{closing(paper.closes_in_days)}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-[0.8125rem] text-story-ink-2">
+                <VoteDecision question={question} choice={receipt.choice} route={receipt} />
+                {receipt.choice && (receipt.representative ? "Your district representative" :
+                  <span>{receipt.chain.length === 3 && first + "’s delegate · "}{personLabel(directory, receipt.resolver)}</span>)}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 
@@ -471,7 +529,7 @@ function TrustedWith({
   return (
     <section className="liquid-panel space-y-2 p-4">
       <h3 className="text-sm font-semibold">
-        Trusted with{isViewer ? "" : ` · what people hand to ${person.name}`}
+        Trusted with{isViewer ? "" : ` · what people hand to ${personName(directory, person.id)}`}
       </h3>
       {received.length === 0 ? (
         <p className="text-sm text-muted-foreground">
@@ -493,7 +551,7 @@ function TrustedWith({
                           href={profileHref(directory, id)}
                           className="underline-offset-4 hover:underline"
                         >
-                          {personName(directory, id)}
+                          {personLabel(directory, id)}
                         </Link>
                       </span>
                     ))
@@ -596,30 +654,30 @@ function HistoryTab({
           {rows.slice(0, limit).map((entry) => {
             const how = HOW[entry.how];
             const viaDelegation = entry.votes_for_others - entry.votes_for_district;
-            const choice =
-              entry.choice === null
-                ? null
-                : choiceLabel(
-                    findQuestion(scenario, entry.question_id),
-                    entry.choice,
-                  );
+            const decision = (
+              <VoteDecision
+                question={findQuestion(scenario, entry.question_id)}
+                choice={entry.choice}
+                route={{
+                  chain: entry.chain,
+                  representative: entry.how === "representative" || entry.how === "abstained" ? entry.resolver : null,
+                }}
+              />
+            );
             return (
               <li key={entry.question_id}>
-                <Link
-                  href={`/liquid/votes/${entry.question_id}`}
-                  className="liquid-panel block p-3 transition-colors hover:border-primary hover:bg-accent"
-                >
+                <div className="liquid-panel relative p-3 transition-colors hover:border-primary hover:bg-accent">
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                     <p className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          "rounded-full border px-2 py-0.5 text-xs font-medium",
-                          how.tone,
-                        )}
+                      <Link
+                        href={`/liquid/votes/${entry.question_id}`}
+                        className="font-medium after:absolute after:inset-0"
                       >
+                        {entry.title}
+                      </Link>
+                      <span className={cn("order-first rounded-full border px-2 py-0.5 text-xs font-medium", how.tone)}>
                         {how.tag}
                       </span>
-                      <span className="font-medium">{entry.title}</span>
                       <span className="font-story-mono text-xs text-muted-foreground">
                         {entry.label}
                       </span>
@@ -632,40 +690,19 @@ function HistoryTab({
                     {entry.summary}
                   </p>
                   <p className="mt-2 text-sm">
-                    {entry.how === "voted" && (
-                      <>
-                        {name} voted{" "}
-                        <span className="font-medium">{choice}</span> personally.
-                      </>
-                    )}
+                    <span className="mr-3">{decision}</span>
+                    {entry.how === "voted" && <>{name} voted personally.</>}
                     {entry.how === "representative" && (
-                      <>
-                        District representative{" "}
-                        <span className="font-medium">{personName(directory, entry.resolver)}</span>{" "}
-                        cast the deciding ballot for {isViewer ? "you" : "them"}{" "}
-                        (<span className="font-medium">{choice}</span>).
-                      </>
+                      <>{personLabel(directory, entry.resolver)} cast the deciding ballot for {isViewer ? "you" : "them"}.</>
                     )}
                     {entry.how === "delegated" && (
                       <>
-                        Sent under “{entry.category}” to{" "}
-                        <span className="font-medium">
-                          {personName(directory, entry.resolver)}
-                        </span>
-                        {entry.chain.length > 2 &&
-                          ` through ${entry.chain.length - 2} other${entry.chain.length === 3 ? "" : "s"}`}
-                        , who voted{" "}
-                        <span className="font-medium">
-                          {choice}
-                        </span>
-                        .
+                        {personLabel(directory, entry.resolver)} voted for {isViewer ? "you" : "them"}
+                        {entry.category && ` under “${entry.category}”`}.
                       </>
                     )}
                     {entry.how === "abstained" && (
-                      <>
-                        No ballot counted. District representative{" "}
-                        {personName(directory, entry.resolver)} also missed the vote.
-                      </>
+                      <>{personLabel(directory, entry.resolver)} also missed the vote.</>
                     )}
                     {viaDelegation > 0 &&
                       ` ${name} decided ${viaDelegation} other ${viaDelegation === 1 ? "vote" : "votes"} through delegation.`}
@@ -691,7 +728,7 @@ function HistoryTab({
                       ),
                     )}
                   </p>
-                </Link>
+                </div>
               </li>
             );
           })}
@@ -707,9 +744,8 @@ function HistoryTab({
         </Button>
       )}
       <p className="text-xs text-muted-foreground">
-        {personHandle(directory, profile.person.id)} · every closed vote issued
-        to {isViewer ? "you" : "them"} or decided by {isViewer ? "you" : "them"}
-        .
+        Includes every closed vote {isViewer ? "you were" : "they were"} issued
+        and every vote {isViewer ? "you" : "they"} decided for someone else.
       </p>
     </div>
   );
@@ -799,8 +835,7 @@ function PastTab({ profile, isViewer }: { profile: PersonProfile; isViewer: bool
         ))}
       </ol>
       <p className="text-xs text-muted-foreground">
-        {personHandle(directory, profile.person.id)} · every question issued to{" "}
-        {them} before delegation began.
+        Includes every question issued to {them} before delegation began.
       </p>
     </div>
   );

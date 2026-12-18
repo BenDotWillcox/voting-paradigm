@@ -31,10 +31,10 @@ const thresholdSchema = z.number().min(0).max(1);
 /** A seeded starting state that shows one break (`delegation/presets.py`). */
 export const presetIdSchema = z.enum(["delegate-stops-voting", "never-voted", "loop-back"]);
 
-/** One vote: a single option, every option in order, or the approved options. */
-export const choiceSchema = z.array(z.string().max(80)).max(12);
-const ballotTypeSchema = z.enum(["single_choice", "ranked", "approval"]);
-const methodSchema = z.enum(["plurality", "irv", "approval"]);
+/** The API wraps each Yes or No in a one-item list. */
+export const choiceSchema = z.array(z.string().regex(/^(yes|no)$/)).length(1);
+const ballotTypeSchema = z.literal("single_choice");
+const methodSchema = z.literal("plurality");
 
 // ---------------------------------------------------------------------------
 // Requests
@@ -182,6 +182,7 @@ export const scenarioResponseSchema = z.object({
   seed: z.number(),
   threshold: z.number(),
   viewer: z.string(),
+  viewer_representative: z.string().optional(),
   live_judgments: z.boolean(),
   live_measures: z.boolean().optional().default(false),
   jurisdictions: z.array(
@@ -311,14 +312,7 @@ const tallySchema = z.object({
   method: methodSchema,
   winners: z.array(z.string()),
   counts: z.record(z.number()),
-  rounds: z.array(
-    z.object({
-      round: z.number(),
-      counts: z.record(z.number()),
-      eliminated: z.array(z.string()),
-      exhausted: z.number(),
-    })
-  ),
+  rounds: z.tuple([]),
   abstentions: z.number(),
   total_ballots: z.number(),
   tiebreak_applied: z.boolean(),
@@ -362,6 +356,7 @@ const questionResultSchema = z.object({
   cast_so_far: z.number(),
   delegated: tallySchema,
   direct: tallySchema,
+  representative_tally: tallySchema.nullish(),
   winner_changed: z.boolean(),
   metrics: z.object({
     voters: z.number(),
@@ -521,6 +516,22 @@ export const cityResponseSchema = z.object({
       voters: z.number(),
       cast_delegated: z.number(),
       cast_direct: z.number(),
+      cast_representative: z.number(),
+      direct_yes: z.number(),
+      representative_yes: z.number(),
+      liquid_yes: z.number(),
+      delegated_count: z.number(),
+      delegated_yes: z.number(),
+      representative_count: z.number(),
+      flipped_votes: z.number(),
+      newly_cast: z.number(),
+      direct_largest_share: z.number(),
+      representative_largest_share: z.number(),
+      decisions: z.array(z.object({
+        person: z.string(),
+        delegated: z.number(),
+        representative: z.number(),
+      })),
       delegated_share: z.number(),
       representative_share: z.number(),
       largest_share: z.number(),
@@ -528,6 +539,7 @@ export const cityResponseSchema = z.object({
       gini: z.number(),
       winners: z.array(z.string()),
       direct_winners: z.array(z.string()),
+      representative_winners: z.array(z.string()),
       winner_changed: z.boolean(),
       support: z.number().nullable(),
     })
@@ -576,6 +588,40 @@ const viewerTraceSchema = z.object({
   abstained: z.boolean(),
 });
 
+const traceRoutingSchema = z.object({
+  outcomes: z.object({
+    direct: z.number(),
+    delegate: z.number(),
+    representative: z.number(),
+    uncast: z.number(),
+    without_chain_fallback: z.number(),
+  }).nullable(),
+  threshold: z.number(),
+  metrics: z.object({
+    voters: z.number(),
+    delegated_share: z.number(),
+    representative_share: z.number(),
+    largest_share: z.number(),
+    largest_resolver: z.string().nullable(),
+    gini: z.number(),
+    chain_lengths: z.array(z.object({ hops: z.number(), votes: z.number() })),
+    loops: z.array(z.array(z.string())),
+  }),
+  by_category: z.array(z.object({ category: z.string(), votes: z.number() })),
+  flows: z.array(z.object({ category: z.string(), resolver: z.string(), votes: z.number() })),
+  resolvers: z.array(z.object({ person: z.string(), votes: z.number(), share: z.number() })),
+  kept: z.array(z.object({ reason: keptSchema, votes: z.number() })),
+  viewer: viewerTraceSchema.nullable(),
+  steps: z.array(
+    z.object({
+      person: z.string(),
+      category: z.string().nullable(),
+      set_aside: z.array(z.string()),
+      topics: z.array(z.object({ category: z.string(), probability: z.number().nullable() })),
+    })
+  ),
+});
+
 export const traceMeasureResponseSchema = z.object({
   viewer_proxy: z.string().nullable(),
   model: z.string(),
@@ -599,33 +645,10 @@ export const traceMeasureResponseSchema = z.object({
       inside: z.array(z.string()),
     })
   ),
-  routing: z.object({
-    outcomes: z.object({
-      direct: z.number(),
-      delegate: z.number(),
-      representative: z.number(),
-      uncast: z.number(),
-      without_chain_fallback: z.number(),
-    }).nullable(),
-    threshold: z.number(),
-    metrics: z.object({
-      voters: z.number(),
-      delegated_share: z.number(),
-      representative_share: z.number(),
-      largest_share: z.number(),
-      largest_resolver: z.string().nullable(),
-      gini: z.number(),
-      chain_lengths: z.array(z.object({ hops: z.number(), votes: z.number() })),
-      loops: z.array(z.array(z.string())),
-    }),
-    by_category: z.array(z.object({ category: z.string(), votes: z.number() })),
-    flows: z.array(z.object({ category: z.string(), resolver: z.string(), votes: z.number() })),
-    resolvers: z.array(z.object({ person: z.string(), votes: z.number(), share: z.number() })),
-    kept: z.array(z.object({ reason: keptSchema, votes: z.number() })),
-    viewer: viewerTraceSchema.nullable(),
-  }),
+  routing: traceRoutingSchema,
   sweep: z.array(
     z.object({
+      routing: traceRoutingSchema,
       threshold: z.number(),
       reached_share: z.number(),
       delegated_share: z.number(),
@@ -688,7 +711,7 @@ export const backtestResponseSchema = z.object({
       question_id: z.string(),
       label: z.string(),
       title: z.string(),
-      ballot_type: z.enum(["single_choice", "ranked", "approval"]),
+      ballot_type: ballotTypeSchema,
       own_choice: choiceSchema,
       before: backtestRouteSchema,
       after: backtestRouteSchema,
@@ -706,7 +729,7 @@ export const cityVoteResponseSchema = z.object({
   question_id: z.string(),
   label: z.string(),
   title: z.string(),
-  ballot_type: z.enum(["single_choice", "ranked", "approval"]),
+  ballot_type: ballotTypeSchema,
   jurisdiction: z.string(),
   closed_days_ago: z.number(),
   options: z.array(z.object({ id: z.string(), name: z.string() })),
@@ -721,6 +744,7 @@ export const cityVoteResponseSchema = z.object({
       how: z.enum(["voted", "delegated", "representative", "abstained"]),
       resolver: z.string(),
       choice: choiceSchema.nullable(),
+      representative_choice: choiceSchema.nullable(),
     })
   ),
   districts: z.array(
@@ -800,6 +824,7 @@ export const scorecardRequestSchema = z.object({
 
 const scorecardOutcomeSchema = z.object({
   person: z.string(),
+  chain: z.array(z.string()).optional(),
   choice: choiceSchema.nullable(),
   agrees: z.boolean().nullable(),
   via_representative: z.boolean(),

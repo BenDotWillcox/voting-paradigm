@@ -1,6 +1,7 @@
 import type { HeldDelegation, LocalEvent } from "./account-provider";
+import type { LessonId } from "./training-lessons";
 import type { Choice } from "./ballots";
-import type { PresetId } from "@/types/delegation";
+import type { DelegationBallotPaper, PresetId } from "@/types/delegation";
 
 /** Guided paths can reuse the same city without adding simulation presets. */
 export const EXPERIMENT_IDS = [
@@ -18,6 +19,26 @@ export type Saved = {
 };
 
 const LOG_LIMIT = 100;
+
+/** The old rankings and sets of approved options have no equivalent on
+ * the new Yes/No questions. Never infer an answer from a retired choice. */
+export function restoreBallots(saved: Saved, papers: DelegationBallotPaper[]): Saved {
+  const status = new Map(papers.flatMap((paper) =>
+    paper.questions.map((question) => [question.id, paper.status] as const)
+  ));
+  const valid = (choice?: Choice) => Array.isArray(choice) && choice.length === 1 &&
+    (choice[0] === "yes" || choice[0] === "no");
+  const votes = Object.fromEntries(Object.entries(saved.votes).filter(([id, choice]) =>
+    status.get(id) === "open" && valid(choice)
+  ));
+  const abstentions = saved.abstentions.filter((id) => status.get(id) === "open" && !votes[id]);
+  // Keep activity for questions that have since closed.
+  const log = saved.log.filter((event) => event && (!event.question || status.has(event.question)) &&
+    (event.kind !== "voted" || valid(event.choice)));
+  if (Object.keys(votes).length === Object.keys(saved.votes).length &&
+    abstentions.length === saved.abstentions.length && log.length === saved.log.length) return saved;
+  return { ...saved, votes, abstentions, log };
+}
 
 /** Replace only the former starter choice. A full log may have lost an
  * earlier edit, so leave ambiguous and explicitly chosen delegates alone. */
@@ -40,18 +61,29 @@ type Workspace = {
 
 export type Session = {
   main: Workspace;
+  practice: (Workspace & { id: LessonId }) | null;
   trial: (Workspace & { id: ExperimentId }) | null;
   revision: number;
 };
 
 export function newSession(data: Saved): Session {
-  return { main: { data, undo: null }, trial: null, revision: 0 };
+  return { main: { data, undo: null }, trial: null, practice: null, revision: 0 };
 }
 
 export function switchExperiment(session: Session, start?: { id: ExperimentId; data: Saved }): Session {
   return {
     main: session.main,
+    practice: null,
     trial: start ? { ...start, undo: null } : null,
+    revision: session.revision + 1,
+  };
+}
+
+/** Practice is never persisted. An experiment can be resumed after a lesson. */
+export function switchPractice(session: Session, start?: { id: LessonId; data: Saved }): Session {
+  return {
+    ...session,
+    practice: start ? { ...start, undo: null } : null,
     revision: session.revision + 1,
   };
 }
@@ -66,7 +98,7 @@ export function editSession(
   action: "edit" | "undo" | "ballot",
 ): Session {
   if (revision !== session.revision) return session;
-  const { data, undo } = session.trial ?? session.main;
+  const { data, undo } = session.practice ?? session.trial ?? session.main;
   if (action === "undo" && !undo) return session;
   const next = {
     data: {
@@ -77,6 +109,7 @@ export function editSession(
     undo: action === "ballot" ? undo : action === "undo" ? null
       : { delegations: data.delegations, proxy: data.proxy },
   };
+  if (session.practice) return { ...session, practice: { id: session.practice.id, ...next } };
   return session.trial
     ? { ...session, trial: { id: session.trial.id, ...next } }
     : { ...session, main: next };

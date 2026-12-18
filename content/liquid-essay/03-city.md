@@ -1,87 +1,85 @@
-<!--
-Claude's draft, copied from drafts/04-city-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# What does 50% turnout look like?
 
-# A city to try it in
+The more often I vote, the more evidence I have to go on when I
+pick a delegate. Of course, the more often I vote, the less I
+need one.
 
-A model only shows what happens in the model, so I've tried to keep its
-assumptions few and plain, to take them from data where data exists, and,
-in section 9, to vary every one of them and show which results move.
+So when I say the city has 50% turnout, who do you picture casting
+those votes?
 
-Here's the city. It has 500 residents in five districts of 100. Their views
-on eight topics, from taxes and housing to immigration and reproductive
-rights, come from a model fitted to the 2024 [Cooperative Election
-Study](https://cces.gov.harvard.edu/), a national survey of 60,000
-American adults.
-Each district is modeled on a real congressional district: what the
-survey's respondents there said sets where its residents' views center. I
-ran the model on 200 cities, each drawing its own five districts and its own
-residents.
+I could have every resident vote on half the questions. I could
+also have half the residents vote on every question and the other
+half stay home. Either way, I'd get the same turnout.
 
-The city votes on questions, each filed under one topic. There are 50 past
-questions per topic, which make up everyone's record, and then 20 more per
-topic, 160 in all, which are the ones I score. Nobody's choice of stand-in
-ever sees those 160.
+Now try choosing a personal proxy in that second city. The half of
+the city that could use one the most has never cast a vote. How am I
+going to tell them who votes like they do?
 
-People vote unevenly, and the city does too. Geneva records whether each
-citizen votes. Over ten federal votes in a row, from 2010 to 2013, one
-citizen in five took part in none, one in six took part in all ten, and
-nearly two-thirds took part in some but not all ([Sciarini, Cappelletti,
-Goldberg and Lanz 2016](https://doi.org/10.1111/spsr.12178)). An
-[open-access study](https://doi.org/10.1111/1475-6765.12493) of the same
-register over 1999 to 2012 sums up the official Swiss data the same way:
-occasional voters are most of the electorate. Each resident
-in the city votes at their own rate, spread out to match. I fitted that
-spread to the two ends only, and it gets the middle right too: in the model,
-nearly two-thirds vote some of the time. A dial sets the average from 10% to
-90%. Where I name one level, it's 50%. There, almost a
-quarter of residents vote on fewer than one question in ten, and almost as
-many vote on more than nine in ten.
+## How often people vote
+
+I wanted some idea of how often the same people show up to vote.
+Geneva keeps a record of who participates on each ballot day.
+[Pascal Sciarini and his colleagues](https://doi.org/10.1111/spsr.12178)
+looked at ten consecutive federal ballot days from 2010 to 2013.
+About one in five citizens missed all ten. One in six showed up
+every time. The other **64%** voted some of the time.
+
+A [study covering a longer period](https://doi.org/10.1111/1475-6765.12493)
+also describes occasional voters as the majority of the Swiss
+electorate.
+
+I gave each resident their own probability of voting. To decide how
+much those probabilities should vary, I tried to match the two ends
+of the Geneva results, the people who always voted and the people
+who never did. At Geneva's average turnout, the model put 63.9% of
+residents somewhere in between over ten questions.
+
+There's an assumption in that last sentence. A Swiss voter can face
+several questions on one ballot day. In the city, each question is a
+separate opportunity to vote. In section 9 I'll try making turnout
+both more and less even across residents.
 
 {{figure: who-votes}}
 
-That unevenness is what delegation works with. The people who vote on
-almost everything have long records to be judged by, and the people who
-rarely vote have the most questions to hand over. In the model, how often
-you vote doesn't depend on what you think, and you vote just as often
-whatever the arrangement.
+At 50% turnout in the example city, about 23% of residents have
+less than a 10% chance of voting on any given question. Just as
+many have better than a 90% chance. For now I'm assuming that
+chance is the same on housing as it is on taxes, regardless of how
+strongly someone feels about either one.
 
-The city starts as representative democracy where you may also vote
-yourself. In each district, three residents drawn at random stand for
-election. Each voter who turns out picks the one whose views are closest to
-their own, and the winner votes their honest views on nearly every
-question. Real representatives answer to parties and donors and trade votes;
-these don't, which is generous to representative democracy. On any question
-you vote on, your ballot replaces your representative's for you. Those
-votes are the record that everything later is chosen from.
+## What stays the same?
 
-Against that starting point I compare two other ways to fill in for you
-when you don't vote: one personal proxy for everything, and one delegate
-per topic. Each is chosen two ways: from the record, by the rule in
-section 2, and with perfect information, knowing everyone's true views. The
-second is a benchmark, not something a real city could do. The gap between
-the two shows how much is lost by learning from a record.
+Suppose I let you pick a proxy and you decide to vote half as often.
+If your representation changes, how much of that do I credit to
+your choice of proxy? How much do I attribute to the votes you
+stopped casting?
 
-The measure is the one from the opening, stand-in fidelity: on the
-questions you don't vote on, how often the ballot counted for you is the one
-you'd have cast. On the questions you do vote on, your own ballot counts
-under every arrangement, so the arrangements can only differ on the ones you
-skip.
+To separate those effects, I ran each city through the same 160
+questions several times. At a given turnout level, **the same
+residents voted on the same questions** every time. I also kept
+their district representatives the same.
 
-The comparison is built to be fair. Under every arrangement, it's the same
-cities, the same residents with the same views, the same questions, the same
-people turning out for the same questions, and the same representatives.
-The only thing that changes is who stands in for you, so every difference is
-a difference in stand-ins, measured city by city.
+Each of the city's five districts has 100 residents. I based each
+district on a congressional district drawn from the 2024
+[Cooperative Election Study](https://cces.gov.harvard.edu/). The
+survey responses from that district determine where its residents'
+views tend to fall. Each new city gets its own set of districts
+and residents.
 
-Two simplifications are worth flagging now. In the model, your own ballot
-always matches you, so nobody can know more than you do about what you'd
-want; a stand-in can only be as good as agreeing with you. And every
-question is filed under exactly the right topic; section 7 drops that, with
-real questions sorted by an AI model. The rest is in the [model
-card](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md).
+I picked three residents at random in each district to run for
+office. Everyone who turned out chose the candidate closest to
+their own views. Whoever got the most votes won. Candidates told
+the truth about their views. Once elected, they voted on about 96%
+of questions and always voted according to those views. That's a
+fairly generous set of assumptions for the representatives.
+
+Residents had 400 earlier questions to build a voting record. They
+made their choices before seeing any of the 160 questions I scored.
+
+That leaves one difference I can measure directly. On a question
+you skipped, would you have been better off with your district
+representative, a personal proxy or a delegate you chose for that
+topic?
 
 <!--
 NOTES FOR BEN
@@ -127,7 +125,7 @@ Things to decide:
    electorate. That summary cites other work (Dermont 2016 and the 2016
    paper), so the text says it "sums up" the data rather than that it
    finds these shares.
-6. Figure 5 is already built (who-votes). Its caption says "as unevenly as
+6. Figure 4 is already built (who-votes). Its caption says "as unevenly as
    voters in Geneva do", which this text now explains.
 
 Where the numbers are bound (2026-12-10). Paths into
@@ -143,7 +141,7 @@ public/data/liquid-story/essay-numbers.json
   city.scored_per_topic, city.scored_questions.
 - Almost a quarter below one in ten, almost a quarter above nine in ten:
   city.rates.rare_share (0.226), city.rates.frequent_share (0.226), at the
-  thresholds Figure 5 uses (under 10%, over 90%).
+  thresholds Figure 4 uses (under 10%, over 90%).
 - Three candidates: model-city.json candidates.
 - Geneva, one in five, one in six, nearly two-thirds: turnout.geneva.none
   (0.202), .all (0.159), .some (0.640); the table is typed into the build

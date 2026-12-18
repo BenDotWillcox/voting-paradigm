@@ -1,0 +1,131 @@
+.card {
+  container-type: inline-size;
+}
+
+.body { padding-inline: 1.5rem; }
+
+/* Keep the essay's paper and water palette when the site switches themes. */
+:global(.dark) .card:global(.liquid-theme) {
+  color-scheme: dark;
+  --ice: #265774;
+  --sand: #44313d;
+  --lilac: #383464;
+  --sky: #20375d;
+  --story-page: #0c1221;
+  --story-surface: #141d2f;
+  --story-ink: #eff5ff;
+  --story-ink-2: #c7d5eb;
+  --story-muted: #aabdd7;
+  --story-grid: #3b4a63;
+  --story-axis: #8196b4;
+  --story-rule: rgb(171 199 239 / 22%);
+  --story-accent: #8fd8ec;
+}
+
+.cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 1.5rem 1.5rem 2.25rem;
+  border-bottom: 1px solid var(--story-rule);
+  background:
+    radial-gradient(ellipse at 0 0, var(--ice), transparent 60%),
+    radial-gradient(ellipse at 100% 0, var(--sand), transparent 45%),
+    radial-gradient(ellipse at 100% 100%, var(--sky), transparent 65%),
+    radial-gradient(ellipse at 0 130%, var(--lilac), transparent 50%),
+    var(--story-page);
+}
+
+.cover p {
+  max-width: calc(100% - 4.5rem);
+  text-wrap: balance;
+}
+
+.water {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  bottom: 0;
+  width: clamp(25rem, 100%, 27rem);
+  height: 7.75rem;
+  pointer-events: none;
+}
+
+.status {
+  border-radius: 999px;
+  border: 1px solid var(--story-rule);
+  background: color-mix(in srgb, var(--story-surface) 65%, transparent);
+  padding: .125rem .625rem;
+  font: 500 .75rem/1.4 var(--mono);
+  color: var(--story-accent);
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  text-wrap: balance;
+  margin-bottom: .75rem;
+  font-size: .8125rem;
+  font-weight: 550;
+}
+
+.caption span:last-child {
+  white-space: nowrap;
+  font: 500 .75rem/1.5 var(--mono);
+  color: var(--story-accent);
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: .625rem -0.5rem 0;
+  text-align: center;
+}
+
+.readings > div + div { border-left: 1px solid var(--story-rule); }
+.readings dt {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .125rem;
+  font-size: .75rem;
+  color: var(--story-ink-2);
+}
+
+.readings dd {
+  margin-top: .25rem;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  font-weight: 550;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 27rem) {
+  .water { mask-image: linear-gradient(90deg, transparent, #000 25%); }
+}
+
+@container (max-width: 23rem) {
+  .cover p { max-width: 22ch; }
+  .readings dt { flex-direction: column; font-size: .6875rem; }
+  .readings dd { font-size: 1.25rem; }
+}
+
+@container (max-width: 20rem) {
+  .cover, .body { padding-inline: 1rem; }
+  .cover h2 { font-size: 1.5rem; }
+  .water { right: -1.5rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cursor { transition: transform .55s cubic-bezier(.38, 0, .2, 1); }
+  .card[data-playing] .strand { animation: drift 5s ease-in-out infinite alternate; }
+  .card[data-playing] .water circle { animation: drift 4s ease-in-out infinite alternate; }
+  .card[data-playing] .water circle:nth-child(2n) { animation-duration: 2.8s; }
+}
+
+@keyframes drift {
+  to { transform: translate(4px, -6px); }
+}

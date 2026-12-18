@@ -1,106 +1,99 @@
-<!--
-Claude's draft, copied from drafts/10-better-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# How would you choose a delegate before your first vote?
 
-# Finding better stand-ins
+Suppose you've just moved to the city. You're trying to decide
+who to trust with your housing votes. I can show you every vote
+each of 499 potential delegates has ever cast.
 
-Every section so far has run into the same wall. Choosing from records is
-noisy, and the noise costs the per-topic choice most. So how much is it
-costing?
+Which one would you like me to recommend?
 
-The model can answer that, because it can do something no real city can: let
-everyone choose knowing exactly how everyone else would vote. I call that the
-perfect-information choice. It isn't a ceiling. Its rule for choosing is the
-same simple one, and a better rule could do better. But it's a fair
-benchmark for what a voting record leaves on the table.
+So far, the first thing I've done to answer that question is pull
+up your voting record. You don't have one.
 
-For one stand-in per topic, it leaves a lot. At 50% turnout, perfect
-information would lift one per topic from 69.0% to 78.9%, a gain of 9.9
-points. A personal proxy would gain 5.0, from 73.1% to 78.1%. Those are
-the dashed lines in Figure 7 and the hollow points in Figure 8.
-Records cost splitting twice what they cost the proxy, which is the puzzle of
-section 6 seen from the other side: with perfect information, splitting
-comes out ahead.
+At 50% turnout, **1.6% of residents** in the simulation got through
+all 400 past questions without casting a single vote. The city
+had plenty of information about their potential delegates. Neither
+of my rules for choosing by record could recommend anyone to them.
+Their votes stayed with their district representatives.
 
-The cost is largest where turnout is lowest. When residents vote on one
-question in ten, perfect information would add 13.3 points to one per topic;
-when they vote on nine in ten, 6.0. Thin records hide good stand-ins, and
-often they can't show anyone better than your representative at all. At 10%
-turnout, residents hand on fewer than half their topics; with perfect
-information, everyone but the five representatives hands on every one.
+For those residents, stand-in fidelity was **59.8%** under all
+three systems. When I gave them perfect information about how
+often they'd agree with each potential delegate and how often
+that person would vote, choosing by topic got them to **79.0%**.
 
-## Records have two sides
+## Who has the most to gain?
 
-The model chooses by comparing a candidate's ballots with yours, on the past
-questions you voted on. So a record has two sides: theirs, and yours. If you
-rarely vote, there's little to compare against, however long their record
-is.
+Quite a few more residents had a record, but a short one. Just
+over one in five voted on fewer than 40 of the 400 questions,
+including those who never voted.
 
-That's why the residents who rarely vote gain least. Those who voted on
-fewer than one past question in ten get 64.0% from one per topic at 50%
-turnout. With perfect information they'd get 78.9%, the same as everyone
-else. So records leave 14.9 points on the table for them, half as much again
-as for the city as a whole. The people records serve worst are the ones
-better information would help most.
+For that group, district representatives matched them 60.2% of the
+time. Topic delegates got them to 64.0% and a personal proxy got
+them to 69.0%. With perfect information, topic delegates reached
+78.9%.
 
-## Ways to know more
+That's a **14.9-point gap** between choosing topic delegates by
+record and choosing with perfect information. Across the whole
+city the gap was 9.9 points. The people who stood to gain the
+most from a better recommendation had given me the least to
+work with.
 
-How could people learn more about who agrees with them? Some ways the model
-can test, and some it can only point at.
+How much of that gap could I close by asking a few questions
+before you ever voted?
 
-**Wait.** Records grow. Doubling the record, from 50 past questions per
-topic to 100, lifts one per topic by 1.9 points at 50% turnout. That's
-about a fifth of what perfect information adds, and in a real city it
-would likely take years.
+Here's a place I'd borrow from the Swiss voting advice tool in
+section 2. I'd start by letting you answer a handful of past
+ballot questions. You could see how the people you're considering
+voted on those same questions. You could also tell me which of
+those votes mattered most to you.
 
-**Borrow across topics.** Judge a candidate on housing partly by how they
-vote on everything else. In this model it's the cheapest improvement, 3.4
-points, but as section 6 showed, it does it by gathering each resident's
-topics onto fewer people. It works by bundling again.
+The [preferences demo](/preferences) on this site takes a related
+approach. It tries to learn about your views from a small number
+of answers. I haven't tested how well it would do at recommending
+a delegate. I'd want to judge those recommendations on a different
+set of questions from the ones I used to make them.
 
-**Know yourself better.** If the gap is widest for people who rarely vote,
-part of the fix is on the voter's side of the record. A model of your own
-preferences, built from a few questions rather than years of ballots, could
-predict who agrees with you before you've voted on much. The [preferences
-demo](/preferences) on this site builds that kind of model. I haven't
-tested whether it would find better stand-ins.
+## What would you want to see?
 
-**Ask other people.** Delegates could publish statements of what they'd do.
-Friends and colleagues could vouch for them. Organizations could endorse
-them. A service could recommend them. None of these is in the model, and
-each could be wrong in ways a record isn't: a statement costs nothing to
-make, and an endorsement spreads whoever is already popular.
+Suppose the first name on the list comes with a note that says,
+"You agreed on 17 of the 20 housing questions you both voted on."
 
-Whatever the source, I'd hold any ranking of delegates to one test: a voter
-should be able to check it against their own record. Something like "She
-voted with you on 17 of the 20 housing questions you both voted on" can be
-checked. A score
-from a model nobody can inspect can't, and a ranking that can be steered can
-be used to steer people. Even the order of a list nudges.
+That's helpful. Now suppose you voted on 50 housing questions.
+What happened on the other 30?
 
-## The price of knowing more
+I'd want to see the **direct agreement** on those 20 shared votes
+alongside the delegate's **voting rate**. I'd also want to know
+how often I would have gotten the vote I wanted on the other 30
+after following the chain. And I'd want to open the three questions
+we disagreed on. One of them might be the reason I went looking
+for a housing delegate in the first place.
 
-Better information has a cost, and section 8 measured it. With perfect
-information, residents converge on the few people who both agree with them
-and almost never miss a vote. Votes gather: the largest single decider holds
-10.2% of the worst question at 50% turnout, against 4.9% choosing from
-records, and 37.8% at 10% turnout, nearly twice a district representative's
-20%. Anything that helps people find better stand-ins will probably also
-hand more votes to fewer of them. That's a trade to design for, with limits
-or with warnings when one person's share grows, not a reason to keep people
-uninformed.
+There are other ways to find that first name. A friend could
+recommend someone. A neighborhood association could endorse them.
+The delegate could write down what they'd like the city to do
+about housing. Each gives me a reason to look at a particular
+person before I have a record of my own.
 
-Miller's console is here, and his plain version, one stand-in you choose for
-everything, works in this model with the records a city already keeps. The
-rest of his idea, a different stand-in for each kind of question, needs
-something the model can only point at: a better way to tell who agrees with
-you on each topic. And then evidence from real people that they would use
-it.
+Whoever puts the list together has a fair amount of influence
+over whom I consider. If I sort by agreement, someone who matched
+me twice in two votes can end up ahead of someone who matched me
+17 times in 20. If I sort by voting rate, I might get a very
+reliable opponent.
+
+That's why I'd want the voter to be able to change the order,
+see what went into the estimate and compare the actual votes.
+The part I can't settle by running another city is which of those
+things people would take the time to do.
 
 <!--
 NOTES FOR BEN
+
+All short-record numbers come from public/data/liquid-story/model.json
+main.arrangements at level 0.5 (index 5). empty_record_share = 0.0156,
+empty_record_stand_in_fidelity = 0.598233 by record or representative,
+0.790177 perfect topic. light_record_share = 0.21305; matching results
+in light_record_stand_in_fidelity are 0.602136 representative, 0.639808
+topic, 0.690237 proxy, 0.789197 perfect topic. The 17 of 20 illustration
+is hypothetical. No questionnaire-based recommendation was evaluated.
 
 Things to decide:
 1. The ending reuses the opening's last line ("Miller's console is here,
@@ -118,8 +111,8 @@ Things to decide:
 5. "In a real city it would likely take years" is a judgment, not a
    number: it depends on how many ballot questions a city has. Softened
    with "likely" (open question 48).
-6. No new figure, as the outline says: the text points at Figure 7's dashed
-   lines and Figure 8's hollow points. The rare-voter and reach
+6. No new figure, as the outline says: the text points at Figure 6's dashed
+   lines and Figure 7's hollow points. The rare-voter and reach
    numbers aren't in any figure.
 7. Section 8's draft promised this section would carry the concentration
    trade through; "The price of knowing more" does.
@@ -149,7 +142,7 @@ cities; level index 0 is 10%, 5 is 50%, 9 is 90%.
   representatives don't change). "About a fifth": 1.9 of 9.9, which mixes
   the 48-city sweep with the 200-city main run.
 - 3.4: sweeps[judging.also_by_other_topics].gap.contrasts.4_minus_3 at 50%
-  (section 6's draft).
+  (section 5's draft).
 - 10.2% and 4.9%; 37.8%; 20%: perfect_representative_fallback and liquid_
   representative_fallback .largest_share_worst at 50% and 10%;
   representative.largest_share_worst (section 8's draft).

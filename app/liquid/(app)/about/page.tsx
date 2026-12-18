@@ -62,9 +62,12 @@ export default async function LiquidAboutPage() {
           A tie with the representative means no delegation.
         </p>
         <p>
-          My Representation tests the choices on a separate set of closed votes. It compares
-          only the questions you skipped. A match means the same first choice or the
-          same set of approvals. If no ballot counted for you, that’s a miss.
+          My Representation replays closed votes. Agreement measures how often the Yes or No
+          vote that counted for you matched your simulated choice on questions you skipped.
+          Voting Coverage measures how often someone cast a vote for you on those same questions.
+          Select a bar segment to see which votes came from your delegate, a proxy, someone
+          further down the chain, or your district representative. Uncast votes count as
+          misses for both measures.
         </p>
       </section>
 

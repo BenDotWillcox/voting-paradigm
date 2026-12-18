@@ -57,7 +57,7 @@ function contrastRange(model: ModelData, contrast: string, indexes: number[]): s
   });
 }
 
-/** Figure 7: stand-in fidelity across the dial, over the model's 200 cities. */
+/** Figure 6: stand-in fidelity across the dial, over the model's 200 cities. */
 export function AcrossCitiesFigure({ model, number }: { model: ModelData; number: number }) {
   const indexes = standInLevels(model);
   const levels = levelValues(model, indexes);

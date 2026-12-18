@@ -1,127 +1,123 @@
-<!--
-Claude's draft, copied from drafts/02-choosing-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# How much should you trust a voting record?
 
-# Choosing someone who votes like you
+Suppose I told you that one of your neighbors voted the same way you
+did on 22 of the last 24 housing questions. Would you give them your
+next housing vote?
 
-If you're going to choose your own stand-in, you need some way to tell who
-votes like you. In my model city the only evidence is the kind real voters
-could have: a voting record.
+Would it make a difference if I told you I'd gone through 499 voting
+records to find that neighbor?
 
-The city starts out as representative democracy where anyone can also vote
-directly. On any past question, a resident can cast their own ballot, and it
-replaces their representative's for them. Those direct votes are the record.
-There are 50 past questions on each of the eight topics, and residents vote
-on as many as they feel like: at the turnout level I quote most, the typical
-resident has voted on about 24 questions per topic, some on none at all.
-Resident 283, from the last section, has voted on 251 of the 400.
+Imagine each of those 499 people has a 65% chance of agreeing with
+you on each question. Assume each match is independent. Pick a neighbor
+at random and you'd expect to agree on about 16 of those 24 questions.
+Look through all 499 records and the best one will average 22 out of
+24, or **92%**.
 
-The rule for choosing is simple. For each candidate, count how often their
-past ballots matched yours, on the questions you voted on. Count your
-representative the same way, on the same questions. If the best candidate
-beats your representative, hand them your vote. If nobody does, it stays
-where it is. The same rule works whether you want one stand-in for
-everything, counted over your whole record, or one per topic, counted over
-that topic's questions alone. When you choose topic by topic, a topic you've
-never voted on stays with your representative. A personal proxy covers all
-eight topics, even those you haven't voted on.
+What are the chances that person agrees with you on the next question?
 
-Something close to this already exists. In Switzerland, a voting advice app
-called smartvote compares your answers to at least 35 issue questions with
-candidates' answers to the same questions, and lists the candidates closest
-to you, whatever their party. When cantons introduced it, turnout didn't
-rise, but voters split their ballots more often, picking individual
-candidates over party lists ([Benesch, Heim, Schelker and Schmid
-2023](https://doi.org/10.1086/723020)). The rule here does the same job with
-a voting record in place of a questionnaire.
+Still **65%**.
 
-Two things follow from that rule. First, the bar is your own representative,
-so it moves with how well they represent you: where they vote against you a
-lot, a decent match clears it; where they represent you well, someone has to
-do better still. Second, a candidate who rarely votes can't look much better
-than your representative, because whenever they skip a question your
-representative votes for you, and the count reflects that. So the people
-chosen by record turn out to be people who vote a lot. In the example city
-the median personal proxy votes on 97% of questions, against 49% for the
-median resident.
+I gave everyone the same odds in this example to isolate the effect of
+luck. In the simulated city, some people really do agree with you more
+often than others. But when you pick the best record out of hundreds,
+you also tend to pick someone who had a particularly good run. This is
+an example of the **winner's curse**.
 
-## The winner's curse
+I picked 24 for a reason. At 50% turnout in the example city, the
+median voting record was 24 votes for a single topic and 198 votes
+across all eight. Repeat the same thought experiment with 198 votes
+and the best record averages **75%** agreement. That's still optimistic,
+but considerably closer to 65%.
 
-There's a catch, and it's luck.
+## How residents choose
 
-Suppose you've voted on 24 housing questions, and you look through the
-records of 499 neighbors. Imagine every one of them, in truth, agrees with
-you 65% of the time. By chance alone, the best-looking of them will have
-matched you on about 22 of your 24 questions: 92%. Hand them your vote and
-you'll be disappointed. It's called the winner's curse: the winner of any
-contest judged on noisy evidence is, on average, worse than they looked.
+In Switzerland, the voting advice tool [smartvote](https://doi.org/10.1086/723020)
+asks voters and candidates the same policy questions and shows voters
+which candidates come closest to their answers. I used a similar
+approach with the answers residents had already given by voting.
 
-Your representative doesn't suffer from it. They're one fixed person, not
-the best of hundreds, so their record is as likely to flatter them as to
-undersell them. Compare the two raw numbers and you'd hand votes to lucky
-candidates over and over.
+Take resident 283 from the last section. They voted on 251 of the
+city's 400 past questions, including 34 on housing. For each potential
+housing delegate, I went back through those 34 votes. How often would
+delegating to this person have given resident 283 the same vote they
+cast themselves?
 
-So before comparing, the model pulls each estimate toward what's typical: a
-candidate's toward how often two residents usually agree on that topic,
-your representative's toward how often residents usually agree with their
-own representative. How hard to pull is learned from the city's own records,
-a method called [empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements). The more people's agreement
-genuinely varies on a topic, the less it pulls. The fewer of your own votes
-an estimate rests on, the more.
+If the candidate skipped a question, I used the district
+representative's vote. If neither voted, I counted it as a miss. A
+candidate who rarely votes has very few opportunities to improve on
+what the representative would have done anyway. In the example city,
+the median personal proxy voted on 97% of questions, compared with 49%
+for the median resident.
 
-That last part matters more than it might seem. Run the same thought
-experiment over a whole record of about 200 questions, the typical record
-across all eight topics, and the best of 499 neighbors who agree with you
-65% of the time looks like 75%, not 92%. Luck does far more damage to a
-choice made on one topic's record than to one made on everything you've
-voted on. That will come back in section 6.
+To account for luck, I adjusted each candidate's match rate toward the
+average for pairs of residents on that topic. I did the same for the
+representative using the average agreement between residents and their
+own representatives. The shorter the record, the more weight the
+average gets. The model estimates that weight from the city's voting
+records using a method called [empirical Bayes](https://github.com/BenDotWillcox/voting-paradigm/blob/main/prompts/demo-5-model.md#arrangements).
 
-## Does it work?
+Residents chose the top candidate on each topic only if the model
+predicted a better match than their district representative. If nobody
+cleared that bar, or if the resident had never voted on that topic,
+the vote stayed with the representative. A personal proxy could cover
+even those topics because residents chose one person using their
+entire voting record.
 
-The test is to compare what the record promised with what the chosen
-stand-in delivers on questions the choice never saw. In my model I can do
-that for every resident.
+For resident 283, the model estimated a **74.7%** match with the top
+housing candidate and **67.2%** with the district representative.
+That's why the housing delegate in Figure 2 looked like a good
+choice at the time. Even the personal proxy had to compete for that
+topic on the strength of those same 34 votes.
 
-At 50% turnout, the corrected records predicted that delegates chosen
-topic by topic would match residents on 75.9% of questions. On the
-scored questions, they delivered 72.0%. For the same
-residents on the same topics, their representatives' records promised 60.1%
-and delivered 60.0%.
+## How well did those estimates hold up?
+
+I set aside 20 new questions per topic in each of the 200 cities.
+For each topic a resident delegated, I checked the prediction against
+all 20 questions, including those the resident answered. For this test,
+if a delegate skipped a question, the district representative filled in.
+
+At 50% turnout, the model predicted that topic delegates would match
+residents on **75.9%** of questions. They matched on **72.0%**. For
+the same residents on the same topics, the model predicted **60.1%**
+for district representatives. They matched on **60.0%**.
 
 {{figure: record-promise}}
 
-So the correction doesn't take out all the luck. Chosen delegates still fall
-about 4 points short of what their records promised. But they deliver about
-12 points more than the representatives they replaced. For a personal proxy,
-whose estimate rests on eight times the evidence, the shortfall is about 2
-points: promised 76.8%, delivered 74.5%.
+The topic delegates fell about **four percentage points short** of
+what their records suggested. They still beat the representatives they
+replaced by **12 points**. The estimates for personal proxies were
+closer, with 76.8% agreement predicted and 74.5% measured.
 
-As turnout rises from 10% to 90%, agreement with delegates chosen topic
-by topic rises from 65.7% to 75.7%. The estimates rise even faster, so
-the shortfall grows from 2.8 to 5.7 points. The personal proxy's shortfall
-stays between 2 and 2.4 points.
+One reason to expect a more accurate estimate for the representative
+is that the district had already elected that person. I didn't search
+hundreds of records for the representative who agreed most often with
+each resident.
 
-The example city suggests why. When few people vote,
-most candidates' records are mostly their representative's ballots, so few
-of them stand out: for the typical topic a resident hands on, 3 candidates
-would truly deliver within three points of the best. When most people
-vote, 16 would, and the more near-ties there are at the top, the more the
-winner is simply the luckiest of them. Meanwhile the correction pulls less.
-It's tuned to how much agreement varies across the whole city, and that
-widens as more people cast their own ballots, so it counts what's typical
-as worth about 22 past questions at 10% turnout but only 12 at 90%. The
-proxy escapes this, because its record pools all eight topics: with that
-much evidence on each person, near-ties are rarely settled by luck.
+How much did adjusting for luck help? To answer that, I'd need to
+compare these choices with the ones residents would have made using
+the raw records alone.
 
-In these cities, choosing by the corrected records gave residents a closer
-match on average than keeping their representatives. This comparison
-doesn't tell us how much the correction itself helped. What makes the
-choice possible is a record of your own and a way to compare it with
-other people's. That's the first piece of machinery liquid
-democracy needs. The second is what happens when the person you chose
-doesn't vote.
+Try moving turnout from 10% to 90% in Figure 3. Agreement with topic
+delegates rises from 65.7% to 75.7%. The estimates rise even faster.
+By the time turnout reaches 90%, the model overestimates agreement by
+5.7 points, up from 2.8.
+
+One clue comes from the example city. For each topic someone delegated,
+I counted how many candidates came within three percentage points of
+the best match, using what I knew about their views and voting rates.
+The median rose from 3 candidates at 10% turnout to 16 at 90%.
+Higher turnout gives residents more votes to compare. It also puts
+more candidates close enough to the top for a few lucky matches to
+decide who gets picked.
+
+For Figure 3, I used your district representative's vote whenever
+your delegate skipped a question. When I count the city's votes,
+there's one more thing to check. Did your delegate choose a
+delegate of their own?
+
+I follow that chain until I reach someone who votes. If nobody
+does, your own district representative gets the vote. I'll come
+back to why I chose that rule in section 7.
 
 <!--
 NOTES FOR BEN
@@ -129,9 +125,11 @@ NOTES FOR BEN
 Things to decide:
 1. Figure 3 compares each choice with its own matched representatives.
    The panels share a turnout control. The differences use unrounded means.
-2. The "## The winner's curse" and "## Does it work?" sub-headings are
-   optional. They break up a section that has two ideas; delete them if the
-   section reads fine without.
+2. Resident 283's housing choice uses public/data/liquid-story/model-city.json,
+   by_level["0.5"].votes. Housing is topic index 4. record[283][4] is 34.
+   Under estimate.liquid_representative_fallback, candidate[283][4] is
+   747 and representative[283][4] is 672 (thousandths). These estimates
+   include the fallback. Figure 2 compares direct agreement on new questions.
 3. The 24-question thought experiment is a back-of-envelope binomial
    (independent candidates, all truly at 65%), not a model result. The text
    says "imagine" and "by chance alone"; keep that framing.
@@ -159,7 +157,7 @@ Things to decide:
    top. The proxy escapes it because its estimate pools eight topics: with
    that much evidence per pair, near-ties are rarely decided by luck.
    Judging per topic but borrowing from other topics (the judging sweep,
-   section 6) is one way to sharpen it. If you want this in the essay, it
+   section 5) is one way to sharpen it. If you want this in the essay, it
    needs to go into the generated data first.
 5. smartvote: added as a paragraph after the rule. Source: Christine
    Benesch, Rino Heim, Mark Schelker and Lukas Schmid, "Do Voting Advice

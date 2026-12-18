@@ -29,12 +29,14 @@ for recommendations and hypothetical replays without changing closed results.
 from __future__ import annotations
 
 import json
+import os
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
+from tempfile import gettempdir
 from threading import Lock
 from time import monotonic
 from typing import Literal, Protocol
@@ -72,8 +74,6 @@ from delegation import (
 )
 from delegation.advice import Advice, Candidate, rank_candidates
 from delegation.ballots import (
-    METHODS,
-    BallotType,
     InvalidChoiceError,
     ballot_for,
     choice_on,
@@ -121,7 +121,7 @@ from delegation.simulate import (
     person_utilities,
     simulate_network,
 )
-from voting import DEFAULT_TIEBREAK_SEED, ElectionResult, IRVResult, random_tiebreak
+from voting import DEFAULT_TIEBREAK_SEED, ElectionResult, random_tiebreak
 
 from ..schemas.delegation import (
     CityVoteDistrictSchema,
@@ -140,6 +140,7 @@ from ..schemas.delegation import (
     ChainLengthSchema,
     ComparisonBallotSchema,
     CityDeciderSchema,
+    CityDecisionSchema,
     CityHistorySchema,
     CityPaperSchema,
     CityQuestionSchema,
@@ -180,7 +181,6 @@ from ..schemas.delegation import (
     RecordSchema,
     ResolveRequest,
     ResolveResponse,
-    RoundSchema,
     ScenarioResponse,
     ArrangementLiteral,
     ScorecardCandidateSchema,
@@ -201,7 +201,9 @@ from ..schemas.delegation import (
     TraceResponse,
     TraceRoutingSchema,
     TraceScoreSchema,
+    TraceStepSchema,
     TraceSweepSchema,
+    TraceTopicSchema,
     TraceViewerSchema,
     ValidateRequest,
     ValidateResponse,
@@ -276,13 +278,25 @@ def _simulation() -> Simulation:
     )
 
 
-@lru_cache(maxsize=1)
-def default_stores() -> RuntimeStores:
-    """Recorded judgments for viewer-written categories, under the git-ignored cache."""
+def _cache_directory() -> Path:
     from delegation.jev import read_setting
 
     configured = read_setting(CACHE_DIR_VARIABLE, ENV_FILE)
-    directory = Path(configured) if configured else REPO_ROOT / ".cache" / "delegation"
+    if configured:
+        return Path(configured)
+    # The deployed code is read-only. This cache and its counters are local
+    # to each running instance, so the provider's account cap still matters.
+    if os.environ.get("VERCEL") == "1":
+        return Path(gettempdir()) / "delegation"
+    return REPO_ROOT / ".cache" / "delegation"
+
+
+@lru_cache(maxsize=1)
+def default_stores() -> RuntimeStores:
+    """Recorded judgments for viewer-written categories."""
+    from delegation.jev import read_setting
+
+    directory = _cache_directory()
     cap = read_setting(DAILY_CAP_VARIABLE, ENV_FILE)
     measures = read_setting(MEASURE_CAP_VARIABLE, ENV_FILE)
     history = read_setting(HISTORY_CAP_VARIABLE, ENV_FILE)
@@ -504,7 +518,7 @@ def _question_schema(measure: Measure) -> QuestionSchema:
         title=question.title,
         summary=question.summary,
         ballot_type=measure.ballot_type,
-        method=_method(measure.ballot_type),
+        method="plurality",
         wording=measure.wording,
         fiscal=measure.fiscal,
         placed_by=measure.placed_by,
@@ -512,7 +526,7 @@ def _question_schema(measure: Measure) -> QuestionSchema:
         argument_against=measure.argument_against,
         site=list(site) if site is not None else None,
         options=[
-            OptionSchema(id=o.id, name=o.name, note=measure.option_notes.get(o.id))
+            OptionSchema(id=o.id, name=o.name)
             for o in question.options
         ],
     )
@@ -609,6 +623,7 @@ def scenario_response(live: bool, live_measures: bool) -> ScenarioResponse:
         seed=simulation.config.seed,
         threshold=scenario.threshold,
         viewer=VIEWER,
+        viewer_representative=_election().elected,
         live_judgments=live,
         live_measures=live_measures,
         jurisdictions=[
@@ -1186,31 +1201,11 @@ def category_history_response(
 # ---------------------------------------------------------------------------
 
 
-def _method(ballot_type: BallotType) -> Literal["plurality", "irv", "approval"]:
-    method = METHODS[ballot_type]
-    assert method in ("plurality", "irv", "approval")
-    return method  # type: ignore[return-value]
-
-
-def _tally(result: ElectionResult, ballot_type: BallotType) -> TallySchema:
-    rounds = (
-        [
-            RoundSchema(
-                round=entry.round_number,
-                counts=entry.vote_counts,
-                eliminated=entry.eliminated,
-                exhausted=entry.exhausted_ballots,
-            )
-            for entry in result.rounds
-        ]
-        if isinstance(result, IRVResult)
-        else []
-    )
+def _tally(result: ElectionResult) -> TallySchema:
     return TallySchema(
-        method=_method(ballot_type),
+        method="plurality",
         winners=result.winners,
-        counts=rounds[0].counts if rounds else result.vote_counts,
-        rounds=rounds,
+        counts=result.vote_counts,
         abstentions=result.abstentions,
         total_ballots=result.total_ballots,
         tiebreak_applied=result.tiebreak_applied,
@@ -1249,8 +1244,16 @@ def _metrics(
 
 
 @dataclass(frozen=True)
+class _RepresentativeBaseline:
+    """Closed question with personal ballots held fixed and delegation removed."""
+
+    votes: Mapping[str, FinalVote]
+    tally: ElectionResult
+
+
+@dataclass(frozen=True)
 class _Resolved:
-    """One question, resolved and counted both ways."""
+    """One question, including the representative comparison after it closes."""
 
     measure: Measure
     voters: frozenset[str]
@@ -1261,6 +1264,7 @@ class _Resolved:
     pending: Mapping[str, int]
     delegated: ElectionResult
     direct: ElectionResult
+    baseline: _RepresentativeBaseline | None
 
     @property
     def question(self) -> Question:
@@ -1421,10 +1425,25 @@ def _resolve_paper(
                 measure.ballot_type, question.options, ballots, random_tiebreak(tiebreak_seed)
             )
 
+        baseline = None
+        if not entry.is_open:
+            # An empty proxy map turns off all handoffs, including topics.
+            # Reuse the original ballots and office attendance, so the only
+            # difference is who speaks for residents who didn't vote.
+            without_delegates = resolve_question(
+                network, question.id, voters, {}, threshold=threshold,
+                direct_voters=cast_by, proxies={},
+            )
+            represented = record.decisions(without_delegates)
+            baseline = _RepresentativeBaseline(
+                represented, tally({voter: vote.choice for voter, vote in represented.items()})
+            )
+
         resolved.append(_Resolved(
             measure, voters, resolution, record, votes, pending,
             tally({voter: vote.choice for voter, vote in votes.items()}),
             tally(record.cast),
+            baseline,
         ))
     return resolved
 
@@ -1519,8 +1538,9 @@ def _question_result(network: Network, resolved: _Resolved, is_open: bool) -> Qu
         title=resolved.question.title,
         ballot_type=resolved.measure.ballot_type,
         cast_so_far=len(resolved.cast),
-        delegated=_tally(resolved.delegated, resolved.measure.ballot_type),
-        direct=_tally(resolved.direct, resolved.measure.ballot_type),
+        delegated=_tally(resolved.delegated),
+        direct=_tally(resolved.direct),
+        representative_tally=_tally(resolved.baseline.tally) if resolved.baseline else None,
         winner_changed=winners_differ(resolved.direct, resolved.delegated),
         metrics=_metrics(resolved.resolution, resolved.votes),
         receipt=_receipt(network, resolved),
@@ -1763,77 +1783,114 @@ def _changes_for(person: str) -> list[DelegationChangeSchema]:
 CITY_DECIDERS = 12
 
 
+def _city_question(paper: ScenarioPaper, resolved: _Resolved) -> CityQuestionSchema:
+    """Use the same resident ballots for the three tallies, the map and the rankings."""
+    voters = len(resolved.voters)
+    delegated, direct = resolved.delegated, resolved.direct
+    baseline = resolved.baseline
+    assert baseline is not None
+    representative = baseline.tally
+    cast = delegated.total_ballots - delegated.abstentions
+    cast_direct = direct.total_ballots - direct.abstentions
+    cast_representative = representative.total_ballots - representative.abstentions
+    routes: Counter[str] = Counter()
+    supplied: dict[str, Counter[str]] = {}
+    flipped = newly_cast = delegated_yes = 0
+    for voter, vote in resolved.votes.items():
+        if vote.choice is None:
+            continue
+        routes[vote.how] += 1
+        # An officeholder can also have a vote of their own supplied
+        # by their office. Only count votes for *others* in rankings.
+        if voter != vote.person:
+            supplied.setdefault(vote.person, Counter())[vote.how] += 1
+        if vote.how == "delegated" and vote.choice == ["yes"]:
+            delegated_yes += 1
+        previous = baseline.votes[voter].choice
+        if previous is None:
+            newly_cast += 1
+        elif previous != vote.choice:
+            flipped += 1
+
+    representative_peak = max(decision_weights(baseline.votes).values(), default=0)
+    metrics = _metrics(resolved.resolution, resolved.votes)
+    liquid_yes = delegated.vote_counts.get("yes", 0)
+    return CityQuestionSchema(
+        ballot_paper=paper.id,
+        paper_title=paper.title,
+        jurisdiction=paper.paper.jurisdiction,
+        closed_days_ago=-paper.closes_in_days,
+        question_id=resolved.question.id,
+        label=resolved.measure.label,
+        kind=resolved.measure.kind,
+        title=resolved.question.title,
+        ballot_type=resolved.measure.ballot_type,
+        has_site=any(
+            drawn.site is not None
+            for drawn in resolved.measure.support.options.values()
+        ),
+        voters=voters,
+        cast_delegated=cast,
+        cast_direct=cast_direct,
+        cast_representative=cast_representative,
+        direct_yes=direct.vote_counts.get("yes", 0),
+        representative_yes=representative.vote_counts.get("yes", 0),
+        liquid_yes=liquid_yes,
+        delegated_count=routes["delegated"],
+        delegated_yes=delegated_yes,
+        representative_count=routes["representative"],
+        flipped_votes=flipped,
+        newly_cast=newly_cast,
+        direct_largest_share=round(1 / voters, 4) if cast_direct else 0.0,
+        representative_largest_share=round(representative_peak / voters, 4),
+        decisions=[
+            CityDecisionSchema(
+                person=person,
+                delegated=counts["delegated"],
+                representative=counts["representative"],
+            )
+            for person, counts in sorted(supplied.items())
+        ],
+        delegated_share=metrics.delegated_share,
+        representative_share=metrics.representative_share,
+        largest_share=metrics.largest_share,
+        largest_resolver=metrics.largest_resolver,
+        gini=metrics.gini,
+        winners=delegated.winners,
+        direct_winners=direct.winners,
+        representative_winners=representative.winners,
+        winner_changed=winners_differ(direct, delegated),
+        support=round(liquid_yes / cast, 4) if cast else None,
+    )
+
+
 @lru_cache(maxsize=1)
 def city_response() -> CityResponse:
     """
-    Every closed question at a glance: turnout with and without delegation,
-    how much of the vote was delegated and to how few, and whether the
-    result changed. Read from the closed ballot papers only, so it never
-    changes.
+    Compare personal ballots alone, district fallback and liquid democracy.
+    All three use the same voters and personal ballots from each closed paper.
     """
     scenario = _scenario()
     # Aggregate counts before rounding shares. Small changes in turnout
     # around a loop can otherwise shift the reported city total.
-    city_counts: Counter[str] = Counter()
     questions: list[CityQuestionSchema] = []
     papers: list[CityPaperSchema] = []
-    decided: dict[str, int] = {}
-    held_on: dict[str, int] = {}
+    decided: Counter[str] = Counter()
+    held_on: Counter[str] = Counter()
     share_of: dict[str, float] = {}
 
     for paper in scenario.closed_papers:
-        paper_counts: Counter[str] = Counter()
         rows: list[CityQuestionSchema] = []
         for resolved in _history()[paper.id]:
-            resolution = resolved.resolution
-            voters = len(resolved.voters)
-            delegated, direct = resolved.delegated, resolved.direct
-            cast = delegated.total_ballots - delegated.abstentions
+            row = _city_question(paper, resolved)
+            rows.append(row)
             weights = decision_weights(resolved.votes)
-            for person, weight in weights.items():
-                own = resolved.votes.get(person)
-                others = weight - int(own is not None and own.person == person and own.choice is not None)
-                if others > 0:
-                    decided[person] = decided.get(person, 0) + others
-                    held_on[person] = held_on.get(person, 0) + 1
-                    share_of[person] = max(share_of.get(person, 0.0), weight / voters)
-            paper_counts.update(vote.how for vote in resolved.votes.values())
-            metrics = _metrics(resolution, resolved.votes)
-            yes = (
-                delegated.vote_counts.get("yes", 0) / cast
-                if resolved.measure.ballot_type == "single_choice" and cast
-                else None
-            )
-            rows.append(
-                CityQuestionSchema(
-                    ballot_paper=paper.id,
-                    paper_title=paper.title,
-                    jurisdiction=paper.paper.jurisdiction,
-                    closed_days_ago=-paper.closes_in_days,
-                    question_id=resolved.question.id,
-                    label=resolved.measure.label,
-                    kind=resolved.measure.kind,
-                    title=resolved.question.title,
-                    ballot_type=resolved.measure.ballot_type,
-                    has_site=any(
-                        drawn.site is not None
-                        for drawn in resolved.measure.support.options.values()
-                    ),
-                    voters=voters,
-                    cast_delegated=cast,
-                    cast_direct=direct.total_ballots - direct.abstentions,
-                    delegated_share=metrics.delegated_share,
-                    representative_share=metrics.representative_share,
-                    largest_share=metrics.largest_share,
-                    largest_resolver=metrics.largest_resolver,
-                    gini=metrics.gini,
-                    winners=delegated.winners,
-                    direct_winners=direct.winners,
-                    winner_changed=winners_differ(direct, delegated),
-                    support=round(yes, 4) if yes is not None else None,
-                )
-            )
-        city_counts.update(paper_counts)
+            for decision in row.decisions:
+                person = decision.person
+                decided[person] += decision.delegated + decision.representative
+                held_on[person] += 1
+                share_of[person] = max(share_of.get(person, 0.0), weights[person] / row.voters)
+
         issued = sum(row.voters for row in rows)
         papers.append(
             CityPaperSchema(
@@ -1844,8 +1901,10 @@ def city_response() -> CityResponse:
                 questions=len(rows),
                 turnout_delegated=round(sum(r.cast_delegated for r in rows) / issued, 4),
                 turnout_direct=round(sum(r.cast_direct for r in rows) / issued, 4),
-                delegated_share=round(paper_counts["delegated"] / issued, 4),
-                representative_share=round(paper_counts["representative"] / issued, 4),
+                delegated_share=round(sum(r.delegated_count for r in rows) / issued, 4),
+                representative_share=round(
+                    sum(r.representative_count for r in rows) / issued, 4
+                ),
                 largest_share=max(row.largest_share for row in rows),
                 changed=sum(row.winner_changed for row in rows),
             )
@@ -1864,8 +1923,10 @@ def city_response() -> CityResponse:
                 sum(row.cast_delegated for row in questions) / issued, 4
             ),
             turnout_direct=round(sum(row.cast_direct for row in questions) / issued, 4),
-            delegated_share=round(city_counts["delegated"] / issued, 4),
-            representative_share=round(city_counts["representative"] / issued, 4),
+            delegated_share=round(sum(r.delegated_count for r in questions) / issued, 4),
+            representative_share=round(
+                sum(r.representative_count for r in questions) / issued, 4
+            ),
             largest_share=heaviest.largest_share,
             largest_resolver=heaviest.largest_resolver,
         ),
@@ -1909,8 +1970,38 @@ def _viewer_trace(
     )
 
 
+def _trace_steps(
+    network: Network,
+    resolution: QuestionResolution,
+    scores: Mapping[CategoryId, float] | None,
+) -> list[TraceStepSchema]:
+    """Explain each distinct decision, even when the path closes a loop."""
+    trace = resolution.traces.get(VIEWER)
+    if trace is None:
+        return []
+    steps = []
+    for person in dict.fromkeys(trace.path):
+        decision = resolution.decisions[person]
+        # Direct voters bypass matching. Use the recorded scores for all
+        # their topics too, so one can see what their ballot overrode.
+        topics = [] if scores is None else [
+            TraceTopicSchema(category=link.category, probability=scores.get(link.category))
+            for link in network.delegations_of(person)
+        ]
+        steps.append(TraceStepSchema(
+            person=person,
+            category=network.categories[decision.category].text if decision.category else None,
+            set_aside=[network.categories[c].text for c in decision.set_aside],
+            topics=topics,
+        ))
+    return steps
+
+
 def _trace_routing(
-    network: Network, resolution: QuestionResolution, record: BallotRecord | None
+    network: Network,
+    resolution: QuestionResolution,
+    record: BallotRecord | None,
+    scores: Mapping[CategoryId, float] | None,
 ) -> TraceRoutingSchema:
     """Apply the live count and compare the two alternatives on the same votes."""
     voters = len(resolution.voters)
@@ -1982,6 +2073,7 @@ def _trace_routing(
             for reason, votes in sorted(kept.items(), key=lambda item: (-item[1], item[0]))
         ],
         viewer=_viewer_trace(network, resolution, record) if VIEWER in resolution.traces else None,
+        steps=_trace_steps(network, resolution, scores),
     )
 
 
@@ -2070,6 +2162,7 @@ def trace_response(
             stores.judgments,
             model=scenario.model,
             source=None if limited else source,
+            stop_on_failure=True,
         )
         if report.fetched:
             origin = "fetched"
@@ -2104,15 +2197,23 @@ def trace_response(
         key=lambda category: (-scored.get(category.id, -1.0), category.text)
     )
 
+    # Reuse the same answers for every threshold. Changing the slider can
+    # replay the entire trace locally, including for newly scored drafts.
+    topic_scores = scored if proxies is None else None
     current = resolve_at(request.threshold)
-    routing = _trace_routing(network, current, record)
+    routing = _trace_routing(network, current, record, topic_scores)
     sweep: list[TraceSweepSchema] = []
     for threshold in TRACE_SWEEP:
-        # Scores and thresholds have no effect on a proxy chain.
-        trial = current if proxies is not None or threshold == request.threshold else resolve_at(threshold)
-        metrics = routing.metrics if trial is current else _metrics(
-            trial, record.decisions(trial) if record else None
-        )
+        if threshold == request.threshold:
+            trial, replay = current, routing
+        elif proxies is not None:
+            # Changing the threshold has no effect on a proxy chain.
+            trial = current
+            replay = routing.model_copy(update={"threshold": threshold})
+        else:
+            trial = resolve_at(threshold)
+            replay = _trace_routing(network, trial, record, topic_scores)
+        metrics = replay.metrics
         handed = sum(
             trial.decisions[voter].delegate is not None
             and (not record or voter not in record.abstentions)
@@ -2120,6 +2221,7 @@ def trace_response(
         )
         sweep.append(
             TraceSweepSchema(
+                routing=replay,
                 threshold=threshold,
                 reached_share=metrics.delegated_share if record else 0.0,
                 delegated_share=round(handed / len(voters), 4) if voters else 0.0,
@@ -2165,16 +2267,9 @@ def trace_response(
 # ---------------------------------------------------------------------------
 
 
-def _agrees(
-    ballot_type: BallotType, own: Sequence[str], other: Sequence[str] | None
-) -> bool | None:
-    """Whether a delegate's choice matches the account's own: the same first
-    choice, or for approvals the same set."""
-    if other is None:
-        return None
-    if ballot_type == "approval":
-        return set(own) == set(other)
-    return list(own[:1]) == list(other[:1])
+def _agrees(own: Sequence[str], other: Sequence[str] | None) -> bool | None:
+    """Compare the two yes/no choices, keeping an uncast ballot distinct."""
+    return None if other is None else own[0] == other[0]
 
 
 def _preview_sides(
@@ -2286,7 +2381,7 @@ def backtest_response(
                 vote = resolved.record.decide(trace)
                 decision = resolution.decisions[VIEWER]
                 proxy = decision.delegate if proxies is not None else None
-                agrees = _agrees(measure.ballot_type, own, vote.choice)
+                agrees = _agrees(own, vote.choice)
                 summary = summaries[index]
                 if vote.how in ("delegated", "representative"):
                     summary[vote.how] += 1
@@ -2559,8 +2654,9 @@ def scorecard_response(
                 office = resolved.record.office[election.elected]
                 outcomes["representative"] = ScorecardOutcomeSchema(
                     person=election.elected,
+                    chain=[VIEWER],
                     choice=office,
-                    agrees=_agrees(measure.ballot_type, own, office),
+                    agrees=_agrees(own, office),
                     via_representative=True,
                     category=None,
                 )
@@ -2580,12 +2676,14 @@ def scorecard_response(
                 ))
                 if voted:
                     continue
-                vote = resolved.record.decide(resolution.traces[VIEWER])
+                trace = resolution.traces[VIEWER]
+                vote = resolved.record.decide(trace)
                 category = resolution.decisions[VIEWER].category
                 outcomes[name] = ScorecardOutcomeSchema(
                     person=vote.person,
+                    chain=list(trace.path),
                     choice=vote.choice,
-                    agrees=_agrees(measure.ballot_type, own, vote.choice),
+                    agrees=_agrees(own, vote.choice),
                     via_representative=vote.representative is not None,
                     category=links.categories[category].text if category else None,
                 )
@@ -2670,13 +2768,20 @@ def city_vote_response(question_id: str) -> CityVoteResponse:
 
     residents: list[CityVoteResidentSchema] = []
     districts: dict[str, CityVoteDistrictSchema] = {}
+    assert resolved.baseline is not None
     for person in sorted(resolved.voters):
         vote = resolved.votes[person]
         choice = vote.choice
+        # The shared voting engine returns option IDs. Enforce this demo's
+        # narrower Yes/No schema on both the historical and fallback ballots.
         residents.append(
-            CityVoteResidentSchema(
-                person=person, how=vote.how, resolver=vote.person, choice=choice
-            )
+            CityVoteResidentSchema.model_validate({
+                "person": person,
+                "how": vote.how,
+                "resolver": vote.person,
+                "choice": choice,
+                "representative_choice": resolved.baseline.votes[person].choice,
+            })
         )
         home = _home(network, person)
         if home is None:
@@ -2694,19 +2799,12 @@ def city_vote_response(question_id: str) -> CityVoteResponse:
         if choice is None:
             continue
         district.counted += 1
-        for option in choice if measure.ballot_type == "approval" else choice[:1]:
-            district.by_option[option] += 1
+        district.by_option[choice[0]] += 1
 
-    names = {option.id: option.name for option in question.options}
-    sites = [
-        CityVoteSiteSchema(
-            option=option_id,
-            name=names[option_id] if len(question.options) > 2 else question.title,
-            location=list(drawn.site),
-        )
-        for option_id, drawn in measure.support.options.items()
-        if drawn.site is not None and option_id in names
-    ]
+    sites = (
+        [CityVoteSiteSchema(option="yes", name=question.title, location=list(measure.site))]
+        if measure.site is not None else []
+    )
     return CityVoteResponse(
         question_id=question.id,
         label=measure.label,
@@ -2715,7 +2813,7 @@ def city_vote_response(question_id: str) -> CityVoteResponse:
         jurisdiction=paper.paper.jurisdiction,
         closed_days_ago=-paper.closes_in_days,
         options=[
-            OptionSchema(id=o.id, name=o.name, note=measure.option_notes.get(o.id))
+            OptionSchema(id=o.id, name=o.name)
             for o in question.options
         ],
         winners=resolved.delegated.winners,
