@@ -1,91 +1,109 @@
-<!--
-Claude's draft, copied from drafts/09-sweeps-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# Which assumptions matter most?
 
-# What the result depends on
+I started with a city where everyone is willing to serve as a
+delegate, every question falls neatly under one topic and a voter
+will switch to a stranger for the slightest improvement in their
+estimated match.
 
-A model is only as good as its assumptions, and every number so far rests on
-one set of them. So I changed each assumption, one at a time: how long a
-record people have, how unevenly they vote, how their views hang together,
-how big the city is, whether they vote mostly on topics they care about, how
-often the router errs, how much better a stranger must look before people
-leave their representative, how candidates are judged, and who is willing to
-serve. That's 20 variations in all, each run on 48 of the cities across the
-whole turnout dial. Figure 14 shows every one, including the ones that are
-bad for liquid democracy.
+I wouldn't count on any of those things being true.
 
-At every turnout level in every variation, choosing one stand-in per topic
-with the representative as backup beats representative democracy with
-direct voting on average. The smallest lead is 1.0 point, with only 10 past
-questions per topic and residents voting on one question in ten. Even
-there the middle 95% of cities are ahead. The personal proxy also leads at every
-turnout level in the seven variations where I tested it. What changes is
-the size of the lead.
+I went back to the same 48 cities and changed one assumption at a
+time. Some of those comparisons have come up already. Figure 14
+puts all 20 variations in one place.
+
+**Topic delegates beat district representatives on average in all
+20 variations.** That held at every turnout level I tested from 10%
+to 90%. Residents could vote directly in both cases, and their
+representatives still covered them if nobody in the chain voted.
+The personal proxy also beat the representative in all seven
+variations where I tested it.
+
+How much better depended quite a bit on the city.
 
 {{figure: sweeps-explorer}}
 
-## What moves it most: the record
+## How much of a record does the city need?
 
-The largest drop at 50% turnout comes from shortening voting records.
-With 10 past questions per topic instead of the main run's 50, the lead
-for one per topic falls by 4.7 points. With 100, it grows by 1.9 points.
-A personal proxy pools the whole record and holds up far better on short
-records. With 10 questions per topic it still leads by 9.0 points, where
-one per topic leads by 4.1. That's section 6's luck again.
+The smallest gain came with only ten past questions per topic and
+10% turnout. That's about one vote per topic to choose a delegate
+with. Even there, stand-in fidelity improved by **1.0 percentage
+point** on average. The middle 95% of cities gained between 0.3
+and 1.9 points.
 
-How unevenly people vote matters in a way I didn't expect. The main run is
-as uneven as Geneva. In a more even city, the lead grows by 3.0 points at 50%
-turnout; in a less even one, it shrinks by 1.1. So liquid democracy
-probably doesn't need a class of frequent voters to stand in for rare ones,
-and probably does better when everyone has some record to choose with. Rare
-voters are the residents
-who gain least: in the main run, those who voted on fewer than one past
-question in ten get 64.0% from one per topic against 60.2% from their
-representative, a gain of 3.8 points against 8.8 across everyone. A more
-even city has fewer of them. It also gathers votes more at low turnout: the
-worst question at 10% turnout is 12.6 points more concentrated than in the
-same cities run as unevenly as Geneva.
+At 50% turnout, select **Record length** in Figure 14. With ten
+past questions per topic, choosing topic delegates gained 4.1 points
+over the district representative. With 50 questions it gained 8.8
+points and with 100 it gained 10.8. A personal proxy already gained
+9.0 points with the shortest record.
 
-If people vote mostly on the topics they care about, they delegate exactly
-where their own record is thinnest. That costs 0.8 points with a moderate
-pull toward favorite topics and 2.3 with a strong one.
+## Does it matter who shows up?
 
-## What it costs to be careful
+In section 3 I imagined two cities with the same turnout. In one
+city, everyone voted half the time. In the other, half the residents
+never voted.
 
-People may not leave a representative they know for a stranger who looks
-only slightly better. If a stand-in must look 10 points better before anyone
-switches, the lead falls by 1.7 points. The share of questions where
-someone else's vote reaches a resident or their own vote loops back
-falls by 12.2 points, to 16.8%. A 5-point margin, or a margin of
-each resident's own anywhere from 0 to 10, costs about half a point.
+I tried a less extreme version of that comparison. At 50% turnout,
+making residents' voting rates more similar to each other increased
+the advantage of topic delegates by 3.0 points relative to the
+Geneva pattern. Spreading the rates farther apart reduced it by 1.1.
 
-If only a fifth of residents publish their records and can be chosen, the
-lead hardly moves, 0.4 points less, though votes gather more (section 8).
-And routing errors at the rates the router test measured cost 0.6 points,
-1.8 at three times those rates (section 7).
+One possible explanation is that turnout matters on both sides of
+a delegation. Someone who votes on almost everything makes an
+attractive delegate. But if total turnout is fixed, the more votes
+that person casts, the fewer votes everyone else has to build a
+record of their own.
 
-## What barely moves it
+You can have the same problem within a single person's record. Say
+I vote on every housing question because I follow local development
+closely. I leave taxes to somebody else. Which of those two topics
+do I have the better record to choose a delegate on?
 
-At 50% turnout, changing city size moves the lead by about half a point
-or less. It has a bigger effect on concentration, as section 8 showed.
+When I let residents vote more often on topics they cared about,
+keeping their overall voting rates the same, the advantage of topic
+delegates fell by 0.8 points. With a stronger preference for voting
+on their favorite topics, it fell by 2.3.
 
-The three synthetic populations in section 6 all give one per topic a
-lead about two and a half points smaller than the survey fit does. Within
-those populations the lead barely changes. It stays within 0.1 points
-whether views line up on one axis, line up more tightly, or fall into two
-blocks. When views come apart, the personal proxy loses about a point of
-agreement. That's why splitting looks relatively better in section 6.
-One per topic itself stays put, and so do representatives. That fits
-sections 5 and 6, where choosing your own stand-in explains most of the gain.
+## How much better would someone have to look?
 
-So the result is robust in direction and sensitive in size, and what it's
-most sensitive to is information: how much of a record people have to choose
-with. Which raises the obvious question.
+Remember resident 283's housing choice? The model estimated a
+74.7% match with the delegate and 67.2% with the representative.
+That's a 7.5-point difference. Would that be enough to persuade
+you to switch?
+
+Select **Trust margin** in Figure 14. If everyone required a
+five-point advantage, the gain from topic delegates fell by just
+0.4 points at 50% turnout. A ten-point requirement would have kept
+resident 283's housing vote with the representative. Across the
+48 cities it reduced the gain by 1.7 points.
+
+It also changed how often people had a vote to consider on someone
+else's behalf. On the measure from section 8, which also counts
+loops, the share fell from 29.0% to 16.8% in those same cities.
+
+## How many people do I need to choose from?
+
+Cutting the list of willing delegates to a fifth of the city cost
+just 0.4 points at 50% turnout. Changing the population from 500
+to either 200 or 1,000 moved the advantage by about half a point
+or less.
+
+City size mattered a good deal more for how many votes one person
+could decide. In a city of 200 at 10% turnout, the largest share
+averaged 43.5% on the most concentrated question. I kept districts
+at 100 residents, so a single representative in that city could
+already speak for half the population.
+
+Given the choice between showing a voter hundreds more candidates
+and learning a little more about the voter, these results make me
+want to try the second one.
 
 <!--
 NOTES FOR BEN
+
+At 50%, the 48-city baseline for overhead is 0.167861 + 0.1220,
+using trust_margin.10_points own and gap. The 10% turnout interval for
+ten questions per topic is 0.003301 to 0.019193 (4_minus_3). City size
+200 at 10% gives 0.435 for largest_share_worst, formerly in section 8.
 
 Answered 2026-12-11: the even-turnout explanation is softened to
 "probably" (open question 42), since the sweep doesn't report rare voters;
@@ -144,7 +162,7 @@ compared with the one-factor point). Levels: index 0 is 10%, 5 is 50%.
   overhead at 50%. About half a point: trust_margin.5_points (-0.4) and
   .each_resident_s_own_0_to_10_points (-0.5).
 - 0.4 less: willing.a_fifth_of_residents gap.contrasts.4_minus_3 at 50%.
-- 0.6 and 1.8: router_error points, gap at 50% (section 7's draft).
+- 0.6 and 1.8: router_error points, gap at 50% (section 6's draft).
 - Half a point or less: city_size points' gap.contrasts.4_minus_3, between
   -0.6 and +0.4 across the dial.
 - Within 0.1: belief_structure points' own.contrasts.4_minus_3 at 50% (6.4,
@@ -158,7 +176,7 @@ compared with the one-factor point). Levels: index 0 is 10%, 5 is 50%.
 Facts and where they come from:
 - The nine sweep families and their values: model card, Sweeps.
 - The synthetic population: prompts/demo-5-liquid-democracy.md, "The
-  structural population" (section 6's draft explains it).
+  structural population" (section 5's draft explains it).
 - Light record: voted on under 10% of past questions; model card,
   Measures, "The low end".
 -->

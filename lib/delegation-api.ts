@@ -4,6 +4,7 @@ import { cache } from "react";
 import {
   cityResponseSchema,
   cityVoteResponseSchema,
+  categoryHistoryResponseSchema,
   categoryJudgmentsResponseSchema,
   profileResponseSchema,
   recommendationsResponseSchema,
@@ -17,6 +18,8 @@ import {
 import type {
   CityResults,
   CityVote,
+  CategoryHistoryRequest,
+  CategoryHistoryResponse,
   CategoryJudgmentsRequest,
   CategoryJudgmentsResponse,
   DelegationScenario,
@@ -56,6 +59,14 @@ export class DelegationApiError extends Error {
 const UNAVAILABLE = "The delegation service is unavailable right now.";
 
 function baseUrl(): string {
+  // Keep the ballot and its FastAPI schema on the same release. Use the public
+  // production alias because the deployment-specific host may require sign-in.
+  if (process.env.VERCEL === "1") {
+    const host = process.env.VERCEL_ENV === "production"
+      ? process.env.VERCEL_PROJECT_PRODUCTION_URL
+      : process.env.VERCEL_URL;
+    if (host) return `https://${host}/api/delegation`;
+  }
   const url =
     process.env.VOTING_API_URL || process.env.NEBULA_API_URL || "http://localhost:8000";
   return `${url.replace(/\/$/, "")}/api/delegation`;
@@ -127,8 +138,14 @@ export function validateDelegation(
   return call("/delegations/validate", validateDelegationResponseSchema, request);
 }
 
+export function getCategoryHistory(
+  request: CategoryHistoryRequest
+): Promise<CategoryHistoryResponse> {
+  return call("/category-history", categoryHistoryResponseSchema, request, 60000);
+}
+
 /**
- * A category's judgments for every curated question. When live judgments
+ * A category's judgments for every open question. When live judgments
  * are switched on this asks the decision model, so it is given longer.
  */
 export function getCategoryJudgments(

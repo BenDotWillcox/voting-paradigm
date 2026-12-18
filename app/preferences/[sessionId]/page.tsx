@@ -30,10 +30,14 @@ export default async function PreferenceSessionPage({ params }: PageProps) {
       <div className="container mx-auto max-w-2xl py-10 space-y-4">
         <h1 className="text-2xl font-bold">Session unavailable</h1>
         <p className="text-muted-foreground">
-          This session has no pending question. Try starting a new one.
+          This session has no pending question.
         </p>
         <Button asChild>
-          <Link href="/preferences">Back to start</Link>
+          {process.env.NODE_ENV === "development" ? (
+            <Link href="/preferences/lab">Back to the lab</Link>
+          ) : (
+            <Link href="/preferences">Back to research notes</Link>
+          )}
         </Button>
       </div>
     );

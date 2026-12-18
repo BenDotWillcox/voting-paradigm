@@ -15,6 +15,8 @@ from ..schemas.delegation import (
     BacktestResponse,
     CityResponse,
     ErrorResponse,
+    CategoryHistoryRequest,
+    CategoryHistoryResponse,
     JudgmentsRequest,
     JudgmentsResponse,
     PresetLiteral,
@@ -40,6 +42,7 @@ from ..services.delegation import (
     city_response,
     default_source,
     default_stores,
+    category_history_response,
     judgments_response,
     profile_response,
     recommendations_response,
@@ -78,8 +81,11 @@ _INVALID: dict[int | str, dict[str, Any]] = {
         "the same network."
     ),
 )
-def scenario(source: Source) -> ScenarioResponse:
-    return scenario_response(live=source is not None)
+def scenario(source: Source, stores: Stores) -> ScenarioResponse:
+    return scenario_response(
+        live=source is not None and stores.daily_cap > 0,
+        live_measures=source is not None and stores.daily_measure_cap > 0,
+    )
 
 
 @router.post(
@@ -87,13 +93,9 @@ def scenario(source: Source) -> ScenarioResponse:
     response_model=ValidateResponse,
     summary="Check one delegation before the viewer adds it",
     description=(
-        "Runs the creation checks on a proposed delegation. It is rejected "
-        "when it would close a loop through delegations of the identical "
-        "category, and the response gives the chain. A loop between "
-        "differently worded categories depends on the question, so it is "
-        "allowed and reported as warnings: the open questions on which the "
-        "delegation would come back to the viewer. Reads recorded judgments "
-        "only."
+        "Checks a proposed delegation and reports same-category cycles and open "
+        "questions that could loop if nobody votes. Cycles are allowed. "
+        "Reads recorded judgments only."
     ),
     responses=_INVALID,
 )
@@ -116,8 +118,8 @@ def validate(request: ValidateRequest, stores: Stores) -> ValidateResponse:
         "answers are used first; the rest are asked of the decision model and "
         "recorded only when the server has live judgments switched on and the "
         "day's allowance of new categories is not used up. Otherwise they are "
-        "reported as missing, and the routing rule keeps the viewer's votes "
-        "for that category."
+        "reported as missing. Incomplete routing scores prevent a topic "
+        "handoff, so the representative fallback applies to skipped questions."
     ),
     responses=_INVALID,
 )
@@ -131,16 +133,35 @@ def judgments(
 
 
 @router.post(
+    "/category-history",
+    response_model=CategoryHistoryResponse,
+    summary="Check a custom category against earlier questions",
+    description=(
+        "Read saved judgments for delegate recommendations or for replay. "
+        "Explicitly set allow_live to check a bounded batch of remaining questions. "
+        "Each answer is saved immediately. Closed results stay as they were."
+    ),
+    responses=_INVALID,
+)
+def category_history(
+    request: CategoryHistoryRequest, stores: Stores, source: Source
+) -> CategoryHistoryResponse:
+    try:
+        return category_history_response(request, stores, source)
+    except DelegationRequestError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@router.post(
     "/resolve",
     response_model=ResolveResponse,
     summary="Process a ballot paper through the delegation network",
     description=(
-        "Issues a curated ballot paper to the residents of its jurisdiction "
-        "and resolves every question: each vote is routed by whoever holds it "
-        "until someone keeps it, and everyone on a loop keeps the decision. "
-        "Each voter's ballot is then a copy of their resolver's ballot, "
-        "counted by plurality. Returns, per question, the delegated tally "
-        "beside the tally with everyone voting for themself, concentration "
+        "The first direct ballot along each chain counts. With no match or "
+        "no ballot, use the original voter's district representative. Only an "
+        "absent representative or an explicit abstention leaves a vote uncast. "
+        "Open results project what would count if voting closed now. Returns "
+        "each tally beside the direct-only comparison, concentration "
         "measures, the viewer's receipt, and the votes the viewer answers for. "
         "A closed paper is history: it is returned as it was resolved, with "
         "the account the viewer started with, whatever the request carries. "
@@ -164,7 +185,7 @@ def resolve(request: ResolveRequest, stores: Stores) -> ResolveResponse:
         "Who the person is, what they have handed over and been handed, a few "
         "counts, and every closed question that was issued to them or that "
         "reached them through someone else's delegation: whether they voted "
-        "themself or a delegate decided, under which category, through whom, "
+        "themself, a delegate or representative decided, or no ballot counted, "
         "and what was cast. Votes are public in this demo's world. Also their "
         "own ballots from the city's direct-voting years, the viewer's "
         "included. Read from the closed ballot papers and the history only, "
@@ -185,12 +206,11 @@ def profile(person_id: str, preset: PresetLiteral | None = None) -> ProfileRespo
     response_model=CityResponse,
     summary="Every closed question across the city",
     description=(
-        "For each closed question: how many ballots counted with delegation "
-        "and how many people voted themselves, the share of votes decided by "
-        "someone else, the largest share held by one person, and whether "
-        "delegation changed the result. Also the same per ballot paper, the "
-        "totals, and the people who decided the most votes for others. Read "
-        "from the closed ballot papers only, so it never changes."
+        "Compare the recorded result with direct votes alone and with direct "
+        "voting plus district fallback. Each comparison keeps personal ballots "
+        "fixed. Includes vote changes, the largest share held by one person, "
+        "votes decided for others by role, ballot summaries and city totals. "
+        "Only closed ballot papers are included."
     ),
 )
 def city() -> CityResponse:
@@ -205,11 +225,13 @@ def city() -> CityResponse:
         "Takes a curated question, or a yes/no measure the caller drafts, and "
         "routes it through today's network. Returns the decision model's "
         "probability for every category in use, the categories votes left "
-        "under, who ends up deciding them, why the rest stayed with their "
-        "voters, concentration measures, and the same question routed at each "
-        "threshold from 0.50 to 0.95. A curated question reads recorded "
-        "judgments only. A draft uses recorded judgments for its exact wording "
-        "first; the rest are asked of the decision model only when the server "
+        "under, who holds them, how many reached a delegate's ballot, and the "
+        "essay's representative fallback on curated questions. Each threshold "
+        "from 0.50 to 0.95 includes the full routing, the topics considered along "
+        "the viewer's path and measures of voting power. All share one set of "
+        "scores. A curated question reads recorded judgments only. A draft "
+        "uses recorded judgments for its exact wording first. The decision model "
+        "scores the remaining topics only when the server "
         "has live judgments switched on and the day's allowance of drafted "
         "measures is not used up. Without judgments nobody's vote is "
         "delegated, and the response says why."
@@ -228,17 +250,12 @@ def trace(request: TraceRequest, stores: Stores, source: Source) -> TraceRespons
     response_model=BacktestResponse,
     summary="Replay the closed questions under a change to the viewer's delegations",
     description=(
-        "Routes the viewer's vote on every closed question that was issued to "
-        "them twice, through the network of the day each ballot paper closed: "
-        "with the delegations they have now, and with the change they are "
-        "considering. Returns, for each set, how many votes would have gone to "
-        "a delegate and how often that delegate chose what the account's own "
-        "position chooses, and lists the questions that would have gone "
-        "somewhere else with what each resolver actually chose. Votes the "
-        "viewer cast themself in the past are set aside. Reads recorded "
-        "judgments only; a category the viewer wrote that was never judged "
-        "against a closed question keeps that question with the viewer and is "
-        "named in the response."
+        "Compare the current and proposed delegations on the same skipped "
+        "questions as the scorecard. Each uses the network and ballots of the "
+        "day it closed, including the original voter's representative fallback. "
+        "Open changes show what would count if voting closed now. Categories "
+        "missing historical scores are identified so the client can withhold "
+        "an incomplete comparison."
     ),
     responses=_INVALID,
 )
@@ -256,7 +273,8 @@ def backtest(request: BacktestRequest, stores: Stores) -> BacktestResponse:
     description=(
         "For everyone a closed question was issued to: whether they voted "
         "themself, someone else decided their vote or they cast nothing, who "
-        "decided it, and the ballot that counted for them. Also the measure's "
+        "decided it, and which ballot counted with and without delegation, "
+        "keeping district fallback in both cases. Also the measure's "
         "sites in the unit square, how far a site's pull reaches, and the "
         "counted ballots per option in each district. Votes are public in "
         "this simulated city. Read from the closed ballot papers only, so it "
@@ -276,16 +294,14 @@ def city_vote(question_id: str) -> CityVoteResponse:
     response_model=RecommendationsResponse,
     summary="Who agrees with the viewer most in a category, by vote history",
     description=(
-        "Ranks the city's residents for one category the viewer is handing "
-        "over, as the residents ranked their own delegates: agreement with "
-        "the viewer's ballots from the direct-voting years, on the past "
-        "questions the router put under the category's topic (or the broad "
-        "category it sits inside when its own record is short), by the lower "
-        "end of the 80% credible interval. A resident who did not vote on a "
-        "question counts as not agreeing. Empty when the viewer has no "
-        "ballots in that record, and the record is null for a wording that "
-        "was never judged against the past questions. An illustration of the "
-        "study's method on an invented city, not evidence."
+        "Ranks candidates on the viewer's direct votes on that topic alone, or on "
+        "the full record for a proxy. Candidate absences use the viewer's district "
+        "representative. The essay's empirical Bayes estimates are compared before "
+        "rounding. Tied candidates share a rank and appear in descending order "
+        "of shared ballots. Only estimates above the representative qualify. "
+        "Set include_ballots to compare the two requested people vote by vote. "
+        "A custom category needs a complete pre-delegation record "
+        "from /category-history. The viewer can choose anyone manually."
     ),
     responses=_INVALID,
 )
@@ -303,18 +319,12 @@ def recommendations(
     response_model=ScorecardResponse,
     summary="The viewer's fidelity and overhead three ways on the closed questions",
     description=(
-        "For every closed question issued to the viewer, who would have "
-        "decided their vote under three arrangements, with the rest of the "
-        "city as it stood when each paper closed: the viewer's delegations as "
-        "they are now; their district's representative, elected among three "
-        "random residents by plurality on the closest platform and voting at "
-        "the office-holder rate; and one personal proxy, the resident who "
-        "agrees with the viewer most across the whole history, whose vote "
-        "goes where the proxy's own went. Fidelity is the share on which the "
-        "ballot counted chose what the viewer's position chooses (nothing "
-        "cast is a miss); overhead is the share the viewer decides themself. "
-        "Reads recorded judgments only. An illustration of the study's "
-        "measures on an invented city, not evidence."
+        "Replays the same skipped questions under three arrangements. The first "
+        "ballot on the chain decides, with the original voter's representative "
+        "covering unanswered questions. Fidelity divides matches by skips, "
+        "including abstentions as misses. Overhead counts questions where "
+        "another vote reached the viewer or their own looped back, divided by "
+        "all issued questions. The replay leaves the actual results unchanged."
     ),
     responses=_INVALID,
 )

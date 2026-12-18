@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { ApportionmentCard } from "@/components/home/apportionment-card";
 import { DistrictingCard } from "@/components/home/districting-card";
 import { ExpressiveCard } from "@/components/home/expressive-card";
+import { LiquidCard } from "@/components/home/liquid-card";
 import { MethodsCard } from "@/components/home/methods-card";
 import { DemoDirectory } from "@/components/home/demo-directory";
 import { DemoGrid } from "@/components/home/demo-grid";
@@ -24,24 +25,26 @@ import {
   type ShowcaseDemo,
 } from "@/components/home/demo-types";
 import { loadDistrictingCard, type DistrictingCardData } from "@/lib/districting-home-card";
+import { loadLiquidCard, type LiquidCardData } from "@/lib/liquid-home-card";
 import { loadHomeCardAtlas, type HomeCardAtlas } from "@/lib/methods/instrument-data";
 import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 /**
  * Demos with their own animated card in the demo's visual identity; the
- * rest use the shared neutral card until theirs is built. The methods card
- * draws the atlas's hub maps and the districting card Michigan's recorded
- * solve, both read from the build artifacts on the server.
+ * rest use the shared neutral card until theirs is built. Read the maps,
+ * recorded solve and turnout comparison from the demos' data on the server.
  */
 function showcaseCards(
   methodsAtlas: HomeCardAtlas,
-  districting: DistrictingCardData
+  districting: DistrictingCardData,
+  liquid: LiquidCardData
 ): Partial<Record<number, (demo: ShowcaseDemo) => React.ReactNode>> {
   return {
     1: (demo) => <MethodsCard demo={demo} atlas={methodsAtlas} />,
     3: (demo) => <DistrictingCard demo={demo} data={districting} />,
     4: (demo) => <ApportionmentCard demo={demo} />,
+    5: (demo) => <LiquidCard demo={demo} data={liquid} />,
     6: (demo) => <ExpressiveCard demo={demo} />,
   };
 }
@@ -100,16 +103,10 @@ const demos: Demo[] = [
   },
   {
     number: 2,
-    title: "Agent voting via preference models",
-    tagline: "A local open-weight agent learns what you value, then previews a vote.",
+    title: "AI voting delegates",
     description:
-      "A video-first walkthrough and static replay show GPT-OSS interviewing one voter, extracting structured preference evidence, and producing an auditable ballot preview.",
-    showcase: [
-      "Bayesian inference",
-      "Embeddings",
-      "Active learning",
-      "LLM orchestration",
-    ],
+      "I’m exploring how an AI delegate could learn my preferences and recognize when it should leave a decision to me.",
+    showcase: [],
     href: "/preferences",
     status: "in-progress",
     readiness: 4,
@@ -124,7 +121,7 @@ const demos: Demo[] = [
       "Answer Colorado's 2022 income-tax question with a traditional yes/no ballot and a richer preference curve. Explore 100 voters' curves, see how different preferences compress into the same binary choice, then combine those same ballots into a tax rate under an explicit mean-score rule.",
     showcase: ["Preference elicitation", "Interactive visualization", "Social choice"],
     href: "/expressive",
-    status: "in-progress",
+    status: "live",
     readiness: 3,
     impressiveness: 6,
     Icon: SlidersHorizontal,
@@ -132,16 +129,16 @@ const demos: Demo[] = [
   {
     number: 5,
     title: "Liquid democracy",
-    tagline: "Hand categories of decisions, in your own words, to people you trust.",
+    tagline: "A study of how often delegates vote the way you would.",
     description:
-      "Write your own categories and delegate each to someone in a simulated city. A decision model routes every ballot question for every voter, loops are refused or resolved, and the delegated result sits beside direct voting.",
+      "Across 200 simulated cities, this essay investigates how to make liquid democracy work better. Explore how voting records can help you choose delegates, how AI routes questions to topics you define, and when your elected representative steps in. Try these mechanisms yourself in the companion app.",
     showcase: [
       "Decision-model routing",
       "Graph algorithms",
       "Simulation",
     ],
     href: "/liquid",
-    status: "in-progress",
+    status: "live",
     readiness: 3,
     impressiveness: 5,
     Icon: Network,
@@ -160,12 +157,12 @@ const demos: Demo[] = [
   },
   {
     number: 8,
-    title: "Human Rights Tech Tree",
+    title: "The Human Capability Tree",
     description:
-      "A thought experiment that maps human rights onto a tech tree. The essay considers where countries stand today and the tradeoffs between an “artificial” fix for a node and a lasting solution to the underlying problem.",
+      "Who can afford to keep the lights on? Who can cast a vote? I’m exploring how those capabilities spread and what makes them last.",
     showcase: [],
-    href: null,
-    status: "planned",
+    href: "/capabilities",
+    status: "in-progress",
     readiness: 4,
     impressiveness: 8,
     Icon: GitBranch,
@@ -182,21 +179,21 @@ const statusVariant: Record<
 };
 
 /**
- * The home page: the intro and a sortable grid of demo cards, front and
- * center, over pencil sketches that come and go in the open paper, roughly
- * in the order democracy grew. Demo pages carry the header; this page links
- * to every demo already.
+ * On smaller screens, show direct links before the introduction and sortable
+ * previews. The demo pages use the same navigation order in the header.
  */
 export default async function LandingPage() {
-  const [methodsAtlas, districting] = await Promise.all([loadHomeCardAtlas(), loadDistrictingCard()]);
-  const cards = showcaseCards(methodsAtlas, districting);
+  const [methodsAtlas, districting, liquid] = await Promise.all([
+    loadHomeCardAtlas(), loadDistrictingCard(), loadLiquidCard(),
+  ]);
+  const cards = showcaseCards(methodsAtlas, districting, liquid);
   return (
     <main className="relative isolate min-h-dvh overflow-x-clip bg-white text-site-navy">
       <SketchBackdrop />
       <div className="container mx-auto max-w-7xl px-4 pt-7 pb-24 lg:pt-12 [@media(max-height:32rem)]:max-lg:pt-3">
         {/* data-sketch-avoid marks what the background sketches keep clear of. */}
         <header className="mx-auto max-w-5xl text-center max-lg:[text-shadow:0_0_5px_white,0_0_10px_white]" data-sketch-avoid>
-          <h1 className="text-[clamp(1.875rem,9vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance lg:text-6xl">{SITE_NAME}</h1>
+          <h1 className="text-[clamp(1.875rem,9vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance lg:text-6xl [@media(max-height:32rem)]:max-lg:text-[1.625rem]">{SITE_NAME}</h1>
           <p className="mt-2 text-sm text-site-navy/70 lg:hidden [@media(max-height:32rem)]:hidden">Explore how votes become decisions.</p>
         </header>
 
@@ -254,9 +251,39 @@ export default async function LandingPage() {
   );
 }
 
+function BallotReviewExample() {
+  // Illustrative measure numbers for the proposed six-of-24 experiment.
+  const review = new Set([2, 8, 11, 13, 18, 22]);
+  return (
+    <figure className="my-auto space-y-4 py-3">
+      <div aria-hidden className="grid grid-cols-6 gap-2">
+        {Array.from({ length: 24 }, (_, i) => (
+          <span
+            key={i}
+            className={cn(
+              "flex aspect-square items-center justify-center rounded-md border text-sm tabular-nums",
+              review.has(i + 1)
+                ? "border-blue-800 bg-blue-800 font-semibold text-white"
+                : "border-slate-200 bg-slate-50 text-slate-500"
+            )}
+          >
+            {i + 1}
+          </span>
+        ))}
+      </div>
+      <figcaption className="text-sm leading-relaxed text-pretty">
+        If I can only read six of the 24 measures on my ballot, can the AI pick
+        the six it’s most likely to get wrong?
+      </figcaption>
+    </figure>
+  );
+}
+
 function DemoCard({ demo }: { demo: Demo }) {
   const { Icon } = demo;
   const isClickable = demo.href !== null;
+  const hasBallotExample = demo.href === "/preferences";
+  const researchNote = hasBallotExample || demo.href === "/capabilities";
 
   const card = (
     <Card
@@ -285,10 +312,11 @@ function DemoCard({ demo }: { demo: Demo }) {
           </CardDescription>
         )}
       </CardHeader>
-      <CardContent className="space-y-4">
-        <p className={cn("text-sm text-muted-foreground", isClickable && "home-card-description")}>
+      <CardContent className={hasBallotExample ? "flex flex-1 flex-col gap-4" : "space-y-4"}>
+        <p className={cn("text-sm text-muted-foreground", isClickable && !researchNote && "home-card-description")}>
           {demo.description}
         </p>
+        {hasBallotExample && <BallotReviewExample />}
         {demo.showcase.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {demo.showcase.map((tag) => (
@@ -300,7 +328,7 @@ function DemoCard({ demo }: { demo: Demo }) {
         )}
         {isClickable && (
           <div className="flex items-center gap-1 text-sm font-medium text-primary">
-            Open demo
+            {researchNote ? "Read research notes" : "Open demo"}
             <ArrowRight className="h-4 w-4" />
           </div>
         )}

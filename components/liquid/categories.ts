@@ -1,4 +1,5 @@
 import type { DelegationScenario } from "@/types/delegation";
+import type { OpenVote } from "./account-provider";
 
 /** One way a category is written, and how many people hand it over in those words. */
 export type Wording = { id: string; text: string; holders: number };
@@ -27,9 +28,22 @@ export type CategoryGroups = {
   byKey: Map<string, CategoryGroup>;
 };
 
-/** The same normalisation as people.ts, kept here to avoid a circular import. */
+/** Compare exact category wordings after normalising case and whitespace. */
 function key(text: string): string {
   return text.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export { key as categoryKey };
+
+/** Show each delegated question under the selected topic or personal proxy,
+ * including questions that ultimately fall back to the representative. */
+export function questionsForTopic(entries: OpenVote[], category: string | null) {
+  const topic = category === null ? null : key(category);
+  return entries.filter(({ result: { receipt } }) => {
+    if (!receipt || receipt.abstained || receipt.outcome !== "delegated") return false;
+    if (topic === null) return !!receipt.proxy;
+    return !!receipt.category && key(receipt.category) === topic;
+  });
 }
 
 export function buildCategoryGroups(scenario: DelegationScenario): CategoryGroups {
@@ -92,23 +106,31 @@ export function otherWordings(group: CategoryGroup, except: string): string[] {
   return group.wordings.filter((wording) => key(wording.text) !== key(except)).map((w) => w.text);
 }
 
-/**
- * Groups whose wordings match what someone is typing, most used first. A
- * match is every typed word appearing somewhere in a wording.
- */
-export function suggestCategories(groups: CategoryGroups, query: string, limit = 5): CategoryGroup[] {
-  const words = key(query).split(" ").filter(Boolean);
+/** Search hints only. Never apply these looser matches to a saved category. */
+function searchWords(text: string): string[] {
+  return key(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function matchesWord(term: string, word: string): boolean {
+  if (word.startsWith(term)) return true;
+  // Also find “lunch” for “lunches”, “tax” for “taxes”, and “library” for “libraries”.
+  return term === word + "s" || term === word + "es" ||
+    (word.endsWith("y") && term === word.slice(0, -1) + "ies");
+}
+
+/** Suggest even unused topics. Preserve the exact wording that matches the search. */
+export function suggestCategories(groups: CategoryGroups, query: string, limit = 5) {
+  const words = searchWords(query);
   if (words.length === 0) return [];
   return groups.all
-    .filter(
-      (group) =>
-        group.holders > 0 &&
-        group.wordings.some((wording) => {
-          const text = key(wording.text);
-          return words.every((word) => text.includes(word));
-        })
-    )
-    .sort((a, b) => b.holders - a.holders)
+    .flatMap((group) => {
+      const match = group.wordings.find(({ text }) => {
+        const options = searchWords(text);
+        return words.every((term) => options.some((word) => matchesWord(term, word)));
+      });
+      return match ? [{ group, text: match.text }] : [];
+    })
+    .sort((a, b) => b.group.holders - a.group.holders)
     .slice(0, limit);
 }
 

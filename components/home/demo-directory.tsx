@@ -24,8 +24,8 @@ const entries = {
     ),
   },
   preferences: {
-    title: "Preference models",
-    hint: "How would an AI vote for you?",
+    title: "AI voting delegates",
+    hint: "When should AI defer to you?",
     art: (
       <g>
         <rect width="64" height="52" fill="#ebedff" />
@@ -90,6 +90,25 @@ const entries = {
       </g>
     ),
   },
+  capabilities: {
+    title: "Human Capability Tree",
+    hint: "Electricity and voting rights",
+    art: (
+      <g>
+        <rect width="64" height="52" fill="#e9f3e9" />
+        <path d="M32 43V35H16V26M32 35H48V26M16 26V18H8V10M16 18H25V10M48 26V18H40V10M48 18H56V10" fill="none" stroke="#376454" strokeWidth="2" strokeLinejoin="round" />
+        <g stroke="white" strokeWidth="1.5">
+          <circle cx="32" cy="42" r="6" fill="#194b45" />
+          <circle cx="16" cy="26" r="5.5" fill="#308366" />
+          <circle cx="48" cy="26" r="5.5" fill="#308366" />
+          <circle cx="8" cy="10" r="4.5" fill="#76a54a" />
+          <circle cx="25" cy="10" r="4.5" fill="#e2a238" />
+          <circle cx="40" cy="10" r="4.5" fill="#76a54a" />
+          <circle cx="56" cy="10" r="4.5" fill="#76a54a" />
+        </g>
+      </g>
+    ),
+  },
 };
 
 export function DemoDirectory() {
@@ -97,7 +116,7 @@ export function DemoDirectory() {
     <nav
       aria-label="Demos"
       data-sketch-avoid
-      className="mx-auto mt-5 grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-[0_12px_32px_-18px_rgb(13_23_38/0.28)] min-[35rem]:grid-cols-2 lg:hidden"
+      className="mx-auto mt-5 grid max-w-5xl grid-cols-1 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 shadow-[0_12px_32px_-18px_rgb(13_23_38/0.28)] min-[35rem]:grid-cols-2 lg:hidden [@media(max-height:32rem)]:mt-3"
     >
       {DEMO_NAV.map(({ id }) => {
         const { title, hint, art } = entries[id];
@@ -106,13 +125,13 @@ export function DemoDirectory() {
             key={id}
             href={`/${id}`}
             prefetch={false}
-            className="@container flex items-center gap-2.5 bg-white p-3 hover:bg-site-mist focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-site-blue active:bg-site-mist [@media(max-height:36rem)]:py-2"
+            className="@container flex items-center gap-2.5 bg-white px-3 py-1.5 min-[35rem]:last:odd:col-span-2 hover:bg-site-mist focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-site-blue active:bg-site-mist [@media(min-height:36rem)]:py-2 [@media(min-height:43rem)]:py-3"
           >
             <svg aria-hidden viewBox="0 0 64 52" className="w-12 shrink-0 rounded-lg @min-[18rem]:w-14 @min-xs:w-16">
               {art}
             </svg>
             <span>
-              <span className="block text-base leading-tight font-semibold tracking-[-0.02em]">{title}</span>
+              <span className="block text-base leading-tight font-semibold tracking-[-0.02em] @max-[16rem]:text-sm">{title}</span>
               <span className="mt-1 block text-xs leading-snug text-pretty text-site-navy/70 @min-[18rem]:text-[13px]">{hint}</span>
             </span>
             <ArrowRight aria-hidden className="ml-auto size-4 shrink-0 text-site-navy/65" />

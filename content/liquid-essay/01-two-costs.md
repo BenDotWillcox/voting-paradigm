@@ -1,123 +1,93 @@
-<!--
-Claude's draft, copied from drafts/01-two-costs-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# Where would a different delegate help?
 
-# A representative costs you twice
+Suppose you and your personal proxy agree on 75% of the questions put
+to a vote. Which topics would you give to somebody else?
 
-A representative is a compromise, and it's a compromise twice over.
+With eight topics and the same number of questions on each, you could
+agree on every question in six of them and disagree on every question
+in the other two. You could also agree on three out of four questions
+on each of the eight.
 
-The first is that you share them. In my model city, each district of 100
-residents elects one representative by plurality from three candidates, and
-that person votes for all 100 of them, including the people who voted for
-someone else.
+In the first case, I know exactly which two topics I'd start with.
 
-How well does that work? In a model I can check. On a new question, a
-resident's representative would vote the way the resident would about 64%
-of the time, on average. A quarter of residents get 59% or less. For about
-one in fifteen, their representative would vote against them more often
-than with them. And the model's representatives vote their own honest views
-on every question, which if anything flatters them.
+To see where disagreements fell, I looked at one simulated city at 50%
+turnout. Residents chose personal proxies using their full voting
+records. For each topic delegate, they used only the votes on that topic.
 
-The second compromise is that one person decides everything. The same
-representative casts your vote on taxes, housing, immigration and the other
-five topics in the model, and they won't fit you equally well on all of
-them. For a typical resident, their representative's best topic and worst
-topic are about 20 points apart.
+The **stand-in fidelity** figures in the opening tell us how often
+the ballot counted on a resident's behalf matched their preference
+when they skipped a vote. Here I want to answer a simpler question.
+If the resident and their delegate both voted, how often would they
+agree? I measured that **agreement** on 1,000 new questions per topic.
 
-Meet resident 283, who lives in District 3. Their representative is
-resident 209, who won the district's election. Across the eight topics,
-resident 209 would vote the way resident 283 would about 63% of the time:
-74% of the time on reproductive rights, but only 55% on the environment.
+Consider resident 283 in District 3. Their district representative
+agreed with them on **63%** of the questions. Their personal proxy
+agreed with them on **72%** and was a closer match on seven of the
+eight topics.
 
-Now let resident 283 choose. Asked for one person to vote for them on
-everything, they'd pick resident 288, whose past votes match their own more
-closely than anyone else's. Resident 288 would vote their way 72% of the
-time, and more often than resident 209 on seven of the eight topics; on
-immigration the two are about even. Asked to choose topic by topic instead,
-they'd hand their eight topics to eight different people, who between them
-would vote their way 69% of the time.
+Given the option to choose by topic, resident 283 picked eight different
+people. Overall agreement fell to **69%**.
 
 {{figure: one-resident}}
 
-Look at reproductive rights. There, the person resident 283 chose for that
-topic agrees with them more often than their personal proxy does. Across
-all eight topics, the proxy comes out ahead.
+The only topic where a delegate improved on the personal proxy was
+reproductive rights. That was already the proxy's strongest topic.
+Agreement rose from 83% to 85%. The largest change went the other way.
+On housing, agreement fell from 72% to 59%.
 
-Across the city, 483 of the 500 residents would choose a personal proxy
-over their representative. The other 17 are the five representatives
-themselves and twelve people who'd keep theirs. On
-average the person a resident chooses would vote their way 75% of the time,
-against 64% for their representative, and for more than half of them that
-person does better on every topic. Not every choice works out: for about
-one in ten, the person who looked best on the record actually agrees with
-them less than their representative does. That's bad luck in the record,
-and the next section is about it.
+Across the city, 483 of the 500 residents chose a personal proxy.
+Among those 483, average agreement rose from 64% with their district
+representative to 75% with their proxy. The proxy was a better match
+on *every* topic for 280 residents. For 51 residents, the proxy was a
+worse match overall than their district representative.
 
-Of the 480 residents who chose both a personal proxy and at least one
-topic delegate, 380 did at least as well overall with one person for
-everything. That's about four in five, resident 283 among them. I'll
-come back to why.
+How often did choosing by topic help? In this city, 480 residents
+chose both a personal proxy and at least one topic delegate. **About
+one in five** of them (100 of 480) got a closer match overall by
+choosing separately for each topic. The other 380 did at least as
+well with one person.
 
-So a representative costs you twice, and liquid democracy can remove each
-cost separately. Choosing your own stand-in removes the first: they're
-yours, not your district's. Choosing a different one for each topic removes
-the second. Cross the two and you get four ways to be represented.
-Representative democracy is the district choosing one person for you.
-Liquid democracy is the two ways of choosing for yourself: a personal
-proxy, one person for everything, which is Miller's version, or one person
-per topic. The fourth quadrant, where your district chooses several people
-for different jobs, exists whenever voters elect a school board or a
-sheriff separately, but I haven't modeled it. Direct democracy sits off the
-chart: nobody stands in for you.
+Why did choosing a personal proxy help so much more than choosing a
+delegate for each topic?
 
-{{figure: two-costs}}
+Part of the answer is in the way people's views line up across topics. In the
+model I fitted to the 2024 [Cooperative Election Study](https://cces.gov.harvard.edu/),
+a single left-right axis accounts for 82% of the variation in positions
+across the eight topics. Someone who agrees with you on housing is
+likely to agree with you on quite a few other topics too.
 
-Why might the second cost be smaller than the first? Because politics comes
-as a package from a distance, but not up close.
+Individual votes are harder to predict. In 1964, [Philip Converse](https://doi.org/10.1080/08913810608443650)
+compared the views of candidates for Congress in 1958 with those of a
+national sample of voters. He found that the average association
+between positions on pairs of domestic issues was more than twice as
+strong among the candidates as among the voters.
 
-From a distance, the package holds. In the 2024 [Cooperative Election
-Study](https://cces.gov.harvard.edu/) data my city is fitted to, positions
-on the eight topics mostly line up along one left-right axis, which carries
-82% of how they vary. So the person closest to you overall is usually close
-to you on each topic too, which leaves a second person little room to beat
-them on any one topic.
+Take another look at the 28% of questions where resident 283 and their
+proxy disagreed. Those disagreements were spread across all eight
+topics. The highest rate of disagreement was 38% on civil rights and
+liberties.
 
-Up close, the package falls apart. Take two specific yes-or-no questions on
-different topics, and how someone answers one tells you only a little about
-how they'll answer the other: in the CES the correlation is about 0.38.
-Political scientists have known this for a long time. In 1964 [Philip
-Converse](https://doi.org/10.1080/08913810608443650) showed that ordinary
-voters' positions on specific issues hang together far more loosely than
-politicians' do: his measure of how closely positions on two domestic
-issues went together was more than twice as high among the 1958 candidates
-for Congress as among a national sample of voters.
+That seems like a reasonable place to try a different delegate. But
+when you hand over that topic, you also hand over the 62% of questions
+where you and your proxy agreed. In this case, the new delegate agreed
+with resident 283 on 61%.
 
-Put the two together. Even the person you'd choose yourself votes against
-you on a scatter of questions, and the scatter is spread across every
-topic. Resident 288 disagrees with resident 283 on a little over one
-question in four: on 17% of reproductive-rights questions, and on as many
-as 38% of civil-rights questions, but on some of every topic. A different person for each
-topic helps where your disagreement with someone piles up in one place. It
-can't do much about a scatter. If topics themselves pulled apart, as they
-might in a public less sorted than the one the survey shows, splitting
-would have more to work with; section 6 tests that.
+If people's views on different topics were less closely related, there
+might be more to gain from splitting them up. I'll test that in
+section 5.
 
-That's the intuition. Sections 5 and 6 measure both costs across 200
-cities. First, though: how would a resident actually find someone who votes
-like them?
+That still leaves the question resident 283 faced. How can you tell
+from past votes alone whether someone else will do a better job?
 
 <!--
 NOTES FOR BEN
 
 What changed from the old draft (01-package-claude.md):
-- It's built on the reframe: two costs (sharing, and one person for
-  everything), with the personal proxy in Figure 1 and the two-by-two in
-  Figure 2.
-- Every Figure 1 number is now agreement on the model's 1,000 new questions
+- The opening's diagram shows the two costs. The resident chart in
+  this section compares the representative, proxy and topic delegates.
+- Every resident chart number is now agreement on the model's 1,000 new questions
   per topic, as the figure shows, not the 20 scored questions per topic.
-- Resident 283 replaces 85 (2026-12-11, open question 20): Figure 1 now
+- Resident 283 replaces 85 (2026-12-11, open question 20): the chart now
   opens on the city's median case. Of the 480 residents with both a
   personal proxy and a delegate, it picks the one nearest the middle rank
   on four measures: their representative's agreement, the proxy's gain
@@ -128,14 +98,14 @@ What changed from the old draft (01-package-claude.md):
   rather than why a representative fits badly.
 
 Answered 2026-12-11 (open questions 10, 11, 20-22): Converse is now
-checked against the text and Baldassarri and Gelman are dropped; Figure 1
-opens on the median case; the school board and sheriff stay; Figure 2 is
-a quadrant chart. Still worth keeping in mind as you rewrite:
+checked against the text and Baldassarri and Gelman are dropped. The resident
+chart opens on the median case. The opening's quadrant chart keeps the
+school board and sheriff. Still worth keeping in mind as you rewrite:
 - Measures: this section uses agreement (how often a person would vote the
   way the resident would), not stand-in fidelity (whether the ballot that
   counted matched, after chains and fallbacks). The two give different
   numbers: per topic here is 72% city-wide at 50% turnout, against 69%
-  stand-in fidelity across 200 cities in section 5. Keep the words apart
+  stand-in fidelity across 200 cities in section 4. Keep the words apart
   ("would vote the way they would" here; "the ballot counted for them"
   for fidelity).
 

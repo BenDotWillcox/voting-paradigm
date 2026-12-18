@@ -1,106 +1,114 @@
-<!--
-Claude's draft, copied from drafts/08-costs-claude.md on 2026-12-11 so the
-page shows it. Rewrite freely. Notes, and where every number comes from,
-are in the comment at the bottom; the page hides both comments.
--->
+# How many votes can one person decide?
 
-# The costs: decisions that come to you, and votes that gather
+Even if I limited everyone to a single step, there's another way
+a lot of votes could end up with the same person.
 
-So far I've measured what each arrangement does for the people it stands in
-for. Two things also change for the city as a whole. When few people vote,
-the ones who do can end up carrying a lot of ballots. And ordinary residents
-now hold other people's votes. Neither is obviously a harm, so I'll describe
-them for what they are: features of the system that grow and shrink as
-turnout moves.
+Suppose I build a tool that does a great job of finding you a
+delegate. You look through the voting record of the first person
+it recommends and hand them your vote.
 
-## Votes that gather
+How many of your neighbors did I just recommend that same person to?
 
-The measure is simple: on each question, the largest share of the votes
-decided by any one person. In representative democracy, a district
-representative decides for their whole district, 100 of the city's 500
-votes: 20% of every question. With direct voting they decide only for the
-residents who stay home, which at 50% turnout is 11.2% of the average
-question and 12.8% of the city's worst.
+If 99 residents pick that delegate and all 99 skip a question,
+the delegate can cast 100 votes, including their own. That's as
+much say as a representative voting for an entire district.
 
-Liquid democracy spreads those votes out. Choosing one stand-in per topic,
-the largest single decider holds 3.2% of the average question at 50%
-turnout, and 4.9% of the worst. A personal proxy is about the same: 4.7% of
-the worst.
+## How often does anyone get close?
 
-The votes gather most when turnout is lowest. When residents vote on one
-question in ten, the largest decider holds 14.8% of the average question and
-19.1% of the worst. That's just under a district representative's 20%, and
-about what the representative holds with direct voting at the same turnout.
+On each question I found the person who decided the most votes.
+That could be a delegate or a district representative. I divided
+their total by 500 to get their share of the city's votes.
+
+At 50% turnout, if residents could vote directly and left everything
+else to their representatives, the largest share averaged **11.2%**.
+I also looked at the single question in each city where one person
+decided the most votes. That peak share averaged **12.8%**.
+
+With topic delegates, the largest share fell to **3.2%** on the
+average question. The average peak share fell to **4.9%**. With
+personal proxies the peak was about the same, 4.7%.
 
 {{figure: concentration}}
 
-Real delegation shows the same pattern. Andrew Hall and Sho Miyazaki
-[studied delegation](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
-in 18 crypto projects that govern themselves by token-holder vote, with over
-250,000 voters and 1,700 proposals. The single largest delegate almost
-always cast more than 10% of the votes, and in the most extreme cases 35% to
-37%. Their explanation is the one the dial gives: so few other people vote.
-It's low turnout, more than delegation itself, that hands a few people a lot
-of votes.
+Try lowering turnout to 10% in Figure 13. With topic delegates, the
+largest share now averages 14.8% and reaches 19.1% on the most
+concentrated question. That's almost a full district. At the same
+turnout, leaving skipped votes with representatives gives 19.5%
+on that measure.
 
-Two things push it up in the model. One is a smaller city: with 200
-residents, the worst question at 10% turnout averages 43.5%. That sounds
-alarming until you notice that in a city of 200, with districts of 100, a
-district representative holds half the votes. The other is fewer people
-willing to serve. If only a fifth of residents publish their records and can
-be chosen, the worst question at 10% turnout averages 26.4%, above a
-district representative's share. At 50% turnout it's 8.2%.
+There's a useful comparison in [Andrew Hall and Sho Miyazaki's
+study](https://www.andrewbenjaminhall.com/pdfs/Hall_Miyazaki_Delegation.pdf)
+of 18 crypto projects. The largest delegate almost always cast more
+than 10% of the votes, reaching 35% to 37% in the most extreme
+cases. The authors point to low participation as an important reason.
 
-## Better information gathers more
+Their voters could hold different numbers of tokens, and the
+denominator was the number of tokens voted. In my cities, every
+resident starts with one vote and I count all 500 residents in
+the denominator, even if some votes go uncast.
 
-One result runs against what you might hope. With perfect information, votes
-gather more, not less: the largest decider holds 37.8% of the worst question
-at 10% turnout, against 19.1% choosing from records, and 10.2% against 4.9%
-at 50%.
+## What if everyone finds the same people?
 
-The example city shows why. Choosing from records at 50% turnout, the
-residents who delegate a typical topic hand it to 208 different people; with
-perfect information, to 70. And with perfect information, 95% of delegations go to
-residents who vote on more than nine questions in ten, against 57% by
-record. Knowing everyone's true views, residents converge on the few people
-who both agree with them and almost never miss a vote. Records scatter the
-choices across people who only look like a good match.
+So far I've assumed everyone is willing to publish their voting
+record and serve as a delegate. I tried limiting that to a random
+fifth of residents. With topic delegates at 10% turnout, the
+average peak share rose to **26.4%**. At 50% turnout it was 8.2%.
 
-That matters for section 10. Anything that helps people find better
-stand-ins will probably gather votes on fewer of them. At half turnout and
-above it stays well under a district representative's share, but it's a
-trade, and I'd rather name it than find it later.
+What if I leave all 499 names on the list and tell voters exactly
+how often they'd agree with each person and how often they'd vote?
 
-## Decisions that come to you
+Take the example city at 50% turnout. On a typical topic, residents
+who chose by record divided their votes among 208 different people.
+With perfect information, that fell to **70**. The share of
+delegations going to people who voted on more than nine questions
+in ten rose from 57% to 95%.
 
-The other change is that residents now hold other people's votes. On a
-question where someone has handed you their vote, directly or along a chain,
-your ballot counts for them too. Choosing one per topic, that's true of
-29.4% of residents' questions at 50% turnout, 18.8% at 10% and 9.3% at 90%.
-It peaks in the middle of the dial, where many people hand votes on and many
-people are there to receive them. A personal proxy is much the same: 27.1%
-at 50%. Loops, where a vote passes through people who didn't vote and comes
-back to you, are rare: under 1% of questions.
+Across the 200 cities, perfect information raised the average peak
+share from 4.9% to **10.2%** at 50% turnout. At 10% turnout it went
+from 19.1% to **37.8%**.
 
-In the model, holding a vote asks nothing of you, though. If you don't
-vote, the votes you hold pass on along the chain or to the representative,
-so the question still gets a ballot as long as the representative votes.
-Nobody is forced to act. A real system would want to tell you, but probably
-not every time someone hands you a vote: at any scale that's a flood of
-notifications. It's enough to see, when you open a question, how many
-votes you'd be casting.
+Does that mean any improvement in the way we recommend delegates
+will concentrate votes? We already have one example where it
+didn't. In the 48 cities in Figure 9, using votes on other topics
+helped residents find better matches. At 50% turnout, the average
+peak share fell slightly, from 4.9% to 4.4%.
 
-What the model doesn't measure is the effort that comes first: choosing
-stand-ins, watching what they do, and changing them when they stop matching
-you. That's the real cost of liquid democracy for a voter, and no model of
-mine can price it.
+An individual voter can give more of their topics to the same
+person without the rest of the city picking that person too.
 
-Both costs are worth watching where turnout is low, the city is small or few
-people will serve. The next section changes those assumptions, and others,
-one at a time.
+## What if somebody chooses you?
+
+Say you open your ballot and find that six people are counting on
+you to vote on a school bond. Would you read the proposal a little
+more carefully now?
+
+For each resident, I counted the questions where at least one other
+person's vote reached them or their own vote came back in a loop.
+I counted each question once, whether one vote reached them or a
+hundred, and whether or not they voted.
+
+With topic delegates at 50% turnout, that happened on **29.4%** of
+questions on average. With personal proxies it was 27.1%. For topic
+delegates the share was lower at both ends of the turnout range,
+18.8% at 10% turnout and 9.3% at 90%. On average, a resident's own vote
+came back in a loop on fewer than 1% of questions.
+
+You can still skip the school bond. The votes keep moving under
+the same rules we used in section 7. I'd want to see how many
+votes I'd be casting when I opened the question. I doubt I'd want
+six separate notifications.
+
+Whether I'd spend an extra hour reading about the bond is a
+different question. The simulation doesn't measure that part
+of the overhead.
 
 <!--
 NOTES FOR BEN
+
+Paired comparison for borrowing across topics at 50% turnout in model.json,
+sweeps[judging.also_by_other_topics].own.arrangements.liquid_representative_fallback
+.largest_share_worst.mean[5] is 0.04425, gap -0.005042 vs the same 48 cities.
+The denominator for largest_share_worst is the population (delegation/model/measures.py).
 
 Things to decide:
 1. Hall and Miyazaki is now checked against the paper (see Facts). Their
@@ -150,7 +158,7 @@ essay-numbers.json.
 - 208 and 70 different people; 57% and 95%: essay-numbers city.
   who_is_chosen.record and .perfect: different_people_per_topic_median and
   frequent_voter_share (residents voting on more than 90% of questions,
-  Figure 5's threshold), at 50%.
+  Figure 4's threshold), at 50%.
 - 29.4%, 18.8%, 9.3%: liquid_representative_fallback.overhead at 50%, 10%,
   90% (the share of residents' questions where someone else's vote reaches
   them, or their own would loop back). 27.1%: proxy_representative_

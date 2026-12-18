@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { AxisY, useElementWidth } from "@/components/story/chart";
+import { INK, seriesColor } from "@/lib/story/palette";
 import { ago } from "./people";
 
 export type TrendPoint = {
@@ -17,11 +19,13 @@ type Props = {
   /** Oldest first. */
   points: TrendPoint[];
   format: (value: number) => string;
+  wholeNumbers?: boolean;
+  tableOpen?: boolean;
+  onTableChange?: (open: boolean) => void;
 };
 
-const WIDTH = 720;
 const HEIGHT = 240;
-const PAD = { top: 16, right: 20, bottom: 30, left: 48 };
+const PAD = { top: 16, right: 12, bottom: 30, left: 50 };
 
 /** Round a maximum up to a tidy axis top with three even steps below it. */
 function axisTop(max: number): number {
@@ -37,8 +41,11 @@ function axisTop(max: number): number {
  * Hovering or focusing the plot reads out the nearest point; the same
  * numbers are in the table underneath.
  */
-export function TrendChart({ title, points, format }: Props) {
+export function TrendChart({ title, points, format, wholeNumbers, tableOpen, onTableChange }: Props) {
   const [active, setActive] = useState<number | null>(null);
+  const [chart, measured] = useElementWidth<HTMLDivElement>();
+  // Match the plotting area to the panel so mobile labels stay at reading size.
+  const width = measured || 720;
 
   if (points.length < 2) {
     return (
@@ -50,18 +57,19 @@ export function TrendChart({ title, points, format }: Props) {
 
   const oldest = points[0].daysAgo;
   const newest = points[points.length - 1].daysAgo;
-  const top = axisTop(Math.max(...points.map((point) => point.value)));
-  const plotWidth = WIDTH - PAD.left - PAD.right;
+  const maximum = axisTop(Math.max(...points.map((point) => point.value)));
+  const top = wholeNumbers ? Math.ceil(maximum) : maximum;
+  const plotWidth = width - PAD.left - PAD.right;
   const plotHeight = HEIGHT - PAD.top - PAD.bottom;
   const x = (daysAgo: number) =>
     PAD.left + ((oldest - daysAgo) / Math.max(oldest - newest, 1)) * plotWidth;
   const y = (value: number) => PAD.top + plotHeight - (value / top) * plotHeight;
   const line = points.map((point) => `${x(point.daysAgo)},${y(point.value)}`).join(" ");
-  const ticks = [0, top / 2, top];
+  const ticks = wholeNumbers && top === 1 ? [0, 1] : [0, wholeNumbers ? Math.floor(top / 2) : top / 2, top];
   const shown = active === null ? null : points[active];
 
   const nearest = (clientX: number, bounds: DOMRect) => {
-    const at = ((clientX - bounds.left) / bounds.width) * WIDTH;
+    const at = ((clientX - bounds.left) / bounds.width) * width;
     let best = 0;
     points.forEach((point, index) => {
       if (Math.abs(x(point.daysAgo) - at) < Math.abs(x(points[best].daysAgo) - at)) best = index;
@@ -70,53 +78,36 @@ export function TrendChart({ title, points, format }: Props) {
   };
 
   return (
-    <figure className="space-y-3">
+    <figure className="@container space-y-3">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <span className="text-sm font-semibold">{title}, by ballot</span>
-        <span className="font-mono text-xs text-muted-foreground" aria-live="polite">
+        <span className="text-base font-semibold">{title}, by ballot</span>
+        <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
           {shown
             ? `${shown.label} · ${ago(shown.daysAgo)} · ${format(shown.value)}`
             : "Point at the chart for a ballot's value"}
         </span>
       </figcaption>
-      <div className="relative">
+      <div ref={chart}>
         <svg
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-          className="h-auto w-full touch-none select-none"
+          viewBox={`0 0 ${width} ${HEIGHT}`}
+          className="h-auto w-full touch-pan-y select-none"
           role="img"
           aria-label={`${title} for each of ${points.length} closed ballots, from ${ago(oldest)} to ${ago(newest)}`}
           onPointerMove={(event) => nearest(event.clientX, event.currentTarget.getBoundingClientRect())}
           onPointerLeave={() => setActive(null)}
         >
-          {ticks.map((tick) => (
-            <g key={tick}>
-              <line
-                x1={PAD.left}
-                x2={WIDTH - PAD.right}
-                y1={y(tick)}
-                y2={y(tick)}
-                stroke="currentColor"
-                className="text-border"
-                strokeWidth="1"
-              />
-              <text
-                x={PAD.left - 8}
-                y={y(tick) + 4}
-                textAnchor="end"
-                className="fill-muted-foreground font-mono text-[11px]"
-              >
-                {format(tick)}
-              </text>
-            </g>
-          ))}
-          <text x={PAD.left} y={HEIGHT - 8} className="fill-muted-foreground font-mono text-[11px]">
+          <g transform={`translate(${PAD.left},0)`}>
+            <AxisY y={y} ticks={ticks} format={format} width={plotWidth} />
+          </g>
+          <text x={PAD.left} y={HEIGHT - 8} fill={INK.muted} fontSize={12}>
             {ago(oldest)}
           </text>
           <text
-            x={WIDTH - PAD.right}
+            x={width - PAD.right}
             y={HEIGHT - 8}
             textAnchor="end"
-            className="fill-muted-foreground font-mono text-[11px]"
+            fill={INK.muted}
+            fontSize={12}
           >
             {ago(newest)}
           </text>
@@ -127,15 +118,15 @@ export function TrendChart({ title, points, format }: Props) {
               x2={x(shown.daysAgo)}
               y1={PAD.top}
               y2={PAD.top + plotHeight}
-              stroke="var(--foreground)"
-              strokeOpacity="0.35"
+              stroke={INK.axis}
+              strokeDasharray="3 3"
               strokeWidth="1"
             />
           )}
           <polyline
             points={line}
             fill="none"
-            stroke="var(--lq-violet)"
+            stroke={seriesColor(0)}
             strokeWidth="2"
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -146,15 +137,17 @@ export function TrendChart({ title, points, format }: Props) {
               cx={x(point.daysAgo)}
               cy={y(point.value)}
               r={index === active ? 6 : 4.5}
-              fill="var(--lq-violet)"
-              stroke="var(--background)"
+              fill={index === active ? INK.primary : seriesColor(0)}
+              stroke={INK.surface}
               strokeWidth="2"
             />
           ))}
         </svg>
       </div>
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+      <details className="text-sm" open={tableOpen} onToggle={(e) => {
+        if (onTableChange && e.currentTarget.open !== tableOpen) onTableChange(e.currentTarget.open);
+      }}>
+        <summary className="liquid-label cursor-pointer hover:text-foreground">
           View as a table
         </summary>
         <table className="mt-2 w-full text-left text-sm">
@@ -162,7 +155,10 @@ export function TrendChart({ title, points, format }: Props) {
             <tr className="liquid-label">
               <th className="py-1 pr-4 font-normal">Ballot</th>
               <th className="py-1 pr-4 font-normal">Closed</th>
-              <th className="py-1 text-right font-normal">{title}</th>
+              <th className="py-1 text-right font-normal" aria-label={title}>
+                <span className="hidden @min-[32rem]:inline">{title}</span>
+                <span className="@min-[32rem]:hidden">Value</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -170,7 +166,7 @@ export function TrendChart({ title, points, format }: Props) {
               <tr key={`${point.label}-${point.daysAgo}`} className="border-t">
                 <td className="py-1 pr-4">{point.label}</td>
                 <td className="py-1 pr-4 text-muted-foreground">{ago(point.daysAgo)}</td>
-                <td className="py-1 text-right font-mono tabular-nums">{format(point.value)}</td>
+                <td className="py-1 text-right tabular-nums">{format(point.value)}</td>
               </tr>
             ))}
           </tbody>

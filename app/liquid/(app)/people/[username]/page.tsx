@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { AppLink as Link, HUB_HREF } from "@/components/liquid/app-link";
 import { ProfileView } from "@/components/liquid/profile-view";
 import { getDelegationScenario, getPersonProfile } from "@/lib/delegation-api";
 import type { PersonProfile } from "@/types/delegation";
@@ -29,8 +29,8 @@ export default async function LiquidProfilePage({
   if (!profile) {
     return (
       <div className="space-y-3 text-sm">
-        <p>Nobody in this city goes by that username.</p>
-        <Link href="/liquid#app" className="underline underline-offset-4">
+        <p>We couldn’t find that profile.</p>
+        <Link href={HUB_HREF} className="underline underline-offset-4">
           Back to your delegations
         </Link>
       </div>

@@ -4,11 +4,11 @@
   "threshold": 0.7,
   "nesting_threshold": 0.7,
   "source": {
-    "measures_sha256": "7f33dffe7b51cbc9e346dfb21969e4b58b700608b6c17370b6e36dd2a0049ed8",
+    "measures_sha256": "bfb76604090d3fa33fae5572801d3fc1bbbddcdd8a30b82aa87c302d9e4a9130",
     "benchmark": "eval/benchmarks/delegation_router_v1",
     "benchmark_judgments_sha256": "c06637371a0c8a8f84b4f6cce80972b29101781ce3ceefa1ebabe2e78b73be66",
     "nesting_sha256": "ff8ff03383a766e97e8f9377e1d1a6b541020a79847dadf4a1956cdaf0abb0c3",
-    "recorded_judgments_sha256": "7ea8d9163483f4faf704c21a123e6df7579e1ffc6040d422dbf6b4a558ad73a8",
+    "recorded_judgments_sha256": "c28979662151d4708ff1fe5d7d2e65581d212e024ffadfa1fd464a32aace43e2",
     "recorded_nesting_sha256": "cac3ff696308263a08763ecd00920ea10781c519e8cbd5dd6e3bf38c6b2b01c7",
     "history_sha256": "58d81c88a93ad44d7f234cf6d85c2bc15514f7165d76588928592edadcd738d4"
   },
@@ -551,7 +551,7 @@
       },
       {
         "category": "all things taxes",
-        "delegate": "out-16"
+        "delegate": "d3-024"
       },
       {
         "category": "sales tax rates",
@@ -638,6 +638,12 @@
         "category": "ranked choice voting",
         "before": null,
         "after": "d2-057"
+      },
+      {
+        "day": -20,
+        "category": "all things taxes",
+        "before": "out-16",
+        "after": "d3-024"
       }
     ],
     "missed": [
@@ -1191,61 +1197,27 @@
         {
           "label": "Measure B",
           "id": "q41",
-          "title": "Site for the Harbor fire station",
+          "title": "New fire station",
           "kind": "Advisory vote",
-          "ballot_type": "ranked",
-          "summary": "Chooses where the fire department builds and staffs its new Harbor district fire station, by ranked choice among three sites.",
-          "wording": "Where should the new Harbor fire station be built? Rank the three sites.",
-          "fiscal": "Between $14 million and $19 million depending on the site; staffing is the same at each.",
+          "summary": "Builds and staffs a new fire station in the north end.",
+          "wording": "Should the city build and staff a new fire station on the city-owned Front Street lot at the north end of Harbor?",
+          "fiscal": "Construction would cost $19 million. The city would also pay for a crew at the new station.",
           "placed_by": "Fire Chief",
-          "for": "",
-          "against": "",
-          "options": [
-            {
-              "id": "front",
-              "name": "Front Street lot",
-              "note": "City-owned; closest to the piers. $19 million.",
-              "support": {
-                "appeal": 0.1,
-                "site": [
-                  0.15,
-                  0.35
-                ],
-                "local": 0.5
-              }
-            },
-            {
-              "id": "cannery",
-              "name": "Cannery Yard",
-              "note": "A cleared industrial site in the south end. $16 million.",
-              "support": {
-                "appeal": 0.0,
-                "site": [
-                  0.4,
-                  0.12
-                ],
-                "local": 0.5
-              }
-            },
-            {
-              "id": "marsh",
-              "name": "Marsh Road depot",
-              "note": "Converts a bus depot; cheapest, farthest from the water. $14 million.",
-              "support": {
-                "appeal": 0.05,
-                "lean": [
-                  -0.2,
-                  0.0,
-                  0.0
-                ],
-                "site": [
-                  0.47,
-                  0.42
-                ],
-                "local": 0.5
-              }
-            }
-          ]
+          "for": "A station on Front Street would shorten response times near the piers.",
+          "against": "Converting the Marsh Road depot would cost $5 million less.",
+          "support": {
+            "appeal": 0.1,
+            "lean": [
+              0.35,
+              0.0,
+              0.0
+            ],
+            "site": [
+              0.15,
+              0.35
+            ],
+            "local": 0.5
+          }
         },
         {
           "label": "Measure C",
@@ -1704,62 +1676,15 @@
           "id": "q67",
           "title": "Official city song",
           "kind": "Advisory vote",
-          "ballot_type": "approval",
-          "summary": "Chooses an official city song from four finalists; voters may approve any number of them.",
-          "wording": "Which of these should be the official song of Port Alder? Approve as many as you like.",
+          "summary": "Adopts 'Harbor Lights' as the official city song.",
+          "wording": "Should Port Alder adopt the 1950s dance-band song 'Harbor Lights' as its official city song?",
           "fiscal": "None.",
           "placed_by": "Arts Commission",
-          "for": "",
-          "against": "",
-          "options": [
-            {
-              "id": "harbor-lights",
-              "name": "Harbor Lights",
-              "note": "A 1950s dance-band standard.",
-              "support": {
-                "appeal": 0.3
-              }
-            },
-            {
-              "id": "alder-and-tide",
-              "name": "Alder and Tide",
-              "note": "A folk song, author unknown.",
-              "support": {
-                "appeal": 0.1,
-                "lean": [
-                  0.0,
-                  -0.3,
-                  0.0
-                ]
-              }
-            },
-            {
-              "id": "ferry-home",
-              "name": "The Ferry Home",
-              "note": "A recent hit by a local band.",
-              "support": {
-                "appeal": 0.0,
-                "lean": [
-                  0.0,
-                  0.3,
-                  0.0
-                ]
-              }
-            },
-            {
-              "id": "morning",
-              "name": "Port Alder Morning",
-              "note": "Written for the contest by a school choir.",
-              "support": {
-                "appeal": -0.1,
-                "lean": [
-                  0.0,
-                  0.0,
-                  0.2
-                ]
-              }
-            }
-          ]
+          "for": "Generations of residents have sung Harbor Lights at the waterfront festival.",
+          "against": "The city should invite local musicians to write a new song.",
+          "support": {
+            "appeal": 0.3
+          }
         }
       ]
     },
@@ -2177,62 +2102,20 @@
           "id": "q66",
           "title": "New city flag",
           "kind": "Advisory vote",
-          "ballot_type": "ranked",
-          "summary": "Chooses the official city flag by ranked choice among four designs, one of them the current flag.",
-          "wording": "Which should be the flag of Port Alder? Rank the four designs.",
-          "fiscal": "About $60,000 to replace flags if a new design wins.",
+          "summary": "Adopts a new design for the official city flag.",
+          "wording": "Should Port Alder replace its current flag, which shows the city seal on blue, with a white alder leaf on a deep blue background?",
+          "fiscal": "Replacing the flags on city property would cost about $60,000.",
           "placed_by": "Arts Commission",
-          "for": "",
-          "against": "",
-          "options": [
-            {
-              "id": "current",
-              "name": "The current flag",
-              "note": "The city seal on a blue field, flown since 1911.",
-              "support": {
-                "appeal": 0.15,
-                "lean": [
-                  0.0,
-                  -0.4,
-                  -0.3
-                ]
-              }
-            },
-            {
-              "id": "leaf",
-              "name": "Blue Alder Leaf",
-              "note": "One white alder leaf on deep blue.",
-              "support": {
-                "appeal": 0.2,
-                "lean": [
-                  0.0,
-                  0.1,
-                  0.2
-                ]
-              }
-            },
-            {
-              "id": "waves",
-              "name": "Three Waves",
-              "note": "Three white waves under a green band.",
-              "support": {
-                "appeal": 0.05,
-                "lean": [
-                  0.0,
-                  0.2,
-                  0.1
-                ]
-              }
-            },
-            {
-              "id": "lighthouse",
-              "name": "Lighthouse and Star",
-              "note": "The harbor light in gold with a single star.",
-              "support": {
-                "appeal": 0.0
-              }
-            }
-          ]
+          "for": "A single alder leaf is easy to recognize from a distance.",
+          "against": "The current flag has flown since 1911 and costs nothing to keep.",
+          "support": {
+            "appeal": 0.05,
+            "lean": [
+              0.0,
+              0.5,
+              0.5
+            ]
+          }
         },
         {
           "label": "Measure B",
@@ -2259,64 +2142,25 @@
           "id": "q60",
           "title": "Site for the new central library",
           "kind": "Advisory vote",
-          "ballot_type": "approval",
-          "summary": "Chooses where the new central library will be built from three sites; voters may approve any number of them.",
-          "wording": "Where should the city's new central library be built? Approve every site you could accept.",
-          "fiscal": "The $60 million library bond is already approved; the sites differ by up to $8 million.",
+          "summary": "Designates the old rail depot site for the new central library instead of rebuilding it on Civic Square.",
+          "wording": "Should Port Alder build its new central library at the old rail depot next to the bus exchange? A No vote favors rebuilding on the current site at Civic Square.",
+          "fiscal": "Voters have already approved a $60 million library bond. Either site fits within that budget.",
           "placed_by": "Library Board",
-          "for": "",
-          "against": "",
-          "options": [
-            {
-              "id": "civic",
-              "name": "Civic Square, on the current site",
-              "note": "Rebuild where the library stands; it closes for three years.",
-              "support": {
-                "appeal": 0.2,
-                "site": [
-                  0.3,
-                  0.36
-                ],
-                "local": 0.3
-              }
-            },
-            {
-              "id": "depot",
-              "name": "The old rail depot",
-              "note": "Keeps the old library open during building; next to the bus exchange.",
-              "support": {
-                "appeal": 0.1,
-                "lean": [
-                  0.0,
-                  0.3,
-                  0.0
-                ],
-                "site": [
-                  0.44,
-                  0.2
-                ],
-                "local": 0.3
-              }
-            },
-            {
-              "id": "pier",
-              "name": "Tidewater Pier head",
-              "note": "A landmark on the water; farthest from transit and the most expensive.",
-              "support": {
-                "appeal": -0.1,
-                "lean": [
-                  0.2,
-                  0.2,
-                  0.0
-                ],
-                "site": [
-                  0.1,
-                  0.2
-                ],
-                "local": 0.3
-              }
-            }
-          ]
+          "for": "The current library could stay open during construction at the depot.",
+          "against": "Civic Square is closer to the schools and senior center.",
+          "support": {
+            "appeal": 0.1,
+            "lean": [
+              0.0,
+              0.3,
+              0.0
+            ],
+            "site": [
+              0.44,
+              0.2
+            ],
+            "local": 0.3
+          }
         }
       ]
     }
@@ -9383,56 +9227,56 @@
       "cat_94e767f6e152": 0.02
     },
     "q41": {
-      "cat_8e295ce3c3f5": 0.03,
-      "cat_09222771eb37": 0.21,
-      "cat_0254b0fd6e96": 0.08,
+      "cat_8e295ce3c3f5": 0.17,
+      "cat_09222771eb37": 0.62,
+      "cat_0254b0fd6e96": 0.03,
       "cat_2c8c41cf8558": 0.03,
-      "cat_04ace7e0f76c": 0.02,
-      "cat_919ea530d2a6": 0.79,
-      "cat_2bf384d345da": 0.15,
-      "cat_3fce160f72c0": 0.81,
-      "cat_48974f300f50": 0.14,
-      "cat_ae5363ecb6c1": 0.03,
-      "cat_4a981d5ce634": 0.06,
-      "cat_b95d6b8c7f00": 0.04,
+      "cat_04ace7e0f76c": 0.03,
+      "cat_919ea530d2a6": 0.27,
+      "cat_2bf384d345da": 0.07,
+      "cat_3fce160f72c0": 0.85,
+      "cat_48974f300f50": 0.16,
+      "cat_ae5363ecb6c1": 0.08,
+      "cat_4a981d5ce634": 0.03,
+      "cat_b95d6b8c7f00": 0.03,
       "cat_737bf6e9bbeb": 0.02,
       "cat_93ad7735ba5d": 0.02,
       "cat_7a4bb9974ce3": 0.02,
       "cat_2a1cec731467": 0.02,
-      "cat_53d187a16b68": 0.02,
-      "cat_4c9789adb7cb": 0.02,
+      "cat_53d187a16b68": 0.03,
+      "cat_4c9789adb7cb": 0.03,
       "cat_850da2a13aaf": 0.01,
       "cat_4778155ece57": 0.02,
-      "cat_7ab4ee828658": 0.01,
+      "cat_7ab4ee828658": 0.02,
       "cat_9883ca30005f": 0.02,
       "cat_e7576c9d1f43": 0.02,
       "cat_e34feeb7bdab": 0.02,
       "cat_ff75f19ebe51": 0.02,
       "cat_27f058736e73": 0.02,
       "cat_fafdfd51fc19": 0.02,
-      "cat_140594b1ade1": 0.72,
-      "cat_b41f6dc6c478": 0.24,
-      "cat_8da9cebe88e7": 0.01,
-      "cat_c06dc8cc1725": 0.04,
-      "cat_bac0a0e9f18f": 0.03,
-      "cat_4170c415417a": 0.06,
-      "cat_f8cccee7ee7d": 0.23,
-      "cat_40045ce46166": 0.35,
-      "cat_5ab0f8eeffe1": 0.09,
-      "cat_f73823c60a4a": 0.07,
-      "cat_81ca7cedc6ea": 0.02,
+      "cat_140594b1ade1": 0.84,
+      "cat_b41f6dc6c478": 0.02,
+      "cat_8da9cebe88e7": 0.02,
+      "cat_c06dc8cc1725": 0.21,
+      "cat_bac0a0e9f18f": 0.15,
+      "cat_4170c415417a": 0.26,
+      "cat_f8cccee7ee7d": 0.72,
+      "cat_40045ce46166": 0.75,
+      "cat_5ab0f8eeffe1": 0.04,
+      "cat_f73823c60a4a": 0.03,
+      "cat_81ca7cedc6ea": 0.03,
       "cat_8ae209f52be8": 0.03,
-      "cat_056e6ccf0a96": 0.2,
-      "cat_2f6e627e4351": 0.75,
-      "cat_03d93f117224": 0.13,
-      "cat_db0f76d003e4": 0.19,
-      "cat_2b314863e46b": 0.9,
-      "cat_1b530c65202a": 0.61,
-      "cat_8bbbab33a595": 0.11,
-      "cat_41b362fe550c": 0.08,
-      "cat_0991a7b88c19": 0.07,
-      "cat_0bc0e31d6c6c": 0.23,
-      "cat_94e767f6e152": 0.01
+      "cat_056e6ccf0a96": 0.06,
+      "cat_2f6e627e4351": 0.3,
+      "cat_03d93f117224": 0.07,
+      "cat_db0f76d003e4": 0.05,
+      "cat_2b314863e46b": 0.89,
+      "cat_1b530c65202a": 0.7,
+      "cat_8bbbab33a595": 0.09,
+      "cat_41b362fe550c": 0.04,
+      "cat_0991a7b88c19": 0.03,
+      "cat_0bc0e31d6c6c": 0.02,
+      "cat_94e767f6e152": 0.02
     },
     "q42": {
       "cat_8e295ce3c3f5": 0.04,
@@ -10527,56 +10371,56 @@
       "cat_94e767f6e152": 0.02
     },
     "q67": {
-      "cat_8e295ce3c3f5": 0.02,
-      "cat_09222771eb37": 0.03,
+      "cat_8e295ce3c3f5": 0.03,
+      "cat_09222771eb37": 0.04,
       "cat_0254b0fd6e96": 0.03,
-      "cat_2c8c41cf8558": 0.02,
-      "cat_04ace7e0f76c": 0.02,
-      "cat_919ea530d2a6": 0.03,
-      "cat_2bf384d345da": 0.04,
-      "cat_3fce160f72c0": 0.02,
-      "cat_48974f300f50": 0.02,
+      "cat_2c8c41cf8558": 0.03,
+      "cat_04ace7e0f76c": 0.03,
+      "cat_919ea530d2a6": 0.05,
+      "cat_2bf384d345da": 0.03,
+      "cat_3fce160f72c0": 0.03,
+      "cat_48974f300f50": 0.03,
       "cat_ae5363ecb6c1": 0.02,
-      "cat_4a981d5ce634": 0.18,
+      "cat_4a981d5ce634": 0.03,
       "cat_b95d6b8c7f00": 0.04,
       "cat_737bf6e9bbeb": 0.02,
-      "cat_93ad7735ba5d": 0.01,
+      "cat_93ad7735ba5d": 0.02,
       "cat_7a4bb9974ce3": 0.02,
-      "cat_2a1cec731467": 0.02,
-      "cat_53d187a16b68": 0.01,
+      "cat_2a1cec731467": 0.03,
+      "cat_53d187a16b68": 0.02,
       "cat_4c9789adb7cb": 0.02,
       "cat_850da2a13aaf": 0.01,
       "cat_4778155ece57": 0.02,
       "cat_7ab4ee828658": 0.01,
-      "cat_9883ca30005f": 0.01,
-      "cat_e7576c9d1f43": 0.01,
-      "cat_e34feeb7bdab": 0.01,
-      "cat_ff75f19ebe51": 0.01,
+      "cat_9883ca30005f": 0.02,
+      "cat_e7576c9d1f43": 0.03,
+      "cat_e34feeb7bdab": 0.02,
+      "cat_ff75f19ebe51": 0.02,
       "cat_27f058736e73": 0.02,
-      "cat_fafdfd51fc19": 0.01,
+      "cat_fafdfd51fc19": 0.02,
       "cat_140594b1ade1": 0.02,
-      "cat_b41f6dc6c478": 0.05,
-      "cat_8da9cebe88e7": 0.01,
-      "cat_c06dc8cc1725": 0.02,
+      "cat_b41f6dc6c478": 0.02,
+      "cat_8da9cebe88e7": 0.02,
+      "cat_c06dc8cc1725": 0.03,
       "cat_bac0a0e9f18f": 0.02,
-      "cat_4170c415417a": 0.02,
-      "cat_f8cccee7ee7d": 0.04,
-      "cat_40045ce46166": 0.05,
-      "cat_5ab0f8eeffe1": 0.04,
+      "cat_4170c415417a": 0.03,
+      "cat_f8cccee7ee7d": 0.07,
+      "cat_40045ce46166": 0.09,
+      "cat_5ab0f8eeffe1": 0.03,
       "cat_f73823c60a4a": 0.03,
-      "cat_81ca7cedc6ea": 0.02,
+      "cat_81ca7cedc6ea": 0.03,
       "cat_8ae209f52be8": 0.03,
-      "cat_056e6ccf0a96": 0.02,
-      "cat_2f6e627e4351": 0.02,
+      "cat_056e6ccf0a96": 0.03,
+      "cat_2f6e627e4351": 0.04,
       "cat_03d93f117224": 0.04,
-      "cat_db0f76d003e4": 0.05,
-      "cat_2b314863e46b": 0.02,
-      "cat_1b530c65202a": 0.02,
+      "cat_db0f76d003e4": 0.04,
+      "cat_2b314863e46b": 0.04,
+      "cat_1b530c65202a": 0.03,
       "cat_8bbbab33a595": 0.02,
-      "cat_41b362fe550c": 0.23,
-      "cat_0991a7b88c19": 0.16,
-      "cat_0bc0e31d6c6c": 0.05,
-      "cat_94e767f6e152": 0.01
+      "cat_41b362fe550c": 0.06,
+      "cat_0991a7b88c19": 0.05,
+      "cat_0bc0e31d6c6c": 0.02,
+      "cat_94e767f6e152": 0.02
     },
     "q34": {
       "cat_8e295ce3c3f5": 0.02,
@@ -11515,18 +11359,18 @@
       "cat_94e767f6e152": 0.02
     },
     "q66": {
-      "cat_8e295ce3c3f5": 0.02,
-      "cat_09222771eb37": 0.03,
-      "cat_0254b0fd6e96": 0.06,
+      "cat_8e295ce3c3f5": 0.03,
+      "cat_09222771eb37": 0.06,
+      "cat_0254b0fd6e96": 0.03,
       "cat_2c8c41cf8558": 0.02,
-      "cat_04ace7e0f76c": 0.02,
-      "cat_919ea530d2a6": 0.04,
+      "cat_04ace7e0f76c": 0.03,
+      "cat_919ea530d2a6": 0.06,
       "cat_2bf384d345da": 0.02,
-      "cat_3fce160f72c0": 0.02,
+      "cat_3fce160f72c0": 0.03,
       "cat_48974f300f50": 0.02,
       "cat_ae5363ecb6c1": 0.02,
-      "cat_4a981d5ce634": 0.2,
-      "cat_b95d6b8c7f00": 0.03,
+      "cat_4a981d5ce634": 0.03,
+      "cat_b95d6b8c7f00": 0.04,
       "cat_737bf6e9bbeb": 0.02,
       "cat_93ad7735ba5d": 0.01,
       "cat_7a4bb9974ce3": 0.02,
@@ -11541,30 +11385,30 @@
       "cat_e34feeb7bdab": 0.02,
       "cat_ff75f19ebe51": 0.02,
       "cat_27f058736e73": 0.02,
-      "cat_fafdfd51fc19": 0.01,
-      "cat_140594b1ade1": 0.02,
-      "cat_b41f6dc6c478": 0.27,
+      "cat_fafdfd51fc19": 0.02,
+      "cat_140594b1ade1": 0.03,
+      "cat_b41f6dc6c478": 0.02,
       "cat_8da9cebe88e7": 0.02,
       "cat_c06dc8cc1725": 0.02,
       "cat_bac0a0e9f18f": 0.02,
-      "cat_4170c415417a": 0.02,
-      "cat_f8cccee7ee7d": 0.03,
-      "cat_40045ce46166": 0.04,
-      "cat_5ab0f8eeffe1": 0.07,
-      "cat_f73823c60a4a": 0.04,
-      "cat_81ca7cedc6ea": 0.02,
-      "cat_8ae209f52be8": 0.02,
-      "cat_056e6ccf0a96": 0.02,
-      "cat_2f6e627e4351": 0.03,
-      "cat_03d93f117224": 0.02,
-      "cat_db0f76d003e4": 0.02,
-      "cat_2b314863e46b": 0.02,
-      "cat_1b530c65202a": 0.02,
+      "cat_4170c415417a": 0.03,
+      "cat_f8cccee7ee7d": 0.11,
+      "cat_40045ce46166": 0.09,
+      "cat_5ab0f8eeffe1": 0.03,
+      "cat_f73823c60a4a": 0.03,
+      "cat_81ca7cedc6ea": 0.03,
+      "cat_8ae209f52be8": 0.03,
+      "cat_056e6ccf0a96": 0.03,
+      "cat_2f6e627e4351": 0.05,
+      "cat_03d93f117224": 0.03,
+      "cat_db0f76d003e4": 0.04,
+      "cat_2b314863e46b": 0.03,
+      "cat_1b530c65202a": 0.03,
       "cat_8bbbab33a595": 0.02,
-      "cat_41b362fe550c": 0.25,
-      "cat_0991a7b88c19": 0.17,
-      "cat_0bc0e31d6c6c": 0.31,
-      "cat_94e767f6e152": 0.01
+      "cat_41b362fe550c": 0.06,
+      "cat_0991a7b88c19": 0.04,
+      "cat_0bc0e31d6c6c": 0.02,
+      "cat_94e767f6e152": 0.02
     },
     "q68": {
       "cat_8e295ce3c3f5": 0.02,
@@ -11619,20 +11463,20 @@
       "cat_94e767f6e152": 0.02
     },
     "q60": {
-      "cat_8e295ce3c3f5": 0.07,
-      "cat_09222771eb37": 0.29,
-      "cat_0254b0fd6e96": 0.08,
+      "cat_8e295ce3c3f5": 0.03,
+      "cat_09222771eb37": 0.15,
+      "cat_0254b0fd6e96": 0.05,
       "cat_2c8c41cf8558": 0.02,
-      "cat_04ace7e0f76c": 0.12,
-      "cat_919ea530d2a6": 0.74,
-      "cat_2bf384d345da": 0.05,
+      "cat_04ace7e0f76c": 0.09,
+      "cat_919ea530d2a6": 0.82,
+      "cat_2bf384d345da": 0.09,
       "cat_3fce160f72c0": 0.02,
-      "cat_48974f300f50": 0.02,
+      "cat_48974f300f50": 0.03,
       "cat_ae5363ecb6c1": 0.02,
-      "cat_4a981d5ce634": 0.06,
-      "cat_b95d6b8c7f00": 0.09,
-      "cat_737bf6e9bbeb": 0.93,
-      "cat_93ad7735ba5d": 0.01,
+      "cat_4a981d5ce634": 0.03,
+      "cat_b95d6b8c7f00": 0.06,
+      "cat_737bf6e9bbeb": 0.87,
+      "cat_93ad7735ba5d": 0.02,
       "cat_7a4bb9974ce3": 0.02,
       "cat_2a1cec731467": 0.02,
       "cat_53d187a16b68": 0.02,
@@ -11644,30 +11488,30 @@
       "cat_e7576c9d1f43": 0.02,
       "cat_e34feeb7bdab": 0.03,
       "cat_ff75f19ebe51": 0.02,
-      "cat_27f058736e73": 0.02,
+      "cat_27f058736e73": 0.03,
       "cat_fafdfd51fc19": 0.01,
       "cat_140594b1ade1": 0.02,
-      "cat_b41f6dc6c478": 0.03,
-      "cat_8da9cebe88e7": 0.01,
-      "cat_c06dc8cc1725": 0.06,
-      "cat_bac0a0e9f18f": 0.05,
-      "cat_4170c415417a": 0.11,
-      "cat_f8cccee7ee7d": 0.27,
-      "cat_40045ce46166": 0.47,
-      "cat_5ab0f8eeffe1": 0.08,
-      "cat_f73823c60a4a": 0.06,
-      "cat_81ca7cedc6ea": 0.15,
-      "cat_8ae209f52be8": 0.12,
-      "cat_056e6ccf0a96": 0.13,
-      "cat_2f6e627e4351": 0.77,
-      "cat_03d93f117224": 0.05,
-      "cat_db0f76d003e4": 0.06,
-      "cat_2b314863e46b": 0.02,
-      "cat_1b530c65202a": 0.02,
+      "cat_b41f6dc6c478": 0.02,
+      "cat_8da9cebe88e7": 0.02,
+      "cat_c06dc8cc1725": 0.04,
+      "cat_bac0a0e9f18f": 0.03,
+      "cat_4170c415417a": 0.04,
+      "cat_f8cccee7ee7d": 0.15,
+      "cat_40045ce46166": 0.34,
+      "cat_5ab0f8eeffe1": 0.07,
+      "cat_f73823c60a4a": 0.04,
+      "cat_81ca7cedc6ea": 0.11,
+      "cat_8ae209f52be8": 0.1,
+      "cat_056e6ccf0a96": 0.25,
+      "cat_2f6e627e4351": 0.86,
+      "cat_03d93f117224": 0.09,
+      "cat_db0f76d003e4": 0.13,
+      "cat_2b314863e46b": 0.03,
+      "cat_1b530c65202a": 0.03,
       "cat_8bbbab33a595": 0.02,
-      "cat_41b362fe550c": 0.1,
-      "cat_0991a7b88c19": 0.06,
-      "cat_0bc0e31d6c6c": 0.03,
+      "cat_41b362fe550c": 0.03,
+      "cat_0991a7b88c19": 0.04,
+      "cat_0bc0e31d6c6c": 0.02,
       "cat_94e767f6e152": 0.01
     }
   }

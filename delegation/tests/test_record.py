@@ -1,243 +1,235 @@
-"""Tests for choosing delegates by record (delegation/record.py)."""
+"""Resident choices in the demo, using the essay's representative comparison."""
 
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from delegation import Delegation, create_category
-from delegation.history import CityHistory, PastQuestion
+from delegation.history import CityHistory
+from delegation.model.estimates import fit_prior
 from delegation.record import (
     NO,
     NOT_CAST,
     YES,
+    CategoryRecord,
     PastVotes,
-    _calibrate,
+    RecordChoice,
     category_records,
     choose_by_record,
-    recommend,
+    personal_proxies,
 )
 
 from .helpers import past_question
 
-TOPIC = create_category("the topic")
-BROAD = create_category("a broad topic")
-WIDER = create_category("a wider topic")
-NARROW = create_category("a narrow topic")
-ALONE = create_category("a topic on its own")
-WORDING = create_category("the narrow one, in other words")
+TOPIC = create_category("housing")
+WORDING = create_category("homes and housing")
+OTHER = create_category("parks")
 
 
-def _history(counts: dict[str, int]) -> CityHistory:
-    """Questions about one category each, in the order given."""
-    questions: list[PastQuestion] = []
-    about: dict[str, frozenset[str]] = {}
-    for category_id, count in counts.items():
-        for _ in range(count):
-            qid = f"h{len(questions) + 1:03d}"
-            questions.append(past_question(qid))
-            about[qid] = frozenset({category_id})
-    return CityHistory(tuple(questions), (), about)
-
-
-def _votes(rows: dict[str, list[int]]) -> PastVotes:
-    people = tuple(rows)
-    votes = np.array([rows[person] for person in people], dtype=np.int8)
+def _votes(**rows: list[int]) -> PastVotes:
+    votes = np.array(list(rows.values()), dtype=np.int8)
     questions = tuple(f"q{index}" for index in range(votes.shape[1]))
-    return PastVotes(people, questions, votes, np.ones(votes.shape, dtype=np.bool_))
+    return PastVotes(tuple(rows), questions, votes, np.ones(votes.shape, dtype=np.bool_))
 
 
-class TestCategoryRecords:
-    HISTORY = _history(
-        {NARROW.id: 3, BROAD.id: 12, WIDER.id: 15, ALONE.id: 2, TOPIC.id: 11}
+def _choose(past: PastVotes, *people: str, seed: int = 7) -> RecordChoice:
+    """One topic covering every question, one district represented by rep."""
+    return choose_by_record(
+        past,
+        {TOPIC.id: CategoryRecord(topic=TOPIC.id, own=past.questions)},
+        [(person, TOPIC) for person in people],
+        seed,
+        {person: "rep" for person in past.people},
+        {"rep": past.votes[past.people.index("rep")]},
     )
-    CATEGORIES = [NARROW, BROAD, WIDER, ALONE, TOPIC, WORDING]
-    NESTING = [(NARROW.id, BROAD.id), (NARROW.id, WIDER.id), (TOPIC.id, BROAD.id)]
-
-    def test_a_short_record_falls_back_to_the_longest_broad_one(self) -> None:
-        records = category_records(
-            self.HISTORY, self.CATEGORIES, {WORDING.id: NARROW.id}, self.NESTING
-        )
-        narrow = records[NARROW.id]
-        assert narrow.source == WIDER.id
-        assert len(narrow.questions) == 15
-        # Its own questions are still the decisions it covers
-        assert len(narrow.own) == 3
-
-    def test_a_wording_uses_its_pool_categorys_record(self) -> None:
-        records = category_records(
-            self.HISTORY, self.CATEGORIES, {WORDING.id: NARROW.id}, self.NESTING
-        )
-        assert records[WORDING.id] == records[NARROW.id]
-        assert records[WORDING.id].topic == NARROW.id
-
-    def test_a_long_enough_record_is_used_even_inside_a_broad_one(self) -> None:
-        records = category_records(
-            self.HISTORY, self.CATEGORIES, {WORDING.id: NARROW.id}, self.NESTING
-        )
-        assert records[TOPIC.id].source == TOPIC.id
-        assert len(records[TOPIC.id].questions) == 11
-
-    def test_a_category_inside_nothing_keeps_its_short_record(self) -> None:
-        records = category_records(
-            self.HISTORY, self.CATEGORIES, {WORDING.id: NARROW.id}, self.NESTING
-        )
-        assert records[ALONE.id].source == ALONE.id
-        assert len(records[ALONE.id].questions) == 2
-
-    def test_the_minimum_decides_when_to_fall_back(self) -> None:
-        records = category_records(
-            self.HISTORY, self.CATEGORIES, {WORDING.id: NARROW.id}, self.NESTING, 12
-        )
-        assert records[TOPIC.id].source == BROAD.id
 
 
-class TestChooseByRecord:
-    # a and b always agree, c always disagrees, d never voted
-    VOTES = _votes(
+def _proxies(
+    past: PastVotes, viewer_votes: list[int], choosing: set[str]
+) -> dict[str, str]:
+    return personal_proxies(
+        past,
+        np.array(viewer_votes, dtype=np.int8),
+        "viewer",
+        7,
+        choosing,
+        {person: "rep" for person in (*past.people, "viewer")},
+        {"rep": past.votes[past.people.index("rep")]},
+    )
+
+
+def test_records_keep_topic_order_overlap_and_alternate_wordings() -> None:
+    empty = create_category("forestry")
+    history = CityHistory(
+        (past_question("q2"), past_question("q1"), past_question("q3")),
+        (),
         {
-            "a": [YES, YES, NO, NO, YES, NO],
-            "b": [YES, YES, NO, NO, YES, NO],
-            "c": [NO, NO, YES, YES, NO, YES],
-            "d": [NOT_CAST] * 6,
-        }
+            "q1": frozenset({TOPIC.id, OTHER.id}),
+            "q2": frozenset({OTHER.id}),
+            "q3": frozenset({OTHER.id}),
+        },
     )
-    RECORDS = category_records(
-        CityHistory(
-            tuple(past_question(f"q{index}") for index in range(6)),
-            (),
-            {f"q{index}": frozenset({TOPIC.id}) for index in range(6)},
-        ),
-        [TOPIC],
-        {},
-        [],
+    records = category_records(history, [TOPIC, WORDING, OTHER, empty], {WORDING.id: TOPIC.id})
+    assert records[WORDING.id] == records[TOPIC.id]
+    assert records[TOPIC.id].topic == TOPIC.id
+    assert records[TOPIC.id].own == ("q1",)
+    assert records[OTHER.id].own == ("q2", "q1", "q3")
+    assert records[empty.id].own == ()
+
+
+def test_one_question_can_pick_a_different_person_from_the_full_record() -> None:
+    past = _votes(
+        a=[YES] * 6, b=[YES] + [NO] * 5, c=[NO] + [YES] * 5, rep=[NO] * 6,
     )
-    CONSIDERED = [(person, TOPIC) for person in ("a", "b", "c", "d")]
+    records = {
+        TOPIC.id: CategoryRecord(topic=TOPIC.id, own=("q0",)),
+        OTHER.id: CategoryRecord(topic=OTHER.id, own=past.questions[1:]),
+    }
+    result = choose_by_record(
+        past, records, [("a", TOPIC)], 7,
+        {person: "rep" for person in past.people}, {"rep": past.votes[3]},
+    )
+    assert result.chosen == (Delegation("a", TOPIC.id, "b"),)
+    assert not result.ranked("a", OTHER.id)
+    assert not result.ranked("b", TOPIC.id)
+    assert _proxies(past, [NOT_CAST] * 6, {"a"}) == {"a": "c"}
 
-    def test_a_mutual_best_match_is_refused_on_the_weaker_side(self) -> None:
-        choice = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.5)
-        assert Delegation("a", TOPIC.id, "b") in choice.chosen
-        assert choice.refused == (Delegation("b", TOPIC.id, "a"),)
 
-    def test_someone_with_no_ballot_keeps_the_category(self) -> None:
-        choice = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.5)
-        assert all(d.delegator != "d" for d in (*choice.chosen, *choice.refused))
-        assert choice.ranked("d", TOPIC.id) == []
+def test_skips_use_the_choosers_office_ballot_for_topics_and_proxies() -> None:
+    past = _votes(
+        a=[YES] * 6,
+        b=[NOT_CAST, NOT_CAST] + [YES] * 4,
+        c=[YES] * 5 + [NO],
+        north=[NO] * 6,
+        south=[YES] * 6,
+    )
+    past.issued[1, 0] = False
+    before = past.votes.copy()
+    reps = {"a": "north", "b": "south", "c": "south", "north": "north", "south": "south"}
+    office = {
+        "north": np.array([YES, YES] + [NO] * 4, dtype=np.int8),
+        "south": np.array([NO] * 6, dtype=np.int8),
+    }
+    # b cast four matching ballots. North covers both gaps, including the
+    # question b was never issued. c cast five matches, South covers neither gap.
+    result = choose_by_record(
+        past, {TOPIC.id: CategoryRecord(topic=TOPIC.id, own=past.questions)},
+        [("a", TOPIC)], 7, reps, office,
+    )
+    assert result.ranked("a", TOPIC.id) == ["b", "c"]
+    assert result.chosen == (Delegation("a", TOPIC.id, "b"),)
+    proxies = personal_proxies(
+        past, np.zeros(6, dtype=np.int8), "viewer", 7, {"a"},
+        {**reps, "viewer": "north"}, office,
+    )
+    assert proxies == {"a": "b"}
+    np.testing.assert_array_equal(past.votes, before)
 
-    def test_the_level_is_the_strictest_within_the_cap(self) -> None:
-        # Six past decisions each; a strong match for a, a weak one for c
-        loose = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.5)
-        assert loose.feasible and loose.decisions == 24
-        assert loose.overhead == pytest.approx(0.5)  # b refused, d has no ballot
-        assert [d.delegator for d in loose.chosen] == ["a", "c"]
-        strict = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.8)
-        assert strict.overhead == pytest.approx(0.75)
-        assert [d.delegator for d in strict.chosen] == ["a"]
-        assert strict.acceptance > loose.acceptance
 
-    def test_an_unreachable_cap_uses_the_lowest_overhead(self) -> None:
-        choice = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.1)
-        assert not choice.feasible
-        assert choice.overhead == pytest.approx(0.5)
+def test_separately_fitted_priors_can_reverse_a_perfect_raw_match() -> None:
+    past = _votes(
+        a=[YES] * 4, b=[YES] * 4, c=[YES, YES, NO, NO], rep=[YES, YES, YES, NO],
+    )
+    # All three regular residents supply the priors even if only a considers
+    # delegating. a and b agree four times. Each pair involving c agrees twice.
+    prior = fit_prior(np.array([4, 2, 4, 2, 2, 2]), np.full(6, 4))
+    rep_prior = fit_prior(np.array([3, 3, 3]), np.full(3, 4))
+    best = prior.posterior_mean(np.array([4]), np.array([4]))[0]
+    baseline = rep_prior.posterior_mean(np.array([3]), np.array([4]))[0]
+    assert best < baseline
+    result = _choose(past, "a")
+    assert result.no_improvement == 1 and result.no_record == 0
+    assert not result.chosen and not result.ranked("a", TOPIC.id)
+    assert not _proxies(past, [NOT_CAST] * 4, {"a"})
 
-    def test_every_chosen_delegate_clears_the_level_and_ranks_first(self) -> None:
-        choice = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.5)
-        for d in choice.chosen:
-            assert choice.lower(d.delegator, d.category, d.delegate) >= choice.acceptance
-            assert choice.ranked(d.delegator, d.category)[0] == d.delegate
 
-    def test_it_is_deterministic(self) -> None:
-        first = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.5)
-        again = choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 0.5)
-        assert (first.acceptance, first.chosen, first.refused) == (
-            again.acceptance,
-            again.chosen,
-            again.refused,
+def test_equal_estimates_leave_the_representative_in_place() -> None:
+    past = _votes(a=[YES] * 4, b=[YES] * 4, rep=[YES] * 4)
+    result = _choose(past, "a", "b")
+    assert result.no_improvement == result.considered == 2
+    assert not result.chosen
+    assert not _proxies(past, [YES] * 4, {"a", "b"})
+
+
+def test_empty_record_is_distinct_from_losing_to_the_representative() -> None:
+    past = _votes(a=[NOT_CAST] * 4, b=[YES] * 4, rep=[NO] * 4)
+    result = _choose(past, "a", "rep", "outside")
+    assert result.considered == result.no_record == 1 and result.no_improvement == 0
+    assert not result.chosen and not result.ranked("a", TOPIC.id)
+    assert not _proxies(past, [YES] * 4, {"a", "rep", "outside"})
+    assert past.ballot("a", "q0") == past.ballot("outside", "q0") == NOT_CAST
+    assert past.ballot("b", "q0") == YES
+
+
+def test_a_topic_without_questions_has_no_evidence_even_for_active_voters() -> None:
+    past = _votes(a=[YES], b=[YES], rep=[NO])
+    records = {TOPIC.id: CategoryRecord(topic=TOPIC.id, own=())}
+    result = choose_by_record(
+        past, records, [("a", TOPIC)], 7,
+        {person: "rep" for person in past.people}, {"rep": past.votes[2]},
+    )
+    assert result.no_record == 1 and result.no_improvement == 0
+    assert not result.chosen and not result.ranked("a", TOPIC.id)
+
+
+def test_officeholders_can_serve_another_district_but_do_not_delegate() -> None:
+    past = _votes(a=[YES] * 4, b=[NO] * 4, north=[NO] * 4, south=[YES] * 4)
+    reps = {"a": "north", "b": "south", "north": "north", "south": "south"}
+    office = {"north": past.votes[2], "south": past.votes[3]}
+    result = choose_by_record(
+        past, {TOPIC.id: CategoryRecord(topic=TOPIC.id, own=past.questions)},
+        [(person, TOPIC) for person in past.people], 7, reps, office,
+    )
+    assert result.considered == 2
+    assert set(result.chosen) == {
+        Delegation("a", TOPIC.id, "south"), Delegation("b", TOPIC.id, "north")
+    }
+    assert not result.ranked("north", TOPIC.id) and not result.ranked("south", TOPIC.id)
+
+
+def test_exact_ties_are_seeded_and_exclude_self_and_own_rep() -> None:
+    past = _votes(a=[YES] * 4, b=[YES] * 4, c=[YES] * 4, rep=[NO] * 4)
+    winners = set()
+    for seed in range(12):
+        result = _choose(past, "a", seed=seed)
+        assert result.chosen == _choose(past, "a", seed=seed).chosen
+        assert set(result.ranked("a", TOPIC.id)) == {"b", "c"}
+        assert result.chosen[0].delegate == result.ranked("a", TOPIC.id)[0]
+        winners.add(result.chosen[0].delegate)
+    assert winners == {"b", "c"}
+
+
+def test_simultaneous_choices_keep_both_sides_of_a_topic_loop() -> None:
+    past = _votes(
+        a=[YES] * 4, b=[YES, YES, YES, NOT_CAST], c=[NO, NO, NO, YES], rep=[NO, NO, NO, YES],
+    )
+    # For a, b delivers four matches with fallback. For b, a delivers three.
+    # a has the higher candidate estimate, b the greater gain over the rep.
+    for order in (("a", "b"), ("b", "a")):
+        result = _choose(past, *order)
+        assert result.chosen == (
+            Delegation("b", TOPIC.id, "a"),
+            Delegation("a", TOPIC.id, "b"),
         )
-
-    def test_a_cap_outside_zero_to_one_is_rejected(self) -> None:
-        with pytest.raises(ValueError):
-            choose_by_record(self.VOTES, self.RECORDS, self.CONSIDERED, 7, 1.5)
-
-    def test_ballots_by_person_and_question(self) -> None:
-        assert self.VOTES.ballot("a", "q0") == YES
-        assert self.VOTES.ballot("c", "q0") == NO
-        assert self.VOTES.ballot("nobody", "q0") == NOT_CAST
+        assert result.ranked("a", TOPIC.id) == ["b", "c"]
+        assert result.no_record == result.no_improvement == 0
+    assert _proxies(past, [NOT_CAST] * 4, {"a", "b"}) == {"a": "b", "b": "a"}
 
 
-class TestCalibrate:
-    def test_highest_level_within_the_cap(self) -> None:
-        # Overhead falls 1.0 -> 0.6 -> 0.2 -> 0.0 as the level falls
-        bounds, weights = [0.9, 0.7, 0.5], [4, 4, 2]
-        refused = [False, False, False]
-        level, overhead, feasible = _calibrate(bounds, weights, refused, 10, 0.25)
-        assert (level, feasible) == (0.7, True) and overhead == pytest.approx(0.2)
-        assert _calibrate(bounds, weights, refused, 10, 0.0) == (0.5, 0.0, True)
-
-    def test_a_refusal_delegates_nothing(self) -> None:
-        # The refused pair adds nothing, so 0.7 is no better than 0.9 and the
-        # higher level is kept, as in the study
-        level, overhead, feasible = _calibrate([0.9, 0.7], [5, 5], [False, True], 10, 0.4)
-        assert (level, feasible) == (0.9, False)
-        assert overhead == pytest.approx(0.5)
-
-    def test_tied_bounds_enter_together(self) -> None:
-        level, overhead, _ = _calibrate([0.8, 0.8, 0.4], [3, 3, 4], [False] * 3, 10, 0.4)
-        assert level == 0.8 and overhead == pytest.approx(0.4)
-
-    def test_edge_cases(self) -> None:
-        assert _calibrate([], [], [], 0, 0.1) == (1.0, 0.0, True)
-        assert _calibrate([0.5], [3], [False], 3, 1.0) == (1.0, 1.0, True)
-
-
-class TestRecommend:
-    """Ranking residents for someone outside them, as residents rank their delegates."""
-
-    VOTES = _votes(
-        {
-            "same": [YES, YES, NO, NO],
-            "mostly": [YES, YES, NO, YES],
-            "absent": [NOT_CAST, NOT_CAST, NO, NO],
-            "opposite": [NO, NO, YES, YES],
-        }
+def test_simultaneous_choices_can_close_a_three_person_topic_loop() -> None:
+    past = _votes(a=[YES] * 4, b=[YES] * 4, c=[YES] * 4, rep=[NO] * 4)
+    # Each has two equally good candidates. This tie draw gives a full circle.
+    result = _choose(past, "a", "b", "c", seed=15)
+    assert result.chosen == (
+        Delegation("a", TOPIC.id, "b"),
+        Delegation("b", TOPIC.id, "c"),
+        Delegation("c", TOPIC.id, "a"),
     )
-    OWN = np.array([YES, YES, NO, NO], dtype=np.int8)
 
-    def test_ranks_by_agreement_with_absence_as_a_miss(self) -> None:
-        ranked = recommend(self.VOTES, self.OWN, self.VOTES.questions, seed=1)
-        assert [m.person for m in ranked] == ["same", "mostly", "absent", "opposite"]
-        assert [(m.agreed, m.votes) for m in ranked] == [(4, 4), (3, 4), (2, 4), (0, 4)]
-        assert [m.lower for m in ranked] == sorted((m.lower for m in ranked), reverse=True)
 
-    def test_counts_only_the_records_questions_and_own_ballots(self) -> None:
-        own = np.array([YES, NOT_CAST, NO, NO], dtype=np.int8)
-        ranked = recommend(self.VOTES, own, ("q0", "q1", "q3"), seed=1)
-        # q1 was not voted on, so two trials: q0 and q3
-        assert {m.votes for m in ranked} == {2}
-        assert ranked[0].person == "same" and ranked[0].agreed == 2
-
-    def test_a_limit_keeps_the_best(self) -> None:
-        ranked = recommend(self.VOTES, self.OWN, self.VOTES.questions, seed=1, limit=2)
-        assert [m.person for m in ranked] == ["same", "mostly"]
-
-    def test_nobody_without_a_ballot_in_the_record(self) -> None:
-        own = np.array([NOT_CAST, NOT_CAST, NO, NO], dtype=np.int8)
-        assert recommend(self.VOTES, own, ("q0", "q1"), seed=1) == []
-        nothing = np.full(4, NOT_CAST, dtype=np.int8)
-        assert recommend(self.VOTES, nothing, self.VOTES.questions, seed=1) == []
-
-    def test_a_ballot_per_past_question_is_needed(self) -> None:
-        with pytest.raises(ValueError):
-            recommend(self.VOTES, self.OWN[:3], self.VOTES.questions, seed=1)
-
-    def test_ties_follow_the_seeded_key(self) -> None:
-        tied = _votes({"a": [YES, NO], "b": [YES, NO], "c": [YES, NO]})
-        own = np.array([YES, NO], dtype=np.int8)
-        orders = {
-            tuple(m.person for m in recommend(tied, own, tied.questions, seed=seed))
-            for seed in range(20)
-        }
-        assert len(orders) > 1
-        assert recommend(tied, own, tied.questions, seed=3) == recommend(
-            tied, own, tied.questions, seed=3
-        )
+def test_viewer_is_an_optional_proxy_only_with_a_record() -> None:
+    past = _votes(a=[YES] * 4, b=[NO, NO, YES, NO], c=[NO] * 4, rep=[YES, YES, NO, NO])
+    assert _proxies(past, [YES] * 4, {"a"}) == {"a": "viewer"}
+    # Fallback on all four questions would otherwise score a blank viewer high
+    # enough to qualify on the candidate prior alone.
+    assert not _proxies(past, [NOT_CAST] * 4, {"a"})

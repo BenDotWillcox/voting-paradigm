@@ -4,7 +4,7 @@ The `/liquid` essay is built from these files, one per section, in file-name
 order. The outline behind them is `prompts/demo-5-essay.md`.
 
 - **`00-opening.md`** starts with the title block between `---` lines:
-  `title`, `subtitle`, `byline` and `date`, one per line. Its text is the
+  `title`, `subtitle`, `byline` and an optional `date`, one per line. Its text is the
   opening, before the first heading.
 - **Every other file** starts with its heading as `# Heading`. The contents
   list uses it, and the section's link anchor comes from the file name, so
@@ -17,6 +17,9 @@ order. The outline behind them is `prompts/demo-5-essay.md`.
   listed in `lib/liquid/essay/figures.ts`, which also holds each figure's
   caption; an unknown name stops the build. Every figure is built and reads
   the published data, so a figure can move to another section freely.
+- **Voting app** uses `{{app: invitation}}` on its own line for the closing
+  question. The optional `{{app: preview}}` marker inserts a sample ballot.
+  Both live in `components/liquid/essay/app-invitation.tsx`.
 - **Comments** (`<!-- ... -->`) never reach the page. Each file starts with
   its outline notes in one; delete them as you write.
 - **Numbers** can be typed as you like for now. They get bound to the

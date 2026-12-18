@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 
 from delegation import (
+    add_delegation,
     create_category,
     eligible_voters,
     resolve_ballot_paper,
 )
 from delegation.history import date_papers, load_history
-from delegation.record import MIN_OWN_RECORD
 from delegation.scenario import (
     SCENARIO_PATH,
     SCENARIO_SIMULATION,
@@ -32,6 +32,7 @@ SIMULATION = simulate_network(
     SCENARIO.nesting,
     SCENARIO.wordings,
     SCENARIO.history,
+    viewer_position=SCENARIO.viewer.position,
 )
 
 # The twelve broad topics the history was written to cover
@@ -192,44 +193,25 @@ class TestMeasures:
             for measure in entry.measures:
                 assert measure.wording.endswith((".", "?"))
                 assert measure.kind and measure.fiscal and measure.placed_by
-                if measure.ballot_type == "single_choice":
-                    assert [o.id for o in measure.question.options] == ["yes", "no"]
-                    assert measure.argument_for and measure.argument_against
-                else:
-                    assert len(measure.question.options) >= 3
-                    assert set(measure.option_notes) == {
-                        o.id for o in measure.question.options
-                    }
-
-    def test_some_measures_are_ranked_and_some_take_approvals(self) -> None:
-        types = {
-            measure.question.id: measure.ballot_type
-            for entry in SCENARIO.papers
-            for measure in entry.measures
-            if measure.ballot_type != "single_choice"
-        }
-        assert types == {
-            "q41": "ranked",
-            "q66": "ranked",
-            "q60": "approval",
-            "q67": "approval",
-        }
-        # One of each has closed and one of each is open.
-        closed = {q.id for entry in SCENARIO.closed_papers for q in entry.paper.questions}
-        assert {"q41", "q67"} <= closed and not {"q66", "q60"} & closed
+                assert measure.ballot_type == "single_choice"
+                assert [(o.id, o.name) for o in measure.question.options] == [
+                    ("yes", "Yes"), ("no", "No")
+                ]
+                assert measure.argument_for and measure.argument_against
 
     def test_a_sited_measure_knows_its_place(self) -> None:
         assert SCENARIO.measure("q34").site == (0.3, 0.3)
         assert SCENARIO.measure("q03").site is None
-        # A choice among sites has no single place.
-        assert SCENARIO.measure("q60").site is None
+        assert SCENARIO.measure("q60").site == (0.44, 0.2)
+        assert SCENARIO.measure("q41").site == (0.15, 0.35)
 
-    def test_provisional_questions_are_the_reworded_ones(self) -> None:
-        assert SCENARIO.provisional <= {q.id for q in SCENARIO.questions}
+    def test_all_questions_have_exact_recorded_judgments(self) -> None:
+        assert not SCENARIO.provisional
 
-    def test_an_unknown_ballot_type_is_rejected(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("kind", ["ranked", "approval", "score"])
+    def test_other_ballot_types_are_rejected(self, tmp_path: Path, kind: str) -> None:
         raw = json.loads(SCENARIO_PATH.read_text(encoding="utf-8"))
-        raw["ballot_papers"][0]["measures"][0]["ballot_type"] = "score"
+        raw["ballot_papers"][0]["measures"][0]["ballot_type"] = kind
         path = tmp_path / "scenario.json"
         path.write_text(json.dumps(raw), encoding="utf-8")
         with pytest.raises(InvalidScenarioError):
@@ -241,7 +223,7 @@ class TestViewerPast:
         viewer = SCENARIO.viewer
         assert viewer.delegations_on(0) == viewer.delegations
         assert viewer.delegations_on(-400) == ()
-        # The account opened with four categories, two of them since moved.
+        # The account opened with four categories.
         opened = dict(viewer.delegations_on(-340))
         assert set(opened) == {
             "public schools and education",
@@ -250,6 +232,10 @@ class TestViewerPast:
             "housing and land use",
         }
         today = dict(viewer.delegations)
+        assert today["all things taxes"] != opened["all things taxes"]
+        for paper in SCENARIO.closed_papers:
+            then = dict(viewer.delegations_on(paper.closes_in_days))
+            assert then["all things taxes"] == opened["all things taxes"]
         assert opened["housing and land use"] != today["housing and land use"]
         assert dict(viewer.delegations_on(-300))["housing and land use"] == today[
             "housing and land use"
@@ -324,16 +310,21 @@ class TestScenarioPopulation:
         flag = resolutions["q66"]  # New city flag
         assert sum(trace.delegated for trace in flag.traces.values()) == 0
 
-    def test_a_narrower_category_overrules_a_broader_one_somewhere(self) -> None:
+    def test_the_viewers_narrow_categories_overrule_the_broad_ones(self) -> None:
+        # The authored account holds both pairs regardless of whether a
+        # simulated resident found better delegates on both topics.
+        network = SIMULATION.network
+        for text, delegate in SCENARIO.viewer.delegations:
+            network = add_delegation(network, VIEWER, create_category(text), delegate)
         general = SCENARIO.paper("city-general-3").paper
-        resolutions = resolve_ballot_paper(
-            SIMULATION.network, general, SCENARIO.judgments
-        )
-        assert any(
-            decision.set_aside
-            for resolution in resolutions.values()
-            for decision in resolution.decisions.values()
-        )
+        resolutions = resolve_ballot_paper(network, general, SCENARIO.judgments)
+        for question, narrow, broad in (
+            ("q03", "sales tax rates", "all things taxes"),
+            ("q10", "the well-being of tree frogs in the Amazon", "the environment and conservation"),
+        ):
+            decision = resolutions[question].decisions[VIEWER]
+            assert decision.category == create_category(narrow).id
+            assert decision.set_aside == (create_category(broad).id,)
 
 
 class TestWordings:
@@ -399,26 +390,48 @@ class TestWordings:
     def test_a_category_outside_the_network_is_its_own_group(self) -> None:
         assert SCENARIO.group_of("cat_missing") == ("cat_missing",)
 
-    def test_rewording_changes_the_words_and_nothing_else(self) -> None:
+    def test_rewording_preserves_rankings_and_all_chosen_delegates(self) -> None:
         plain = simulate_network(
             SCENARIO.pool,
             SCENARIO_SIMULATION,
             SCENARIO.nesting,
             history=SCENARIO.history,
+            viewer_position=SCENARIO.viewer.position,
         )
         base = {
             wording.id: pool_id
             for pool_id, wordings in SCENARIO.wordings.items()
             for wording in wordings
         }
-        reworded = [d for d in SIMULATION.network.delegations if d.category in base]
-        assert len(reworded) > 100
+        choice, original = SIMULATION.choice, plain.choice
+        assert choice is not None and original is not None
+        assert sum(d.category in base for d in choice.chosen) > 100
+        assert tuple(
+            (person, base.get(category, category)) for person, category in SIMULATION.considered
+        ) == plain.considered
+        for person, category in SIMULATION.considered:
+            assert choice.ranked(person, category) == original.ranked(
+                person, base.get(category, category)
+            )
         assert sorted(
             (d.delegator, base.get(d.category, d.category), d.delegate)
             for d in SIMULATION.network.delegations
         ) == sorted(
             (d.delegator, d.category, d.delegate) for d in plain.network.delegations
         )
+
+    def test_residents_can_choose_each_other_on_the_same_topic(self) -> None:
+        choice = SIMULATION.choice
+        assert choice is not None
+        network = SIMULATION.network
+        reciprocal = [
+            d for d in choice.chosen
+            if network.delegate_for(d.delegate, d.category) == d.delegator
+        ]
+        assert reciprocal
+        for d in reciprocal:
+            assert choice.ranked(d.delegator, d.category)[0] == d.delegate
+            assert choice.ranked(d.delegate, d.category)[0] == d.delegator
 
     def test_nobody_writes_one_category_two_ways(self) -> None:
         base = {
@@ -475,31 +488,30 @@ class TestHistory:
         pool = {category.id for category in SCENARIO.pool}
         assert all(topics <= pool for topics in SCENARIO.history.topics.values())
 
-    def test_every_delegation_clears_the_level_on_its_record(self) -> None:
+    def test_the_district_election_includes_the_viewers_authored_vote(self) -> None:
+        home = district_id(1)
+        for district, election in SIMULATION.elections.items():
+            assert (VIEWER in election.chose) == (district == home)
+            assert VIEWER not in election.candidates
+        assert SIMULATION.representatives[VIEWER] == SIMULATION.elections[home].elected
+
+    def test_every_resident_choice_ranks_first_on_its_own_pre_switch_questions(self) -> None:
         choice = SIMULATION.choice
         assert choice is not None
-        assert choice.feasible
-        assert choice.overhead <= SCENARIO_SIMULATION.overhead_cap
         topics = SCENARIO.history.topics
-        pool = {category.id for category in SCENARIO.pool}
+        for record in choice.records.values():
+            assert record.own == tuple(
+                q.question.id
+                for q in SCENARIO.history.questions
+                if record.topic in topics[q.question.id]
+            )
         authored = {d for d in SIMULATION.network.delegations if d.delegate == VIEWER}
-        chosen = set(SIMULATION.network.delegations) - authored
-        assert chosen == set(choice.chosen)
-        for d in chosen:
-            assert choice.lower(d.delegator, d.category, d.delegate) >= choice.acceptance
-            record = choice.records[d.category]
-            own = sum(record.topic in t for t in topics.values())
-            parents = {
-                broad
-                for narrow, broad in SCENARIO.nesting
-                if narrow == record.topic and broad in pool
-            }
-            # Its own record when long enough or inside nothing, otherwise
-            # the record of a broad topic it sits inside
-            if own >= MIN_OWN_RECORD or not parents:
-                assert record.source == record.topic
-            else:
-                assert record.source in parents
+        assert len(authored) == len(SCENARIO_SIMULATION.viewer_inbound)
+        assert set(SIMULATION.network.delegations) - authored == set(choice.chosen)
+        assert all(d.delegator not in SIMULATION.office_votes for d in authored)
+        for d in choice.chosen:
+            assert choice.ranked(d.delegator, d.category)[0] == d.delegate
+            assert d.delegate not in (d.delegator, SIMULATION.representatives[d.delegator])
 
     def test_only_authored_delegations_name_someone_outside_the_city(self) -> None:
         simulated = {d.delegate for d in SIMULATION.network.delegations}
@@ -515,7 +527,7 @@ class TestHistory:
             for person in (before, after)
             if person is not None and person.startswith("out-")
         }
-        # The viewer's account hands one category to someone outside the city
+        # The viewer used an outside delegate for taxes on the closed ballots.
         assert named == {"out-16"}
 
     def history(self, **changes: object) -> dict[str, object]:

@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Droplet } from "lucide-react";
 
-import { MotionButton } from "./liquid-motion";
+import { AppLink } from "./app-link";
+import { MotionButton, SectionLink } from "./liquid-motion";
 import styles from "./essay.module.css";
 
 interface ContentsEntry {
@@ -51,18 +52,26 @@ export function EssayContents({ entries }: { entries: ContentsEntry[] }) {
     if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
   }, [current]);
 
+  const closeMenu = () => {
+    if (mobile.current) mobile.current.open = false;
+  };
+  const app = (
+    <AppLink className={styles.contentsApp} onClick={closeMenu}>
+      <Droplet aria-hidden size={16} fill="currentColor" />
+      Try the app
+      <ArrowUpRight aria-hidden size={16} />
+    </AppLink>
+  );
   const items = entries.map(({ id, title }, index) => (
     <li key={id}>
-      <a
-        href={`#${id}`}
+      <SectionLink
+        sectionId={id}
         aria-current={index === current ? "location" : undefined}
-        onClick={() => {
-          if (mobile.current) mobile.current.open = false;
-        }}
+        onClick={closeMenu}
       >
         <span aria-hidden>{String(index).padStart(2, "0")}</span>
         {title}
-      </a>
+      </SectionLink>
     </li>
   ));
 
@@ -70,6 +79,7 @@ export function EssayContents({ entries }: { entries: ContentsEntry[] }) {
     <nav className={styles.contents} aria-label="Contents">
       <div className={styles.desktop}>
         <p>Contents</p>
+        {app}
         <ol ref={list}>{items}</ol>
       </div>
       <details
@@ -89,7 +99,10 @@ export function EssayContents({ entries }: { entries: ContentsEntry[] }) {
         <summary>
           Contents <span>{entries[current]?.title}</span> <ChevronDown size={16} aria-hidden />
         </summary>
-        <ol>{items}</ol>
+        <div className={styles.menu}>
+          {app}
+          <ol>{items}</ol>
+        </div>
       </details>
       <MotionButton />
     </nav>

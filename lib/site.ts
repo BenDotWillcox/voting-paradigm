@@ -16,6 +16,7 @@ export const DEMO_NAV = [
   { id: "apportionment", label: "Apportionment" },
   { id: "liquid", label: "Liquid" },
   { id: "expressive", label: "Expressive" },
+  { id: "capabilities", label: "Capabilities" },
 ] as const;
 
 export const SITE_PALETTE = {
