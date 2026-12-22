@@ -54,7 +54,7 @@ function GridCell({ item, register }: { item: GridItem; register: (id: number, e
   const [open, setOpen] = React.useState(false);
 
   React.useLayoutEffect(() => {
-    const text = ref.current?.querySelector<HTMLElement>(".home-card-description-fill");
+    const text = ref.current?.querySelector<HTMLElement>(".home-card-description");
     if (!text) return;
     let active = true;
     const updateOverflow = () => {
@@ -150,7 +150,7 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
   }, [sort, reducedMotion]);
 
   return (
-    <section aria-label="Demo previews" className="mt-7 lg:mt-10">
+    <section aria-label="Demo previews" className="mt-6">
       <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
         <div role="radiogroup" aria-label="Sort demos by" className="inline-flex items-center gap-0.5 rounded-full border border-site-navy/10 bg-white/85 p-1 shadow-[0_1px_2px_rgb(13_23_38/0.06)] backdrop-blur-sm">
           <span className="hidden px-2.5 text-xs font-medium whitespace-nowrap text-site-navy/50 sm:inline">Sort by</span>
@@ -180,7 +180,7 @@ export function DemoGrid({ items }: { items: GridItem[] }) {
         </p>
       </div>
 
-      <div className="home-grid mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3" style={{ "--open-ms": `${OPEN_MS}ms` } as React.CSSProperties}>
+      <div className="home-grid mt-4 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3" style={{ "--open-ms": `${OPEN_MS}ms` } as React.CSSProperties}>
         {ordered.map((item) => (
           <GridCell key={item.id} item={item} register={register} />
         ))}

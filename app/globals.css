@@ -1542,8 +1542,8 @@
 @keyframes sk-streak { to { stroke-dashoffset: -1.15; } }
 
 /* The home page's demo grid (components/home/demo-grid.tsx). Descriptions
-   reserve three lines; districting and apportionment use any remaining
-   space above their tags and only fade when clipped. Pointing at or focusing
+   show up to three lines. Districting and apportionment use any remaining
+   space above their tags. Only clipped text fades. Pointing at or focusing
    a card opens the rest and grows it down over the row below.
    The cell's bottom margin is pulled in by the same amount on the same
    curve (set from script), so the grid itself never moves. Touch screens,
@@ -1572,7 +1572,7 @@
   /* The cell's margin transition already animates the available height. */
   transition: none;
 }
-.home-card-description-fill:not([data-truncated]) { -webkit-mask-image: none; mask-image: none; }
+.home-card-description:not([data-truncated]) { -webkit-mask-image: none; mask-image: none; }
 @media (hover: none) {
   .home-grid .home-card-description { max-height: none; -webkit-mask-image: none; mask-image: none; }
   .home-grid .home-card-description-fill { contain: none; flex: initial; min-height: 0; }

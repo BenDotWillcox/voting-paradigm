@@ -190,7 +190,7 @@ export default async function LandingPage() {
   return (
     <main className="relative isolate min-h-dvh overflow-x-clip bg-white text-site-navy">
       <SketchBackdrop />
-      <div className="container mx-auto max-w-7xl px-4 pt-7 pb-24 lg:pt-12 [@media(max-height:32rem)]:max-lg:pt-3">
+      <div className="container mx-auto max-w-7xl px-4 pt-7 pb-16 lg:pt-8 [@media(max-height:32rem)]:max-lg:pt-3">
         {/* data-sketch-avoid marks what the background sketches keep clear of. */}
         <header className="mx-auto max-w-5xl text-center max-lg:[text-shadow:0_0_5px_white,0_0_10px_white]" data-sketch-avoid>
           <h1 className="text-[clamp(1.875rem,9vw,2.25rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-balance lg:text-6xl [@media(max-height:32rem)]:max-lg:text-[1.625rem]">{SITE_NAME}</h1>
@@ -199,39 +199,14 @@ export default async function LandingPage() {
 
         <DemoDirectory />
 
-        <section
-          aria-label="About this project"
+        <p
           data-sketch-avoid
-          className="relative mx-auto mt-6 max-w-5xl rounded-2xl border border-site-navy/10 bg-white/85 px-5 py-5 shadow-[0_18px_50px_-30px_rgb(13_23_38/0.35)] backdrop-blur-md sm:px-8 sm:text-center lg:mt-8"
+          className="mx-auto mt-6 max-w-3xl text-center text-[15px] leading-relaxed text-balance text-site-navy/80 sm:text-base lg:mt-3"
         >
-          <div
-            aria-hidden
-            className="absolute inset-x-10 -top-px h-px bg-[linear-gradient(90deg,transparent,var(--color-site-aqua),var(--color-site-blue),var(--color-site-rose),var(--color-site-sun),transparent)]"
-          />
-          <p className="text-[15px] leading-relaxed text-pretty text-site-navy/85 sm:text-base">
-            Democracy has come a long way since its beginnings in ancient
-            Athens. A less-told part of that story is the ideas and technology
-            behind its mechanics: how votes are cast, counted and turned into
-            representation. Elections have grown more efficient and far more
-            inclusive, yet the systems most of us vote in still fall well short
-            of what social choice theory shows is possible. The demos below
-            explore ideas and systems that I believe could close some of that
-            gap.
-          </p>
-          <div aria-hidden className="mx-auto my-3.5 flex w-44 items-center gap-2">
-            <span className="h-px flex-1 bg-site-navy/10" />
-            <span className="size-1.5 rounded-full bg-site-blue" />
-            <span className="size-1.5 rounded-full bg-site-aqua" />
-            <span className="size-1.5 rounded-full bg-site-rose" />
-            <span className="size-1.5 rounded-full bg-site-sun" />
-            <span className="h-px flex-1 bg-site-navy/10" />
-          </div>
-          <p className="text-[13px] leading-relaxed text-balance text-site-navy/60">
-            This is a personal portfolio project. Nothing here runs a real
-            election or produces a binding result; the demos use public data
-            and simulations to show what each idea could do.
-          </p>
-        </section>
+          I’m curious about how we can make democracy more representative.
+          <br />
+          I built these demos to showcase ways we can do so.
+        </p>
 
         <DemoGrid
           items={demos.map((demo) => {
@@ -246,6 +221,19 @@ export default async function LandingPage() {
             };
           })}
         />
+
+        <footer className="mx-auto mt-10 max-w-2xl text-center text-[13px] leading-relaxed text-balance text-site-navy/60" data-sketch-avoid>
+          <div aria-hidden className="mx-auto mb-3 flex w-44 items-center gap-2">
+            <span className="h-px flex-1 bg-site-navy/10" />
+            <span className="size-1.5 rounded-full bg-site-blue" />
+            <span className="size-1.5 rounded-full bg-site-aqua" />
+            <span className="size-1.5 rounded-full bg-site-rose" />
+            <span className="size-1.5 rounded-full bg-site-sun" />
+            <span className="h-px flex-1 bg-site-navy/10" />
+          </div>
+          This is a personal portfolio project. The demos use public data and
+          simulations. They don’t run real elections or produce binding results.
+        </footer>
       </div>
     </main>
   );
